@@ -77,6 +77,8 @@ enum class Upscaler
 
     SGSR2, // "sgsr2", Snapdragon Game Super Resolution 2 (temporal), DX12 only
 
+    NSS, // "nss", Arm Neural Super Sampling (D3D12 DP4a port), DX12 only
+
     Reset
 };
 
@@ -93,7 +95,7 @@ template <> struct EnumConfig<Upscaler>
         { Upscaler::FFX, "ffx" },           { Upscaler::FFX_on12, "ffx_12" },
         { Upscaler::DLSS, "dlss" },         { Upscaler::DLSS_on12, "dlss_12" },
         { Upscaler::ASR, "asr" },           { Upscaler::SGSR1, "sgsr1" },
-        { Upscaler::SGSR2, "sgsr2" },
+        { Upscaler::SGSR2, "sgsr2" },       { Upscaler::NSS, "nss" },
         { Upscaler::FSR31, "fsr31" },       // DX11 only, CodeToUpscalerFfx reads it as FFX on DX12 and Vulkan
         { Upscaler::DLSS, "dlssd" },        // Ray reconstruction is picked by RRUpscaler
         { Upscaler::FFX_on12, "fsr31_12" }, // From before FSR 3.1 got renamed to FFX

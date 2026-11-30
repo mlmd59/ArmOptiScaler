@@ -1216,7 +1216,8 @@ void MenuCommon::RenderUpscalerCombo(const API api, Upscaler currentUpscaler, co
         // Mobile upscalers (Arm ASR, Snapdragon GSR) get their own group at the end
         int family = IsFsr(upscaler)                                                                   ? 1
                      : (upscaler == Upscaler::DLSS || upscaler == Upscaler::DLSS_on12)                 ? 2
-                     : (upscaler == Upscaler::ASR || upscaler == Upscaler::SGSR1 || upscaler == Upscaler::SGSR2) ? 3
+                     : (upscaler == Upscaler::ASR || upscaler == Upscaler::SGSR1 || upscaler == Upscaler::SGSR2 ||
+                        upscaler == Upscaler::NSS) ? 3
                                                                                                        : 0;
 
         const int vendorFamily = primaryGpu.vendorId == VendorId::AMD      ? 1
@@ -1306,7 +1307,7 @@ void MenuCommon::AddDx12Backends(Upscaler upscaler)
 {
     RenderUpscalerCombo(API::DX12, upscaler,
                         { Upscaler::XeSS, Upscaler::FSR21, Upscaler::FSR22, Upscaler::FFX, Upscaler::DLSS,
-                          Upscaler::ASR, Upscaler::SGSR1, Upscaler::SGSR2 });
+                          Upscaler::ASR, Upscaler::SGSR1, Upscaler::SGSR2, Upscaler::NSS });
 }
 
 void MenuCommon::AddVulkanBackends(Upscaler upscaler)
@@ -4062,6 +4063,29 @@ void MenuCommon::RenderActiveUpscalerSettings(RenderMenuContext& ctx)
                 config->Sgsr1EdgeDirection = edgeDirection;
             }
             ShowTooltip("Uses the edge direction for a better quality at a small cost");
+
+            ImGui::Spacing();
+            ImGui::Spacing();
+        }
+    }
+
+    // Arm NSS -----------------------------
+    if (currentBackend == Upscaler::NSS && !usesDlssd)
+    {
+        ImGui::Spacing();
+        if (auto ch = ScopedCollapsingHeader("Arm NSS Settings"); ch.IsHeaderOpen())
+        {
+            ScopedIndent indent {};
+            ImGui::Spacing();
+
+            ImGui::TextDisabled("Direct3D 12: DP4a path (Shader Model 6.6)");
+
+            if (bool fx = config->NssJitterFlipX.value_or_default(); ImGui::Checkbox("Flip Jitter X", &fx))
+                config->NssJitterFlipX = fx;
+            ImGui::SameLine(0.0f, 6.0f);
+            if (bool fy = config->NssJitterFlipY.value_or_default(); ImGui::Checkbox("Flip Jitter Y", &fy))
+                config->NssJitterFlipY = fy;
+            ShowTooltip("If the image shimmers or looks less anti-aliased, try flipping the jitter sign");
 
             ImGui::Spacing();
             ImGui::Spacing();
@@ -7063,7 +7087,7 @@ void MenuCommon::RenderFsrCommonSettings(RenderMenuContext& ctx)
         // FSR Common -----------------
         if (currentFeature != nullptr && !currentFeature->IsFrozen() &&
             (state.activeFgOutput == FGOutput::FSRFG || IsFsr(currentBackend) || currentBackend == Upscaler::ASR ||
-             currentBackend == Upscaler::SGSR2))
+             currentBackend == Upscaler::SGSR2 || currentBackend == Upscaler::NSS))
         {
             SeparatorWithHelpMarker("FSR Common Settings", "Affects both FSR-FG & Upscalers");
 

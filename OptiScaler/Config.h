@@ -613,6 +613,10 @@ class Config
     // Snapdragon GSR
     CustomOptional<bool> Sgsr1EdgeDirection { true };
 
+    // Arm NSS
+    CustomOptional<bool> NssJitterFlipX { true };
+    CustomOptional<bool> NssJitterFlipY { true };
+
     // dx11wdx12
     CustomOptional<bool> Dx11DelayedInit { false };
     CustomOptional<bool, SoftDefault> DontUseNTShared { true };

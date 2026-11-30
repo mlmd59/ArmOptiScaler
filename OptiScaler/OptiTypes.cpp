@@ -93,6 +93,9 @@ std::string UpscalerDisplayName(Upscaler upscaler, API api)
 
     case Upscaler::SGSR2:
         return "Snapdragon GSR 2";
+
+    case Upscaler::NSS:
+        return "Arm NSS";
     }
 
     return "????";
@@ -139,6 +142,9 @@ std::string UpscalerShortName(Upscaler upscaler)
     case Upscaler::SGSR1:
     case Upscaler::SGSR2:
         return "SGSR";
+
+    case Upscaler::NSS:
+        return "NSS";
     }
 
     return "????";

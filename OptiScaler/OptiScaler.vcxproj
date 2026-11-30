@@ -138,6 +138,9 @@ del /Q $(SolutionDir)x64\Release\a\Licenses\*.*
 copy $(SolutionDir)external\xess\LICENSE.txt $(SolutionDir)x64\Release\a\Licenses\XeSS_LICENSE.txt /Y
 copy $(SolutionDir)external\arm_asr\LICENSES\MIT.txt $(SolutionDir)x64\Release\a\Licenses\ArmASR_LICENSE.txt /Y
 copy $(SolutionDir)external\snapdragon_gsr\LICENSE $(SolutionDir)x64\Release\a\Licenses\SnapdragonGSR_LICENSE.txt /Y
+copy $(SolutionDir)external\arm_nss\LICENSE-MIT.txt $(SolutionDir)x64\Release\a\Licenses\ArmNSS_LICENSE.txt /Y
+copy $(SolutionDir)external\arm_nss\README.md $(SolutionDir)x64\Release\a\Licenses\ArmNSS_NOTICE.md /Y
+if exist $(SolutionDir)external\arm_nss\Arm_AI_Model_Community_License_v1_0_PRE-1154.pdf copy $(SolutionDir)external\arm_nss\Arm_AI_Model_Community_License_v1_0_PRE-1154.pdf $(SolutionDir)x64\Release\a\Licenses\ /Y
 md $(SolutionDir)x64\Release\a\OptiScaler
 copy $(SolutionDir)external\xess\bin\*.dll $(SolutionDir)x64\Release\a\OptiScaler\ /Y
 copy $(SolutionDir)external\FidelityFX-SDK\docs\license.md $(SolutionDir)x64\Release\a\OptiScaler\Licenses\FidelityFX_v1_LICENSE.md /Y
@@ -538,6 +541,8 @@ call "$(ProjectDir)upscalers\asr\ffxm_dx12\build_asr_dx12_shaders.bat"</Command>
     <ClInclude Include="upscalers\sgsr\SGSRCompute_Dx12.h" />
     <ClInclude Include="upscalers\sgsr\SGSRFeature_Dx12.h" />
     <ClInclude Include="upscalers\sgsr\SGSR_Shaders.h" />
+    <ClInclude Include="upscalers\nss\NSSFeature_Dx12.h" />
+    <ClInclude Include="upscalers\nss\dx12\nss_dx12_host.h" />
     <ClInclude Include="upscalers\fsr2\FSR2Feature_Vk.h" />
     <ClInclude Include="upscalers\IFeature_Dx11.h" />
     <ClInclude Include="upscalers\IFeature_Dx12.h" />
@@ -861,6 +866,7 @@ call "$(ProjectDir)upscalers\asr\ffxm_dx12\build_asr_dx12_shaders.bat"</Command>
     <ClCompile Include="upscalers\asr\ASRFeature_Dx12.cpp" />
     <ClCompile Include="upscalers\sgsr\SGSRCompute_Dx12.cpp" />
     <ClCompile Include="upscalers\sgsr\SGSRFeature_Dx12.cpp" />
+    <ClCompile Include="upscalers\nss\NSSFeature_Dx12.cpp" />
     <ClCompile Include="upscalers\fsr2\FSR2Feature_Vk.cpp" />
     <ClCompile Include="upscalers\IFeature.cpp" />
     <ClCompile Include="upscalers\IFeature_Dx12.cpp" />

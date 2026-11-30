@@ -33,6 +33,9 @@
     <Filter Include="Snapdragon GSR">
       <UniqueIdentifier>{0b7e2d4c-91a3-4c5e-8f6d-2c4b8e1a7d02}</UniqueIdentifier>
     </Filter>
+    <Filter Include="Arm NSS">
+      <UniqueIdentifier>{9c4e7a21-3d5b-4e8f-a1c6-5b2d8f3e4a03}</UniqueIdentifier>
+    </Filter>
     <Filter Include="Other">
       <UniqueIdentifier>{3ee7ea7b-4d96-4a1f-aa88-8dd4c5d506ee}</UniqueIdentifier>
     </Filter>
@@ -1328,6 +1331,15 @@
     <ClInclude Include="upscalers\sgsr\SGSR_Shaders.h">
       <Filter>Snapdragon GSR</Filter>
     </ClInclude>
+    <ClInclude Include="upscalers\nss\NSSFeature_Dx12.h">
+      <Filter>Arm NSS</Filter>
+    </ClInclude>
+    <ClInclude Include="upscalers\nss\dx12\nss_dx12_host.h">
+      <Filter>Arm NSS</Filter>
+    </ClInclude>
+    <ClCompile Include="upscalers\nss\NSSFeature_Dx12.cpp">
+      <Filter>Arm NSS</Filter>
+    </ClCompile>
     <ClCompile Include="upscalers\fsr2\FSR2Feature_Dx12.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>

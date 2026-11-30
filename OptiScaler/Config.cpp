@@ -301,6 +301,8 @@ bool Config::Reload(std::filesystem::path iniPath)
         {
             AsrShaderQuality.set_from_config(readInt("ASR", "ShaderQuality"));
             Sgsr1EdgeDirection.set_from_config(readBool("SGSR", "EdgeDirection"));
+            NssJitterFlipX.set_from_config(readBool("NSS", "JitterFlipX"));
+            NssJitterFlipY.set_from_config(readBool("NSS", "JitterFlipY"));
         }
 
         // FSR
@@ -1642,6 +1644,8 @@ bool Config::SaveIni()
         ini.SetValue("ASR", "ShaderQuality", GetIntValue(Instance()->AsrShaderQuality.value_for_config()).c_str());
         ini.SetValue("SGSR", "EdgeDirection",
                      GetBoolValue(Instance()->Sgsr1EdgeDirection.value_for_config()).c_str());
+        ini.SetValue("NSS", "JitterFlipX", GetBoolValue(Instance()->NssJitterFlipX.value_for_config()).c_str());
+        ini.SetValue("NSS", "JitterFlipY", GetBoolValue(Instance()->NssJitterFlipY.value_for_config()).c_str());
     }
 
     // FSR

@@ -1,4 +1,4 @@
-name: Build ASR + GSR
+name: Build ASR + GSR + NSS
 
 on:
   push:
@@ -17,12 +17,17 @@ jobs:
     - name: Add MSBuild to PATH
       uses: microsoft/setup-msbuild@v3
 
+    - name: Fetch Arm model license
+      shell: pwsh
+      run: |
+        Invoke-WebRequest -Uri "https://huggingface.co/Arm/neural-frame-rate-upscaling/resolve/main/Arm_AI_Model_Community_License_v1_0_PRE-1154.pdf" -OutFile "external\arm_nss\Arm_AI_Model_Community_License_v1_0_PRE-1154.pdf"
+
     - name: Build
       run: msbuild /m /p:Configuration=Release . /verbosity:minimal
 
-    - name: Upload OptiScaler (ASR + GSR)
+    - name: Upload OptiScaler (ASR + GSR + NSS)
       uses: actions/upload-artifact@v7.0.0
       with:
-        name: OptiScaler-ASR-GSR
+        name: OptiScaler-ASR-GSR-NSS
         path: ${{ github.workspace }}\x64\Release\a\
         if-no-files-found: error
