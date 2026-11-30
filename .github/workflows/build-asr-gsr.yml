@@ -25,6 +25,12 @@ jobs:
     - name: Build
       run: msbuild /m /p:Configuration=Release . /verbosity:minimal
 
+    - name: Add MFG Unlocker installer and plugins folder
+      shell: pwsh
+      run: |
+        New-Item -ItemType Directory -Force "x64\Release\a\OptiScaler\plugins" | Out-Null
+        Copy-Item "tools\Installer_MFG_Unlocker.bat" "x64\Release\a\" -Force
+
     - name: Upload OptiScaler (ASR + GSR + NSS)
       uses: actions/upload-artifact@v7.0.0
       with:
