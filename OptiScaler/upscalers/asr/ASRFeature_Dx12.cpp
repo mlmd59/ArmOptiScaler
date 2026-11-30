@@ -200,7 +200,22 @@ bool ASRFeatureDx12::InitASR(const NVSDK_NGX_Parameter* InParameters)
 #endif
     _contextDesc.fpMessage = AsrLogCallback;
 
-    LOG_DEBUG("ffxmFsr2ContextCreate, quality mode: {}", quality);
+    // The ASR context is made at the first frame, when the real render size is known
+    SetInit(true);
+
+    return true;
+}
+
+bool ASRFeatureDx12::CreateContext(uint32_t renderWidth, uint32_t renderHeight)
+{
+    // ASR's shaders turn render positions into UVs with the render size, on textures made at maxRenderSize.
+    // Both have to be the same or the image gets squeezed into a corner, so the context is made for the size
+    // the game renders at and recreated when it changes.
+    _contextDesc.maxRenderSize.width = renderWidth;
+    _contextDesc.maxRenderSize.height = renderHeight;
+
+    LOG_INFO("ffxmFsr2ContextCreate, render: {}x{}, display: {}x{}, quality mode: {}", renderWidth, renderHeight,
+             _contextDesc.displaySize.width, _contextDesc.displaySize.height, (int) _contextDesc.qualityMode);
 
     ScopedSkipHeapCapture skipHeapCapture {};
     auto ret = arm::ffxmFsr2ContextCreate(&_context, &_contextDesc);
@@ -208,16 +223,10 @@ bool ASRFeatureDx12::InitASR(const NVSDK_NGX_Parameter* InParameters)
     if (ret != arm::FFXM_OK)
     {
         LOG_ERROR("ffxmFsr2ContextCreate error: {0}", AsrResultToString(ret));
-
-        arm::ffxmReleaseInterfaceDX12(&_contextDesc.backendInterface);
-        _aligned_free(_scratchBuffer);
-        _scratchBuffer = nullptr;
-
         return false;
     }
 
-    SetInit(true);
-
+    _contextCreated = true;
     return true;
 }
 
@@ -290,6 +299,21 @@ bool ASRFeatureDx12::EvaluateInternal(ID3D12GraphicsCommandList* InCommandList, 
 
     GetRenderResolution(InParameters, &params.renderSize.width, &params.renderSize.height);
     LOG_DEBUG("Input Resolution: {0}x{1}", params.renderSize.width, params.renderSize.height);
+
+    if (!_contextCreated)
+    {
+        if (!CreateContext(params.renderSize.width, params.renderSize.height))
+            return false;
+    }
+    else if (params.renderSize.width != _contextDesc.maxRenderSize.width ||
+             params.renderSize.height != _contextDesc.maxRenderSize.height)
+    {
+        // A new context needs the old one's resources to be done on the GPU, OptiScaler recreates the feature
+        LOG_INFO("ASR render size changed from {}x{} to {}x{}, recreating", _contextDesc.maxRenderSize.width,
+                 _contextDesc.maxRenderSize.height, params.renderSize.width, params.renderSize.height);
+        State::Instance().changeBackend[Handle()->Id] = true;
+        return true;
+    }
 
     params.commandList = arm::ffxmGetCommandListDX12(InCommandList);
 
@@ -604,10 +628,13 @@ bool ASRFeatureDx12::EvaluateInternal(ID3D12GraphicsCommandList* InCommandList, 
 
 ASRFeatureDx12::~ASRFeatureDx12()
 {
-    if (IsInited() && !State::Instance().isShuttingDown)
+    if (!State::Instance().isShuttingDown)
     {
-        arm::ffxmFsr2ContextDestroy(&_context);
-        arm::ffxmReleaseInterfaceDX12(&_contextDesc.backendInterface);
+        if (_contextCreated)
+            arm::ffxmFsr2ContextDestroy(&_context);
+
+        if (_scratchBuffer != nullptr)
+            arm::ffxmReleaseInterfaceDX12(&_contextDesc.backendInterface);
     }
 
     if (_scratchBuffer != nullptr && !State::Instance().isShuttingDown)

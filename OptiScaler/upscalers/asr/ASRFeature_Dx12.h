@@ -15,6 +15,7 @@ class ASRFeatureDx12 : public IFeature_Dx12
     arm::FfxmFsr2Context _context = {};
     arm::FfxmFsr2ContextDescription _contextDesc = {};
     void* _scratchBuffer = nullptr;
+    bool _contextCreated = false;
 
     double _lastFrameTime = 0.0;
 
@@ -22,6 +23,7 @@ class ASRFeatureDx12 : public IFeature_Dx12
     ID3D12Resource* _outputRt = nullptr;
 
     bool InitASR(const NVSDK_NGX_Parameter* InParameters);
+    bool CreateContext(uint32_t renderWidth, uint32_t renderHeight);
     double GetDeltaTime();
     ID3D12Resource* GetOutputTarget(ID3D12Resource* InOutput);
 
