@@ -6,7 +6,7 @@
 
 struct alignas(256) CMConstants
 {
-    // Current clip space to previous clip space, row vector convention
+                                                                       
     DirectX::XMFLOAT4X4 Reprojection;
     uint32_t Width;
     uint32_t Height;

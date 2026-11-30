@@ -11,7 +11,7 @@
 #include <mutex>
 #include <string>
 
-// Avoid including windows.h (https://stackoverflow.com/a/30741042)
+                                                                   
 #if defined(SPDLOG_WCHAR_TO_UTF8_SUPPORT)
 typedef void (*PFN_OutputDebugStringW)(const wchar_t* lpOutputString);
 PFN_OutputDebugStringW o_OutputDebugStringW = nullptr;
@@ -24,9 +24,9 @@ namespace spdlog
 {
 namespace sinks
 {
-/*
- * Debug sink (logging using kernel32 OutputDebugStringA)
- */
+  
+                                                         
+   
 template <typename Mutex> class debug_sink : public base_sink<Mutex>
 {
   public:
@@ -46,7 +46,7 @@ template <typename Mutex> class debug_sink : public base_sink<Mutex>
     {
         memory_buf_t formatted;
         base_sink<Mutex>::formatter_->format(msg, formatted);
-        formatted.push_back('\0'); // add a null terminator for OutputDebugString
+        formatted.push_back('\0');                                               
 #if defined(SPDLOG_WCHAR_TO_UTF8_SUPPORT)
         wmemory_buf_t wformatted;
         details::os::utf8_to_wstrbuf(string_view_t(formatted.data(), formatted.size()), wformatted);
@@ -64,7 +64,7 @@ template <typename Mutex> class debug_sink : public base_sink<Mutex>
 using debug_sink_mt = debug_sink<std::mutex>;
 using debug_sink_st = debug_sink<details::null_mutex>;
 
-} // namespace sinks
-} // namespace spdlog
+}                   
+}                    
 
 #endif

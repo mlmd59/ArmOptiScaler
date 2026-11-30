@@ -13,7 +13,7 @@ Shader_Vk::~Shader_Vk()
 {
     ReleaseImageResource();
 
-    // Command buffers in flight can still reference these
+                                                          
     DeferredRelease::Enqueue(
         [device = _device, pipeline = _pipeline, descriptorPool = _descriptorPool,
          descriptorSetLayout = _descriptorSetLayout, pipelineLayout = _pipelineLayout, constantBuffer = _constantBuffer,
@@ -331,7 +331,7 @@ bool Shader_Vk::CreateImageResource(uint32_t width, uint32_t height, VkFormat fo
         return false;
     }
 
-    // Only after everything exists, a failed attempt must not look like a matching image next time
+                                                                                                   
     _width = width;
     _height = height;
     _format = format;
@@ -344,7 +344,7 @@ void Shader_Vk::ReleaseImageResource()
     if (_intermediateImageView != VK_NULL_HANDLE || _intermediateImage != VK_NULL_HANDLE ||
         _intermediateMemory != VK_NULL_HANDLE)
     {
-        // Command buffers in flight can still reference it
+                                                           
         DeferredRelease::Enqueue(
             [device = _device, view = _intermediateImageView, image = _intermediateImage,
              memory = _intermediateMemory]()
@@ -381,16 +381,18 @@ void Shader_Vk::SetImageLayout(VkCommandBuffer cmdBuffer, VkImage image, VkImage
     barrier.image = image;
     barrier.subresourceRange = subresourceRange;
 
-    // Basic setting, might need refinement based on exact usage
+                                                                
     barrier.srcAccessMask = VK_ACCESS_MEMORY_READ_BIT | VK_ACCESS_MEMORY_WRITE_BIT;
     barrier.dstAccessMask = VK_ACCESS_MEMORY_READ_BIT | VK_ACCESS_MEMORY_WRITE_BIT;
 
     VkPipelineStageFlags sourceStage = VK_PIPELINE_STAGE_ALL_COMMANDS_BIT;
     VkPipelineStageFlags destinationStage = VK_PIPELINE_STAGE_ALL_COMMANDS_BIT;
 
-    // Discarded contents can still be read by earlier commands, the transition waits for them
     if (oldLayout == VK_IMAGE_LAYOUT_UNDEFINED)
+    {
         barrier.srcAccessMask = 0;
+        sourceStage = VK_PIPELINE_STAGE_TOP_OF_PIPE_BIT;
+    }
     else if (oldLayout == VK_IMAGE_LAYOUT_GENERAL)
     {
         barrier.srcAccessMask = VK_ACCESS_SHADER_WRITE_BIT;
@@ -411,31 +413,8 @@ void Shader_Vk::SetImageLayout(VkCommandBuffer cmdBuffer, VkImage image, VkImage
     vkCmdPipelineBarrier(cmdBuffer, sourceStage, destinationStage, 0, 0, nullptr, 0, nullptr, 1, &barrier);
 }
 
-VkDeviceSize Shader_Vk::UniformStride(VkPhysicalDevice physicalDevice, VkDeviceSize size)
+void Shader_Vk::CreateConstantBuffer(VkDeviceSize bufferSize)
 {
-    VkPhysicalDeviceProperties properties {};
-    vkGetPhysicalDeviceProperties(physicalDevice, &properties);
-
-    const auto alignment = std::max<VkDeviceSize>(properties.limits.minUniformBufferOffsetAlignment, 1);
-    return (size + alignment - 1) / alignment * alignment;
-}
-
-VkDescriptorBufferInfo Shader_Vk::WriteConstants(const void* data, VkDeviceSize size)
-{
-    const auto offset = _constantStride * _currentSetIndex;
-    size = std::min(size, _constantStride);
-
-    if (_mappedConstantBuffer != nullptr)
-        memcpy((uint8_t*) _mappedConstantBuffer + offset, data, size);
-
-    return { _constantBuffer, offset, size };
-}
-
-void Shader_Vk::CreateConstantBuffer(VkDeviceSize paramsSize)
-{
-    _constantStride = UniformStride(_physicalDevice, paramsSize);
-    const auto bufferSize = _constantStride * _maxFramesInFlight;
-
     if (!CreateBufferResource(_device, _physicalDevice, &_constantBuffer, &_constantBufferMemory, bufferSize,
                               VK_BUFFER_USAGE_UNIFORM_BUFFER_BIT,
                               VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT | VK_MEMORY_PROPERTY_HOST_COHERENT_BIT))

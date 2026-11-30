@@ -28,7 +28,7 @@ constexpr UINT SetOMUAV = 128;
 constexpr UINT Dispatch = 256;
 constexpr UINT DrawInstanced = 512;
 constexpr UINT DrawIndexedInstanced = 1024;
-} // namespace Dx11CaptureInfo
+}                             
 
 enum class Dx11ResourceType : UINT
 {
@@ -78,8 +78,8 @@ class Hudfix_Dx11
     inline static Dx11WithDx12::D3D11_TEXTURE2D_RESOURCE_C _sharedCapture[BUFFER_COUNT] = {};
     inline static FT_Dx12* _formatTransfer[BUFFER_COUNT] = {};
 
-    // D3D11 has no descriptor/resource Release tracking in this implementation. Use a private-data identity token
-    // instead of the raw pointer for persistent bookkeeping so a recycled COM address cannot inherit old HUDless state.
+                                                                                                                  
+                                                                                                                        
     inline static ankerl::unordered_dense::map<UINT64, Dx11HudlessInfo> _hudlessList;
     inline static std::set<UINT64> _captureList;
     inline static ankerl::unordered_dense::map<void*, UINT64> _capturedIdentity;
@@ -92,10 +92,6 @@ class Hudfix_Dx11
     inline static std::mutex _counterMutex;
     inline static INT64 _captureCounter[BUFFER_COUNT] = {};
 
-    // Holds a reference until present
-    inline static std::atomic<ID3D11Texture2D*> _gameHudless { nullptr };
-    inline static std::atomic<bool> _gameHudlessFlip { false };
-
     static bool CheckCapture();
     static void HudlessFound();
     static int GetIndex();
@@ -105,8 +101,7 @@ class Hudfix_Dx11
 
     static bool CreateCaptureResource(ID3D11DeviceContext* context, const Dx11ResourceInfo& source, int index);
     static bool CopyCaptureResource(ID3D11DeviceContext* context, Dx11ResourceInfo* source, int index);
-    static bool PublishCaptureToFg(ID3D11DeviceContext* context, Dx11ResourceInfo* source, int index,
-                                   bool flip = false);
+    static bool PublishCaptureToFg(ID3D11DeviceContext* context, Dx11ResourceInfo* source, int index);
 
   public:
     static void UpscaleStart();
@@ -124,11 +119,6 @@ class Hudfix_Dx11
                                  Dx11ResourceInfo* outInfo);
     static bool CheckResource(Dx11ResourceInfo* resource);
     static bool CheckForHudless(ID3D11DeviceContext* context, Dx11ResourceInfo* resource, bool ignoreBlocked = false);
-
-    // Hudless the game passes with the upscaler inputs, takes the texture's reference.
-    // It's finished only before present, PublishGameHudless copies it then.
-    static void SetGameHudless(ID3D11Texture2D* texture, bool flip = false);
-    static void PublishGameHudless(ID3D11DeviceContext* context);
 
     static void ResetCounters();
     static void ReleaseResources();

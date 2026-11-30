@@ -1,101 +1,33 @@
 #include "pch.h"
 #include "input_system_internal.h"
 
-#include <algorithm>
-#include <intrin.h>
-#include <bitset>
-#include <vector>
-
 #include <hooks/Kernel_Hooks.h>
 
 #include <detours/detours.h>
 
 namespace OptiInput
 {
-// One instance per XInput DLL, games and their middleware can load more than one
-template <std::size_t Module> DWORD WINAPI hkXInputGetState(DWORD userIndex, XINPUT_STATE* state);
-template <std::size_t Module> DWORD WINAPI hkXInputGetStateEx(DWORD userIndex, XINPUT_STATE* state);
-template <std::size_t Module>
-DWORD WINAPI hkXInputGetKeystroke(DWORD userIndex, DWORD reserved, PXINPUT_KEYSTROKE keystroke);
-template <std::size_t Module> DWORD WINAPI hkXInputSetState(DWORD userIndex, XINPUT_VIBRATION* vibration);
-
 namespace
 {
 constexpr const wchar_t* XInputModuleNames[] = {
     L"xinput1_4.dll", L"xinput1_3.dll", L"xinput9_1_0.dll", L"xinput1_2.dll", L"xinput1_1.dll",
 };
 
-constexpr std::size_t XInputModuleCount = std::size(XInputModuleNames);
-
 constexpr char XInputGetStateExportName[] = "XInputGetState";
 constexpr char XInputGetKeystrokeExportName[] = "XInputGetKeystroke";
 constexpr char XInputSetStateExportName[] = "XInputSetState";
 
-struct XInputModuleHooks
+HMODULE FindLoadedXInputModule()
 {
-    HMODULE Module = nullptr;
-    bool Attempted = false; // Installed once, a failed install isn't retried every frame
+    for (const wchar_t* moduleName : XInputModuleNames)
+    {
+        HMODULE module = GetModuleHandleW(moduleName);
 
-    XInputGetState_t GetState = nullptr;
-    XInputGetState_t GetStateEx = nullptr;
-    XInputGetKeystroke_t GetKeystroke = nullptr;
-    XInputSetState_t SetState = nullptr;
-};
+        if (module != nullptr)
+            return module;
+    }
 
-std::array<XInputModuleHooks, XInputModuleCount> XInputModules {};
-
-template <std::size_t... I> constexpr auto GetStateDetours(std::index_sequence<I...>)
-{
-    return std::array { &hkXInputGetState<I>... };
-}
-template <std::size_t... I> constexpr auto GetStateExDetours(std::index_sequence<I...>)
-{
-    return std::array { &hkXInputGetStateEx<I>... };
-}
-template <std::size_t... I> constexpr auto GetKeystrokeDetours(std::index_sequence<I...>)
-{
-    return std::array { &hkXInputGetKeystroke<I>... };
-}
-template <std::size_t... I> constexpr auto SetStateDetours(std::index_sequence<I...>)
-{
-    return std::array { &hkXInputSetState<I>... };
-}
-
-constexpr auto XInputGetStateDetours = GetStateDetours(std::make_index_sequence<XInputModuleCount> {});
-constexpr auto XInputGetStateExDetours = GetStateExDetours(std::make_index_sequence<XInputModuleCount> {});
-constexpr auto XInputGetKeystrokeDetours = GetKeystrokeDetours(std::make_index_sequence<XInputModuleCount> {});
-constexpr auto XInputSetStateDetours = SetStateDetours(std::make_index_sequence<XInputModuleCount> {});
-
-// Gamepad keys the game was told are down, per user, their releases stay owed to it while input is blocked
-std::array<std::bitset<64>, XUSER_MAX_COUNT> XInputKeysDownSeenByGame {};
-
-// Owed releases read by the drain, handed to the game before anything newer
-std::vector<XINPUT_KEYSTROKE> XInputOwedReleases;
-
-bool IsTrackedXInputKey(const XINPUT_KEYSTROKE& keystroke)
-{
-    return keystroke.UserIndex < XUSER_MAX_COUNT && keystroke.VirtualKey >= VK_PAD_A &&
-           keystroke.VirtualKey < VK_PAD_A + XInputKeysDownSeenByGame[0].size();
-}
-
-void NoteXInputKeystrokeDeliveredLocked(const XINPUT_KEYSTROKE& keystroke)
-{
-    if (!IsTrackedXInputKey(keystroke))
-        return;
-
-    auto down = XInputKeysDownSeenByGame[keystroke.UserIndex][keystroke.VirtualKey - VK_PAD_A];
-
-    if ((keystroke.Flags & XINPUT_KEYSTROKE_KEYDOWN) != 0)
-        down = true;
-    else if ((keystroke.Flags & XINPUT_KEYSTROKE_KEYUP) != 0)
-        down = false;
-}
-
-// A release of a key the game saw pressed, it gets it even while blocked
-bool IsOwedXInputReleaseLocked(const XINPUT_KEYSTROKE& keystroke)
-{
-    return (keystroke.Flags & XINPUT_KEYSTROKE_KEYUP) != 0 && IsTrackedXInputKey(keystroke) &&
-           XInputKeysDownSeenByGame[keystroke.UserIndex][keystroke.VirtualKey - VK_PAD_A];
+    return nullptr;
 }
 
 bool ShouldBlockXInputLocked()
@@ -103,60 +35,83 @@ bool ShouldBlockXInputLocked()
     return _state.Initialized && (ShouldBlockKeyboardInputLocked() || ShouldBlockMouseInputLocked());
 }
 
-void RefreshXInputHookStateLocked()
+void FillNeutralXInputState(XINPUT_STATE* state)
 {
-    _state.XInputModule = nullptr;
-    _state.XInputModuleLoaded = false;
+    if (state == nullptr)
+        return;
+
+    const DWORD packetNumber = state->dwPacketNumber;
+    *state = {};
+    state->dwPacketNumber = packetNumber;
+}
+
+void ClearXInputHookPointersLocked()
+{
+    o_XInputGetState = nullptr;
+    o_XInputGetStateEx = nullptr;
+    o_XInputGetKeystroke = nullptr;
+    o_XInputSetState = nullptr;
+
     _state.XInputGetStateHookInstalled = false;
     _state.XInputGetStateExHookInstalled = false;
     _state.XInputGetKeystrokeHookInstalled = false;
     _state.XInputSetStateHookInstalled = false;
-
-    for (const auto& hooks : XInputModules)
-    {
-        if (hooks.Module == nullptr)
-            continue;
-
-        if (_state.XInputModule == nullptr)
-            _state.XInputModule = hooks.Module;
-
-        _state.XInputModuleLoaded = true;
-        _state.XInputGetStateHookInstalled |= hooks.GetState != nullptr;
-        _state.XInputGetStateExHookInstalled |= hooks.GetStateEx != nullptr;
-        _state.XInputGetKeystrokeHookInstalled |= hooks.GetKeystroke != nullptr;
-        _state.XInputSetStateHookInstalled |= hooks.SetState != nullptr;
-    }
 }
 
-void InstallXInputModuleHooks(std::size_t index, HMODULE module)
+}             
+
+void UpdateXInputIntegration()
 {
-    XInputModuleHooks hooks {};
-    hooks.Module = module;
-    hooks.Attempted = true;
-    hooks.GetState =
-        reinterpret_cast<XInputGetState_t>(KernelBaseProxy::GetProcAddress_()(module, XInputGetStateExportName));
-    hooks.GetStateEx =
-        reinterpret_cast<XInputGetState_t>(KernelBaseProxy::GetProcAddress_()(module, MAKEINTRESOURCEA(100)));
-    hooks.GetKeystroke = reinterpret_cast<XInputGetKeystroke_t>(
-        KernelBaseProxy::GetProcAddress_()(module, XInputGetKeystrokeExportName));
-    hooks.SetState =
-        reinterpret_cast<XInputSetState_t>(KernelBaseProxy::GetProcAddress_()(module, XInputSetStateExportName));
-
-    if (hooks.GetState == nullptr && hooks.GetStateEx == nullptr && hooks.GetKeystroke == nullptr &&
-        hooks.SetState == nullptr)
     {
-        LOG_WARN("XInput module loaded but no supported exports found module:{}", static_cast<void*>(module));
         std::unique_lock lock(_state.Mutex);
-        XInputModules[index] = { .Attempted = true };
-        return;
+
+        if (_state.XInputGetStateHookInstalled || _state.XInputGetStateExHookInstalled ||
+            _state.XInputGetKeystrokeHookInstalled || _state.XInputSetStateHookInstalled)
+        {
+            return;
+        }
+    }
+
+                                                                    
+    HMODULE module = FindLoadedXInputModule();
+    XInputGetState_t getState = nullptr;
+    XInputGetState_t getStateEx = nullptr;
+    XInputGetKeystroke_t getKeystroke = nullptr;
+    XInputSetState_t setState = nullptr;
+
+    if (module != nullptr)
+    {
+        getState =
+            reinterpret_cast<XInputGetState_t>(KernelBaseProxy::GetProcAddress_()(module, XInputGetStateExportName));
+        getStateEx =
+            reinterpret_cast<XInputGetState_t>(KernelBaseProxy::GetProcAddress_()(module, MAKEINTRESOURCEA(100)));
+        getKeystroke = reinterpret_cast<XInputGetKeystroke_t>(
+            KernelBaseProxy::GetProcAddress_()(module, XInputGetKeystrokeExportName));
+        setState =
+            reinterpret_cast<XInputSetState_t>(KernelBaseProxy::GetProcAddress_()(module, XInputSetStateExportName));
     }
 
     {
         std::unique_lock lock(_state.Mutex);
-        XInputModules[index] = hooks;
+
+        _state.XInputModule = module;
+        _state.XInputModuleLoaded = module != nullptr;
+
+        if (module == nullptr)
+            return;
+
+        if (getState == nullptr && getStateEx == nullptr && getKeystroke == nullptr && setState == nullptr)
+        {
+            LOG_WARN("XInput module loaded but no supported exports found module:{}", static_cast<void*>(module));
+            return;
+        }
+
+        o_XInputGetState = getState;
+        o_XInputGetStateEx = getStateEx;
+        o_XInputGetKeystroke = getKeystroke;
+        o_XInputSetState = setState;
     }
 
-    auto& installed = XInputModules[index];
     LONG result = NO_ERROR;
 
     {
@@ -164,17 +119,17 @@ void InstallXInputModuleHooks(std::size_t index, HMODULE module)
         DetourTransactionBegin();
         DetourUpdateThread(GetCurrentThread());
 
-        if (installed.GetState != nullptr)
-            DetourAttach(reinterpret_cast<PVOID*>(&installed.GetState), XInputGetStateDetours[index]);
+        if (o_XInputGetState != nullptr)
+            DetourAttach(reinterpret_cast<PVOID*>(&o_XInputGetState), hkXInputGetState);
 
-        if (installed.GetStateEx != nullptr)
-            DetourAttach(reinterpret_cast<PVOID*>(&installed.GetStateEx), XInputGetStateExDetours[index]);
+        if (o_XInputGetStateEx != nullptr)
+            DetourAttach(reinterpret_cast<PVOID*>(&o_XInputGetStateEx), hkXInputGetStateEx);
 
-        if (installed.GetKeystroke != nullptr)
-            DetourAttach(reinterpret_cast<PVOID*>(&installed.GetKeystroke), XInputGetKeystrokeDetours[index]);
+        if (o_XInputGetKeystroke != nullptr)
+            DetourAttach(reinterpret_cast<PVOID*>(&o_XInputGetKeystroke), hkXInputGetKeystroke);
 
-        if (installed.SetState != nullptr)
-            DetourAttach(reinterpret_cast<PVOID*>(&installed.SetState), XInputSetStateDetours[index]);
+        if (o_XInputSetState != nullptr)
+            DetourAttach(reinterpret_cast<PVOID*>(&o_XInputSetState), hkXInputSetState);
 
         result = DetourTransactionCommit();
     }
@@ -183,28 +138,99 @@ void InstallXInputModuleHooks(std::size_t index, HMODULE module)
 
     if (result != NO_ERROR)
     {
-        LOG_ERROR("XInput hook installation failed result:{} module:{}", result, static_cast<void*>(module));
-        XInputModules[index] = { .Attempted = true };
-        RefreshXInputHookStateLocked();
+        LOG_ERROR("XInput hook installation failed result:{}", result);
+        ClearXInputHookPointersLocked();
         return;
     }
 
-    RefreshXInputHookStateLocked();
+    _state.XInputGetStateHookInstalled = o_XInputGetState != nullptr;
+    _state.XInputGetStateExHookInstalled = o_XInputGetStateEx != nullptr;
+    _state.XInputGetKeystrokeHookInstalled = o_XInputGetKeystroke != nullptr;
+    _state.XInputSetStateHookInstalled = o_XInputSetState != nullptr;
 
     LOG_INFO("XInput hooks installed module:{} getState:{} getStateEx:{} getKeystroke:{} setState:{}",
-             static_cast<void*>(module), installed.GetState != nullptr ? 1 : 0, installed.GetStateEx != nullptr ? 1 : 0,
-             installed.GetKeystroke != nullptr ? 1 : 0, installed.SetState != nullptr ? 1 : 0);
+             static_cast<void*>(module), _state.XInputGetStateHookInstalled ? 1 : 0,
+             _state.XInputGetStateExHookInstalled ? 1 : 0, _state.XInputGetKeystrokeHookInstalled ? 1 : 0,
+             _state.XInputSetStateHookInstalled ? 1 : 0);
 }
 
-DWORD CallXInputGetState(XInputGetState_t original, DWORD userIndex, XINPUT_STATE* state, void* caller)
+bool RemoveXInputHooksLocked()
 {
-    if (original == nullptr)
-        return state == nullptr ? ERROR_BAD_ARGUMENTS : ERROR_DEVICE_NOT_CONNECTED;
+    if (!_state.XInputGetStateHookInstalled && !_state.XInputGetStateExHookInstalled &&
+        !_state.XInputGetKeystrokeHookInstalled && !_state.XInputSetStateHookInstalled)
+    {
+        ClearXInputHookPointersLocked();
+        return true;
+    }
 
+    DetourTransactionBegin();
+    DetourUpdateThread(GetCurrentThread());
+
+    if (_state.XInputGetStateHookInstalled && o_XInputGetState != nullptr)
+        DetourDetach(reinterpret_cast<PVOID*>(&o_XInputGetState), hkXInputGetState);
+
+    if (_state.XInputGetStateExHookInstalled && o_XInputGetStateEx != nullptr)
+        DetourDetach(reinterpret_cast<PVOID*>(&o_XInputGetStateEx), hkXInputGetStateEx);
+
+    if (_state.XInputGetKeystrokeHookInstalled && o_XInputGetKeystroke != nullptr)
+        DetourDetach(reinterpret_cast<PVOID*>(&o_XInputGetKeystroke), hkXInputGetKeystroke);
+
+    if (_state.XInputSetStateHookInstalled && o_XInputSetState != nullptr)
+        DetourDetach(reinterpret_cast<PVOID*>(&o_XInputSetState), hkXInputSetState);
+
+    const LONG result = DetourTransactionCommit();
+
+    if (result != NO_ERROR)
+    {
+        LOG_WARN("XInput hook removal failed result:{}; retaining trampoline pointers for a safe retry", result);
+        return false;
+    }
+
+    ClearXInputHookPointersLocked();
+    return true;
+}
+
+void DrainXInputKeystrokesLocked()
+{
+    if (!_state.XInputGetKeystrokeHookInstalled || o_XInputGetKeystroke == nullptr)
+        return;
+
+    constexpr DWORD MaxDrainPerUser = 256;
+
+    for (DWORD userIndex = 0; userIndex < XUSER_MAX_COUNT; ++userIndex)
+    {
+        DWORD drained = 0;
+
+        for (; drained < MaxDrainPerUser; ++drained)
+        {
+            XINPUT_KEYSTROKE keystroke {};
+            DWORD result = ERROR_EMPTY;
+
+            {
+                ScopedHookBypass bypass;
+                result = o_XInputGetKeystroke(userIndex, 0, &keystroke);
+            }
+
+            if (result != ERROR_SUCCESS)
+                break;
+        }
+
+        if (drained == MaxDrainPerUser)
+            LOG_WARN("XInput keystroke drain reached safety limit userIndex:{}", userIndex);
+    }
+}
+
+DWORD WINAPI hkXInputGetState(DWORD userIndex, XINPUT_STATE* state)
+{
     if (state == nullptr)
     {
-        ScopedHookBypass bypass;
-        return original(userIndex, state);
+        if (o_XInputGetState != nullptr)
+        {
+            ScopedHookBypass bypass;
+            return o_XInputGetState(userIndex, state);
+        }
+
+        return ERROR_BAD_ARGUMENTS;
     }
 
     bool shouldBlock = false;
@@ -218,14 +244,13 @@ DWORD CallXInputGetState(XInputGetState_t original, DWORD userIndex, XINPUT_STAT
             _state.XInputGetStatePassedCount++;
     }
 
-    // The menu's own gamepad navigation (ImGui) reads it through the hook too
-    if (shouldBlock && Util::GetCallerModule(caller) == dllModule)
-        shouldBlock = false;
+    if (o_XInputGetState == nullptr)
+        return ERROR_DEVICE_NOT_CONNECTED;
 
     if (!shouldBlock)
     {
         ScopedHookBypass bypass;
-        return original(userIndex, state);
+        return o_XInputGetState(userIndex, state);
     }
 
     XINPUT_STATE realState {};
@@ -233,7 +258,7 @@ DWORD CallXInputGetState(XInputGetState_t original, DWORD userIndex, XINPUT_STAT
 
     {
         ScopedHookBypass bypass;
-        result = original(userIndex, &realState);
+        result = o_XInputGetState(userIndex, &realState);
     }
 
     {
@@ -248,134 +273,69 @@ DWORD CallXInputGetState(XInputGetState_t original, DWORD userIndex, XINPUT_STAT
     }
 
     *state = realState;
-    state->Gamepad = {}; // neutral connected controller only if it really exists
+    state->Gamepad = {};                                                         
 
     return ERROR_SUCCESS;
 }
 
-} // namespace
-
-void UpdateXInputIntegration()
+DWORD WINAPI hkXInputGetStateEx(DWORD userIndex, XINPUT_STATE* state)
 {
-    for (std::size_t i = 0; i < XInputModuleCount; ++i)
+    if (state == nullptr)
     {
-        // A mapped XInput DLL can still be inside loader initialization
-        HMODULE module = GetModuleHandleW(XInputModuleNames[i]);
-
+        if (o_XInputGetStateEx != nullptr)
         {
-            std::unique_lock lock(_state.Mutex);
-            auto& hooks = XInputModules[i];
-
-            // Unloaded, its hooks went with it and a reload is hooked again
-            if (hooks.Module != nullptr && hooks.Module != module)
-            {
-                LOG_INFO("XInput module unloaded module:{}", static_cast<void*>(hooks.Module));
-                hooks = {};
-                RefreshXInputHookStateLocked();
-            }
-
-            if (hooks.Attempted || module == nullptr)
-                continue;
+            ScopedHookBypass bypass;
+            return o_XInputGetStateEx(userIndex, state);
         }
 
-        InstallXInputModuleHooks(i, module);
+        return ERROR_BAD_ARGUMENTS;
     }
-}
 
-bool RemoveXInputHooksLocked()
-{
-    if (std::none_of(XInputModules.begin(), XInputModules.end(),
-                     [](const XInputModuleHooks& hooks) { return hooks.Module != nullptr; }))
+    bool shouldBlock = false;
+
     {
-        XInputModules = {};
-        RefreshXInputHookStateLocked();
-        return true;
+        std::unique_lock lock(_state.Mutex);
+        _state.XInputGetStateCallCount++;
+        shouldBlock = ShouldBlockXInputLocked();
+
+        if (!shouldBlock)
+            _state.XInputGetStatePassedCount++;
     }
 
-    DetourTransactionBegin();
-    DetourUpdateThread(GetCurrentThread());
+    if (o_XInputGetStateEx == nullptr)
+        return ERROR_DEVICE_NOT_CONNECTED;
 
-    for (std::size_t i = 0; i < XInputModuleCount; ++i)
+    if (!shouldBlock)
     {
-        auto& hooks = XInputModules[i];
-
-        if (hooks.GetState != nullptr)
-            DetourDetach(reinterpret_cast<PVOID*>(&hooks.GetState), XInputGetStateDetours[i]);
-
-        if (hooks.GetStateEx != nullptr)
-            DetourDetach(reinterpret_cast<PVOID*>(&hooks.GetStateEx), XInputGetStateExDetours[i]);
-
-        if (hooks.GetKeystroke != nullptr)
-            DetourDetach(reinterpret_cast<PVOID*>(&hooks.GetKeystroke), XInputGetKeystrokeDetours[i]);
-
-        if (hooks.SetState != nullptr)
-            DetourDetach(reinterpret_cast<PVOID*>(&hooks.SetState), XInputSetStateDetours[i]);
+        ScopedHookBypass bypass;
+        return o_XInputGetStateEx(userIndex, state);
     }
 
-    const LONG result = DetourTransactionCommit();
+    XINPUT_STATE realState {};
+    DWORD result = ERROR_DEVICE_NOT_CONNECTED;
 
-    if (result != NO_ERROR)
     {
-        LOG_WARN("XInput hook removal failed result:{}; retaining trampoline pointers for a safe retry", result);
-        return false;
+        ScopedHookBypass bypass;
+        result = o_XInputGetStateEx(userIndex, &realState);
     }
 
-    XInputModules = {};
-    RefreshXInputHookStateLocked();
-    return true;
-}
-
-void DrainXInputKeystrokesLocked()
-{
-    // Menu-time keystrokes are dropped, owed releases wait for the game's next read
-    constexpr DWORD MaxDrainPerUser = 256;
-
-    for (std::size_t i = 0; i < XInputModuleCount; ++i)
     {
-        const auto& hooks = XInputModules[i];
-
-        // Its trampoline jumps into the DLL, which may be gone since the last frame
-        if (hooks.GetKeystroke == nullptr || GetModuleHandleW(XInputModuleNames[i]) != hooks.Module)
-            continue;
-
-        for (DWORD userIndex = 0; userIndex < XUSER_MAX_COUNT; ++userIndex)
-        {
-            DWORD drained = 0;
-
-            for (; drained < MaxDrainPerUser; ++drained)
-            {
-                XINPUT_KEYSTROKE keystroke {};
-                DWORD result = ERROR_EMPTY;
-
-                {
-                    ScopedHookBypass bypass;
-                    result = hooks.GetKeystroke(userIndex, 0, &keystroke);
-                }
-
-                if (result != ERROR_SUCCESS)
-                    break;
-
-                if (IsOwedXInputReleaseLocked(keystroke))
-                    XInputOwedReleases.push_back(keystroke);
-            }
-
-            if (drained == MaxDrainPerUser)
-                LOG_WARN("XInput keystroke drain reached safety limit userIndex:{}", userIndex);
-        }
+        std::unique_lock lock(_state.Mutex);
+        _state.XInputGetStateBlockedCount++;
     }
+
+    if (result != ERROR_SUCCESS)
+    {
+        *state = {};
+        return result;
+    }
+
+    *state = realState;
+    state->Gamepad = {};                                                         
+
+    return ERROR_SUCCESS;
 }
 
-template <std::size_t Module> DWORD WINAPI hkXInputGetState(DWORD userIndex, XINPUT_STATE* state)
-{
-    return CallXInputGetState(XInputModules[Module].GetState, userIndex, state, _ReturnAddress());
-}
-
-template <std::size_t Module> DWORD WINAPI hkXInputGetStateEx(DWORD userIndex, XINPUT_STATE* state)
-{
-    return CallXInputGetState(XInputModules[Module].GetStateEx, userIndex, state, _ReturnAddress());
-}
-
-template <std::size_t Module>
 DWORD WINAPI hkXInputGetKeystroke(DWORD userIndex, DWORD reserved, PXINPUT_KEYSTROKE keystroke)
 {
     bool shouldBlock = false;
@@ -389,89 +349,52 @@ DWORD WINAPI hkXInputGetKeystroke(DWORD userIndex, DWORD reserved, PXINPUT_KEYST
             _state.XInputGetKeystrokeBlockedCount++;
         else
             _state.XInputGetKeystrokePassedCount++;
-
-        // Releases the drain kept come first
-        if (!shouldBlock && keystroke != nullptr)
-        {
-            auto owed = std::find_if(XInputOwedReleases.begin(), XInputOwedReleases.end(),
-                                     [userIndex](const XINPUT_KEYSTROKE& k)
-                                     { return userIndex == XUSER_INDEX_ANY || k.UserIndex == userIndex; });
-
-            if (owed != XInputOwedReleases.end())
-            {
-                *keystroke = *owed;
-                XInputOwedReleases.erase(owed);
-                NoteXInputKeystrokeDeliveredLocked(*keystroke);
-                return ERROR_SUCCESS;
-            }
-        }
     }
 
-    const XInputGetKeystroke_t original = XInputModules[Module].GetKeystroke;
-
-    if (original == nullptr)
+    if (o_XInputGetKeystroke == nullptr)
     {
         if (keystroke != nullptr)
             *keystroke = {};
         return ERROR_EMPTY;
     }
 
-    if (!shouldBlock || keystroke == nullptr)
+    if (!shouldBlock)
     {
-        DWORD result = ERROR_EMPTY;
-
-        {
-            ScopedHookBypass bypass;
-            result = original(userIndex, reserved, keystroke);
-        }
-
-        if (result == ERROR_SUCCESS && keystroke != nullptr)
-        {
-            std::unique_lock lock(_state.Mutex);
-            NoteXInputKeystrokeDeliveredLocked(*keystroke);
-        }
-
-        return result;
+        ScopedHookBypass bypass;
+        return o_XInputGetKeystroke(userIndex, reserved, keystroke);
     }
 
-    // XInputGetKeystroke is a destructive queue read. Menu-time keystrokes are consumed so they can't
-    // replay after the menu closes, but releases of keys the game saw pressed are passed on.
+                                                                          
+                                                                          
+                                           
     constexpr DWORD MaxDrain = 256;
     DWORD drained = 0;
 
     for (; drained < MaxDrain; ++drained)
     {
-        XINPUT_KEYSTROKE read {};
+        XINPUT_KEYSTROKE discarded {};
         DWORD result = ERROR_EMPTY;
 
         {
             ScopedHookBypass bypass;
-            result = original(userIndex, reserved, &read);
+            result = o_XInputGetKeystroke(userIndex, reserved, &discarded);
         }
 
         if (result != ERROR_SUCCESS)
             break;
-
-        std::unique_lock lock(_state.Mutex);
-
-        if (IsOwedXInputReleaseLocked(read))
-        {
-            NoteXInputKeystrokeDeliveredLocked(read);
-            *keystroke = read;
-            return ERROR_SUCCESS;
-        }
     }
 
     if (drained == MaxDrain)
         LOG_WARN("XInputGetKeystroke drain reached safety limit userIndex:{}", userIndex);
 
-    *keystroke = {};
+    if (keystroke != nullptr)
+        *keystroke = {};
 
     OPTIINPUT_LOG_VERBOSE("blocking XInputGetKeystroke userIndex:{} drained:{}", userIndex, drained);
     return ERROR_EMPTY;
 }
 
-template <std::size_t Module> DWORD WINAPI hkXInputSetState(DWORD userIndex, XINPUT_VIBRATION* vibration)
+DWORD WINAPI hkXInputSetState(DWORD userIndex, XINPUT_VIBRATION* vibration)
 {
     bool shouldBlock = false;
 
@@ -484,15 +407,13 @@ template <std::size_t Module> DWORD WINAPI hkXInputSetState(DWORD userIndex, XIN
             _state.XInputSetStatePassedCount++;
     }
 
-    const XInputSetState_t original = XInputModules[Module].SetState;
-
-    if (original == nullptr)
+    if (o_XInputSetState == nullptr)
         return ERROR_DEVICE_NOT_CONNECTED;
 
     if (!shouldBlock)
     {
         ScopedHookBypass bypass;
-        return original(userIndex, vibration);
+        return o_XInputSetState(userIndex, vibration);
     }
 
     XINPUT_VIBRATION zeroVibration {};
@@ -500,7 +421,7 @@ template <std::size_t Module> DWORD WINAPI hkXInputSetState(DWORD userIndex, XIN
 
     {
         ScopedHookBypass bypass;
-        result = original(userIndex, &zeroVibration);
+        result = o_XInputSetState(userIndex, &zeroVibration);
     }
 
     {
@@ -511,4 +432,4 @@ template <std::size_t Module> DWORD WINAPI hkXInputSetState(DWORD userIndex, XIN
     return result;
 }
 
-} // namespace OptiInput
+}                       

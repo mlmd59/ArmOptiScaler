@@ -5,7 +5,6 @@
 #include <Util.h>
 #include <Logger.h>
 #include <Config.h>
-#include <misc/DeferredRelease.h>
 
 #include <imgui/imgui_impl_dx11.h>
 #include <imgui/imgui_impl_dx12.h>
@@ -15,21 +14,20 @@
 #include <shaders/menu_blur/MenuBlur_Dx11.h>
 #include <shaders/menu_blur/MenuBlur_Dx12.h>
 
-// menu
-// Sized for the largest swapchain DXGI allows, the menu can draw on chains created by other layers
-static int const NUM_BACK_BUFFERS = 16; // DXGI_MAX_SWAP_CHAIN_BUFFERS
+       
+                                                                                                   
+static int const NUM_BACK_BUFFERS = 16;                               
 static int const SRV_HEAP_SIZE = 64;
 static bool _dx11Device = false;
 static bool _dx12Device = false;
 
-// for dx11
+           
 static ID3D11Device* g_pd3dDevice = nullptr;
-static ID3D11Device* g_pd3dBackendDevice = nullptr;
 static ID3D11DeviceContext* g_pd3dDeviceContext = nullptr;
 static ID3D11RenderTargetView* g_pd3dRenderTarget = nullptr;
 static std::unique_ptr<MenuBlur_Dx11> g_menuBlurDx11;
 
-// for dx12
+           
 static ID3D12Device* g_pd3dDeviceParam = nullptr;
 static ID3D12DescriptorHeap* g_pd3dRtvDescHeap = nullptr;
 static ID3D12DescriptorHeap* g_pd3dSrvDescHeap = nullptr;
@@ -41,23 +39,20 @@ static ID3D12Resource* g_mainRenderTargetResource[NUM_BACK_BUFFERS] = {};
 static D3D12_CPU_DESCRIPTOR_HANDLE g_mainRenderTargetDescriptor[NUM_BACK_BUFFERS] = {};
 static std::unique_ptr<MenuBlur_Dx12> g_menuBlur;
 
-// Tracks GPU completion of menu command lists so an allocator is never reset while still executing
+                                                                                                   
 static ID3D12Fence* g_menuFence = nullptr;
 static HANDLE g_menuFenceEvent = nullptr;
 static UINT64 g_menuFenceValue = 0;
 static UINT64 g_allocatorFenceValues[NUM_BACK_BUFFERS] = {};
-// Allocators are used in draw order, not per back buffer. Keyed to the back buffer index the CPU would wait for the
-// menu draw only BufferCount presents back, behind whatever else is queued on the present queue
-static UINT g_menuSlot = 0;
 
-// current command queue for dx12 swapchain
+                                           
 static IUnknown* currentSCCommandQueue = nullptr;
 
-// status
+         
 static bool _isInited = false;
 static bool _d3d12Captured = false;
 
-// for showing
+              
 static bool _showRenderImGuiDebugOnce = true;
 
 static IID streamlineRiid {};
@@ -89,32 +84,9 @@ static int GetCorrectDXGIFormat(int eCurrentFormat)
     {
     case DXGI_FORMAT_R8G8B8A8_UNORM_SRGB:
         return DXGI_FORMAT_R8G8B8A8_UNORM;
-    case DXGI_FORMAT_B8G8R8A8_UNORM_SRGB:
-        return DXGI_FORMAT_B8G8R8A8_UNORM;
     }
 
     return eCurrentFormat;
-}
-
-static void WaitForMenuFence(UINT64 value)
-{
-    if (g_menuFence == nullptr)
-        return;
-
-    // A timed out wait leaves a signal on the event, completion is checked again
-    for (int i = 0; i < 2 && g_menuFence->GetCompletedValue() < value; i++)
-    {
-        if (g_menuFence->SetEventOnCompletion(value, g_menuFenceEvent) != S_OK)
-            break;
-
-        WaitForSingleObject(g_menuFenceEvent, 500);
-    }
-}
-
-static bool IsRendererBackend(const char* name)
-{
-    auto backend = ImGui::GetCurrentContext() != nullptr ? ImGui::GetIO().BackendRendererName : nullptr;
-    return backend != nullptr && strcmp(backend, name) == 0;
 }
 
 static void CreateRenderTargetDx12(ID3D12Device* device, IDXGISwapChain* pSwapChain)
@@ -166,9 +138,6 @@ static void CleanupRenderTargetDx12(bool clearQueue)
     if (!_isInited || !_dx12Device || State::Instance().isShuttingDown)
         return;
 
-    // Menu's last command lists can still be running
-    WaitForMenuFence(*std::max_element(std::begin(g_allocatorFenceValues), std::end(g_allocatorFenceValues)));
-
     for (UINT i = 0; i < NUM_BACK_BUFFERS; ++i)
     {
         SAFE_RELEASE(g_mainRenderTargetResource[i]);
@@ -178,47 +147,44 @@ static void CleanupRenderTargetDx12(bool clearQueue)
 
     if (clearQueue)
     {
-        // Uses a descriptor from the ImGui heap, needs to go before it
+                                                                       
         MenuCommon::SetBackgroundBlur(ImTextureID_Invalid);
         g_menuBlur.reset();
 
         if (MenuOverlayBase::IsInited() && g_pd3dDeviceParam != nullptr && g_pd3dSrvDescHeap != nullptr &&
-            IsRendererBackend("imgui_impl_dx12"))
+            ImGui::GetIO().BackendRendererUserData)
         {
-            // std::this_thread::sleep_for(std::chrono::milliseconds(500));
+                                                                           
             ImGui_ImplDX12_Shutdown(false);
         }
 
-        // The wait above can time out
-        DeferredRelease::Release(g_pd3dRtvDescHeap);
-        DeferredRelease::Release(g_pd3dSrvDescHeap);
+        SAFE_RELEASE(g_pd3dRtvDescHeap);
+        SAFE_RELEASE(g_pd3dSrvDescHeap);
 
         for (UINT i = 0; i < NUM_BACK_BUFFERS; ++i)
         {
-            DeferredRelease::Release(g_commandAllocators[i]);
+            SAFE_RELEASE(g_commandAllocators[i]);
         }
 
-        DeferredRelease::Release(g_pd3dCommandList);
+        SAFE_RELEASE(g_pd3dCommandList);
 
         SAFE_RELEASE(g_menuFence);
 
-        // The fence can still signal it if the wait above timed out
         if (g_menuFenceEvent != nullptr)
         {
-            DeferredRelease::Enqueue([event = g_menuFenceEvent]() { CloseHandle(event); });
+            CloseHandle(g_menuFenceEvent);
             g_menuFenceEvent = nullptr;
         }
 
         g_menuFenceValue = 0;
         memset(g_allocatorFenceValues, 0, sizeof(g_allocatorFenceValues));
-        g_menuSlot = 0;
 
         if (g_pd3dCommandQueue != nullptr)
             g_pd3dCommandQueue = nullptr;
 
         g_pd3dSrvDescHeapAlloc.Destroy();
 
-        // SAFE_RELEASE(g_pd3dDeviceParam);
+                                           
 
         _dx12Device = false;
         _isInited = false;
@@ -273,9 +239,9 @@ static void RenderImGui_DX11(IDXGISwapChain* pSwapChain)
         if (!MenuOverlayBase::IsInited())
             break;
 
-        // Draw only when menu activated
-        // if (!MenuOverlayBase::IsVisible())
-        //    break;
+                                        
+                                             
+                    
 
         if (!_dx11Device || g_pd3dDevice == nullptr)
             break;
@@ -295,10 +261,6 @@ static void RenderImGui_DX11(IDXGISwapChain* pSwapChain)
     ImGuiIO& io = ImGui::GetIO();
     (void) io;
 
-    // The game can recreate its device on the same window
-    if (IsRendererBackend("imgui_impl_dx11") && g_pd3dBackendDevice != g_pd3dDevice)
-        ImGui_ImplDX11_Shutdown(false);
-
     if (io.BackendRendererUserData == nullptr)
     {
         if (pSwapChain->GetDevice(IID_PPV_ARGS(&g_pd3dDevice)) == S_OK)
@@ -306,9 +268,7 @@ static void RenderImGui_DX11(IDXGISwapChain* pSwapChain)
             g_pd3dDevice->Release();
             g_pd3dDevice->GetImmediateContext(&g_pd3dDeviceContext);
             g_pd3dDeviceContext->Release();
-
-            if (ImGui_ImplDX11_Init(g_pd3dDevice, g_pd3dDeviceContext))
-                g_pd3dBackendDevice = g_pd3dDevice;
+            ImGui_ImplDX11_Init(g_pd3dDevice, g_pd3dDeviceContext);
         }
     }
 
@@ -325,7 +285,7 @@ static void RenderImGui_DX11(IDXGISwapChain* pSwapChain)
             ID3D11Texture2D* backBuffer = nullptr;
             pSwapChain->GetBuffer(0, IID_PPV_ARGS(&backBuffer));
 
-            // Blur textures are only created once the menu is opened, menu decides if they are used
+                                                                                                    
             bool blurReady = false;
             if (backBuffer != nullptr && (g_menuBlurDx11 || MenuOverlayBase::IsVisible()))
             {
@@ -347,29 +307,8 @@ static void RenderImGui_DX11(IDXGISwapChain* pSwapChain)
                 if (blurReady && MenuCommon::BackgroundBlurUsed())
                     g_menuBlurDx11->Dispatch(g_pd3dDeviceContext, backBuffer);
 
-                ID3D11RenderTargetView* gameRtvs[D3D11_SIMULTANEOUS_RENDER_TARGET_COUNT] = {};
-                ID3D11DepthStencilView* gameDsv = nullptr;
-                g_pd3dDeviceContext->OMGetRenderTargets(D3D11_SIMULTANEOUS_RENDER_TARGET_COUNT, gameRtvs, &gameDsv);
-
                 g_pd3dDeviceContext->OMSetRenderTargets(1, &g_pd3dRenderTarget, NULL);
                 ImGui_ImplDX11_RenderDrawData(ImGui::GetDrawData());
-
-                // Game can rely on its bindings, a bound back buffer also fails its ResizeBuffers.
-                // Only the slots it used, UAVs share the output slots
-                UINT gameRtvCount = D3D11_SIMULTANEOUS_RENDER_TARGET_COUNT;
-                while (gameRtvCount > 1 && gameRtvs[gameRtvCount - 1] == nullptr)
-                    gameRtvCount--;
-
-                g_pd3dDeviceContext->OMSetRenderTargets(gameRtvCount, gameRtvs, gameDsv);
-
-                for (auto rtv : gameRtvs)
-                {
-                    if (rtv != nullptr)
-                        rtv->Release();
-                }
-
-                if (gameDsv != nullptr)
-                    gameDsv->Release();
             }
 
             if (backBuffer != nullptr)
@@ -391,9 +330,9 @@ static void RenderImGui_DX12(IDXGISwapChain* pSwapChainPlain)
         if (!MenuOverlayBase::IsInited())
             break;
 
-        // Draw only when menu activated
-        // if (!MenuOverlayBase::IsVisible())
-        //    break;
+                                        
+                                             
+                    
 
         if (!_dx12Device || currentSCCommandQueue == nullptr || g_pd3dDeviceParam == nullptr)
             break;
@@ -411,14 +350,14 @@ static void RenderImGui_DX12(IDXGISwapChain* pSwapChainPlain)
 
     LOG_FUNC();
 
-    // Get device from swapchain
+                                
     ID3D12Device* device = g_pd3dDeviceParam;
 
     ImGuiIO& io = ImGui::GetIO();
     (void) io;
     io.BackendFlags |= ImGuiBackendFlags_RendererHasTextures;
 
-    // Generate ImGui resources
+                               
     if (!io.BackendRendererUserData && currentSCCommandQueue != nullptr)
     {
         LOG_DEBUG("ImGui::GetIO().BackendRendererUserData == nullptr");
@@ -529,7 +468,6 @@ static void RenderImGui_DX12(IDXGISwapChain* pSwapChainPlain)
         g_menuFence->SetName(L"MenuFence");
         g_menuFenceValue = 0;
         memset(g_allocatorFenceValues, 0, sizeof(g_allocatorFenceValues));
-        g_menuSlot = 0;
 
         DXGI_SWAP_CHAIN_DESC scDesc;
         pSwapChain->GetDesc(&scDesc);
@@ -538,8 +476,7 @@ static void RenderImGui_DX12(IDXGISwapChain* pSwapChainPlain)
         initInfo.Device = device;
         initInfo.CommandQueue = (ID3D12CommandQueue*) currentSCCommandQueue;
         initInfo.NumFramesInFlight = NUM_BACK_BUFFERS;
-        // Same format as the render target views
-        initInfo.RTVFormat = static_cast<DXGI_FORMAT>(GetCorrectDXGIFormat(scDesc.BufferDesc.Format));
+        initInfo.RTVFormat = scDesc.BufferDesc.Format;
         initInfo.DSVFormat = DXGI_FORMAT_UNKNOWN;
         initInfo.SrvDescriptorHeap = g_pd3dSrvDescHeap;
         initInfo.SrvDescriptorAllocFn = [](ImGui_ImplDX12_InitInfo*, D3D12_CPU_DESCRIPTOR_HANDLE* out_cpu_handle,
@@ -557,7 +494,7 @@ static void RenderImGui_DX12(IDXGISwapChain* pSwapChainPlain)
 
     if (_isInited && currentSCCommandQueue != nullptr)
     {
-        // Generate render targets
+                                  
         if (!g_mainRenderTargetResource[0])
         {
             CreateRenderTargetDx12(device, pSwapChain);
@@ -565,7 +502,7 @@ static void RenderImGui_DX12(IDXGISwapChain* pSwapChainPlain)
             return;
         }
 
-        // If everything is ready render the frame
+                                                  
         if (ImGui::GetCurrentContext() && g_mainRenderTargetResource[0])
         {
             _showRenderImGuiDebugOnce = true;
@@ -580,7 +517,7 @@ static void RenderImGui_DX12(IDXGISwapChain* pSwapChainPlain)
 
             ImGui_ImplDX12_NewFrame();
 
-            // Blur textures are only created once the menu is opened, menu decides if they are used
+                                                                                                    
             bool blurReady = false;
             if (g_menuBlur || MenuOverlayBase::IsVisible())
             {
@@ -600,10 +537,10 @@ static void RenderImGui_DX12(IDXGISwapChain* pSwapChainPlain)
                 ImGui::Render();
 
                 const bool blurMenu = blurReady && MenuCommon::BackgroundBlurUsed();
-                ID3D12CommandAllocator* commandAllocator = g_commandAllocators[g_menuSlot];
+                ID3D12CommandAllocator* commandAllocator = g_commandAllocators[backBufferIdx];
 
-                // Previous command list recorded with this allocator might still be executing
-                const UINT64 waitValue = g_allocatorFenceValues[g_menuSlot];
+                                                                                              
+                const UINT64 waitValue = g_allocatorFenceValues[backBufferIdx];
                 if (g_menuFence != nullptr && g_menuFence->GetCompletedValue() < waitValue)
                 {
                     DWORD waitResult = WAIT_FAILED;
@@ -649,8 +586,7 @@ static void RenderImGui_DX12(IDXGISwapChain* pSwapChainPlain)
                     barrier.Transition.StateAfter = D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE;
                     g_pd3dCommandList->ResourceBarrier(1, &barrier);
 
-                    // The blur's descriptor slot follows the allocator, it is fenced the same way
-                    g_menuBlur->Dispatch(g_pd3dCommandList, g_mainRenderTargetResource[backBufferIdx], g_menuSlot);
+                    g_menuBlur->Dispatch(g_pd3dCommandList, g_mainRenderTargetResource[backBufferIdx], backBufferIdx);
 
                     barrier.Transition.StateBefore = D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE;
                     barrier.Transition.StateAfter = D3D12_RESOURCE_STATE_RENDER_TARGET;
@@ -683,13 +619,10 @@ static void RenderImGui_DX12(IDXGISwapChain* pSwapChainPlain)
                     result = ((ID3D12CommandQueue*) currentSCCommandQueue)->Signal(g_menuFence, ++g_menuFenceValue);
 
                     if (result == S_OK)
-                        g_allocatorFenceValues[g_menuSlot] = g_menuFenceValue;
+                        g_allocatorFenceValues[backBufferIdx] = g_menuFenceValue;
                     else
                         LOG_ERROR("Menu fence Signal: {:X}", (unsigned long) result);
                 }
-
-                // The submitted list still uses this allocator, never reset it on the next draw
-                g_menuSlot = (g_menuSlot + 1) % NUM_BACK_BUFFERS;
             }
         }
         else
@@ -740,7 +673,7 @@ void MenuOverlayDx::Present(IDXGISwapChain* pSwapChain, UINT SyncInterval, UINT 
     ID3D11Device* device = nullptr;
     ID3D12Device* device12 = nullptr;
 
-    // try to obtain directx objects and find the path
+                                                      
     if (pDevice->QueryInterface(IID_PPV_ARGS(&device)) == S_OK)
     {
         if (!_dx11Device)
@@ -753,9 +686,8 @@ void MenuOverlayDx::Present(IDXGISwapChain* pSwapChain, UINT SyncInterval, UINT 
         if (!_dx12Device)
             LOG_DEBUG("D3D12CommandQueue captured");
 
-        // pDevice isn't always the queue interface (seen on Optimus), only the queried pointer is
-        if (!CheckForRealObject(__FUNCTION__, cq, &currentSCCommandQueue))
-            currentSCCommandQueue = cq;
+        if (!CheckForRealObject(__FUNCTION__, pDevice, &currentSCCommandQueue))
+            currentSCCommandQueue = pDevice;
 
         if (((ID3D12CommandQueue*) currentSCCommandQueue)->GetDevice(IID_PPV_ARGS(&device12)) == S_OK)
         {
@@ -766,32 +698,20 @@ void MenuOverlayDx::Present(IDXGISwapChain* pSwapChain, UINT SyncInterval, UINT 
         }
     }
 
-    // Process window handle changed, update base
+                                                 
     if (MenuOverlayBase::Handle() != hWnd)
     {
         LOG_DEBUG("Handle changed {:X} -> {:X}", (size_t) MenuOverlayBase::Handle(), (size_t) hWnd);
 
         if (MenuOverlayBase::IsInited())
-        {
-            // Renderer backends belong to the old window's context
-            if (IsRendererBackend("imgui_impl_dx11"))
-                ImGui_ImplDX11_Shutdown(false);
-
-            // Both cleanups need _isInited and clear it
-            auto wasInited = _isInited;
-            CleanupRenderTargetDx12(true);
-            _isInited = wasInited;
-            CleanupRenderTargetDx11(false);
-
             MenuOverlayBase::Shutdown();
-        }
 
         MenuOverlayBase::Init(hWnd, isUWP);
 
         _isInited = false;
     }
 
-    // Init
+           
     if (!_isInited)
     {
         if (_dx11Device)
@@ -807,10 +727,7 @@ void MenuOverlayDx::Present(IDXGISwapChain* pSwapChain, UINT SyncInterval, UINT 
         else if (_dx12Device && (g_pd3dDeviceParam != nullptr || device12 != nullptr))
         {
             if (g_pd3dDeviceParam != nullptr && device12 == nullptr)
-            {
                 device12 = g_pd3dDeviceParam;
-                device12->AddRef();
-            }
 
             CleanupRenderTargetDx12(true);
 
@@ -825,14 +742,14 @@ void MenuOverlayDx::Present(IDXGISwapChain* pSwapChain, UINT SyncInterval, UINT 
     {
         ScopedSkipHeapCapture skipHeapCapture {};
 
-        // Render menu
+                      
         if (_dx11Device)
             RenderImGui_DX11(pSwapChain);
         else if (_dx12Device)
             RenderImGui_DX12(pSwapChain);
     }
 
-    // release used objects
+                           
     if (cq != nullptr)
         cq->Release();
 

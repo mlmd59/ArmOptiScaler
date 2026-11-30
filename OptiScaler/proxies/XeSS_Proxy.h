@@ -54,11 +54,10 @@ typedef decltype(&xessGetMaxResponsiveMaskValue) PFN_xessGetMaxResponsiveMaskVal
 typedef decltype(&xessD3D12GetResourcesToDump) PFN_xessD3D12GetResourcesToDump;
 typedef decltype(&xessD3D12GetProfilingData) PFN_xessD3D12GetProfilingData;
 
-typedef xess_result_t (*PFN_xessSetContextParameterF)(); // XeSS' headers don't export this
+typedef xess_result_t (*PFN_xessSetContextParameterF)();                                   
 typedef decltype(&xessGetPipelineBuildStatus) PFN_xessGetPipelineBuildStatus;
-typedef decltype(&xessGetProfilingData) PFN_xessGetProfilingData;
 
-// Vulkan
+         
 typedef decltype(&xessVKGetRequiredInstanceExtensions) PFN_xessVKGetRequiredInstanceExtensions;
 typedef decltype(&xessVKGetRequiredDeviceExtensions) PFN_xessVKGetRequiredDeviceExtensions;
 typedef decltype(&xessVKGetRequiredDeviceFeatures) PFN_xessVKGetRequiredDeviceFeatures;
@@ -69,7 +68,7 @@ typedef decltype(&xessVKGetInitParams) PFN_xessVKGetInitParams;
 typedef decltype(&xessVKExecute) PFN_xessVKExecute;
 typedef decltype(&xessVKGetResourcesToDump) PFN_xessVKGetResourcesToDump;
 
-// Dx11
+       
 typedef decltype(&xessD3D11CreateContext) PFN_xessD3D11CreateContext;
 typedef decltype(&xessD3D11Init) PFN_xessD3D11Init;
 typedef decltype(&xessD3D11GetInitParams) PFN_xessD3D11GetInitParams;
@@ -111,7 +110,6 @@ struct XeSSModule
     PFN_xessD3D12GetProfilingData xessD3D12GetProfilingData = nullptr;
     PFN_xessSetContextParameterF xessSetContextParameterF = nullptr;
     PFN_xessGetPipelineBuildStatus xessGetPipelineBuildStatus = nullptr;
-    PFN_xessGetProfilingData xessGetProfilingData = nullptr;
 
     PFN_xessVKGetRequiredInstanceExtensions xessVKGetRequiredInstanceExtensions = nullptr;
     PFN_xessVKGetRequiredDeviceExtensions xessVKGetRequiredDeviceExtensions = nullptr;
@@ -156,7 +154,6 @@ struct XeSSDx11Module
     PFN_xessGetMaxResponsiveMaskValue xessGetMaxResponsiveMaskValueDx11 = nullptr;
     PFN_xessSetContextParameterF xessSetContextParameterFDx11 = nullptr;
     PFN_xessGetPipelineBuildStatus xessGetPipelineBuildStatusDx11 = nullptr;
-    PFN_xessGetProfilingData xessGetProfilingDataDx11 = nullptr;
 };
 
 class XeSSProxy
@@ -176,7 +173,7 @@ class XeSSProxy
         version_t tempVersion {};
         auto result = Util::GetFileVersion(dllPath, &tempVersion);
 
-        // Don't assume that the structs are identical
+                                                      
         if (result)
         {
             xessVersion.major = tempVersion.major;
@@ -214,7 +211,7 @@ class XeSSProxy
         if (_module.dll != nullptr)
             return true;
 
-        // This is module loaded by game, need to hook it to use inputs
+                                                                       
         if (module != nullptr && _module_hooked.dll == nullptr)
         {
             _module_hooked.dll = module;
@@ -249,7 +246,7 @@ class XeSSProxy
             }
         }
 
-        // Can't find Opti dlls, use just loaded module
+                                                       
         if (_module.dll == nullptr && _module_hooked.dll != nullptr)
         {
             _module = _module_hooked;
@@ -329,8 +326,6 @@ class XeSSProxy
                 _module.dll, "xessSetContextParameterF");
             _module.xessGetPipelineBuildStatus = (PFN_xessGetPipelineBuildStatus) KernelBaseProxy::GetProcAddress_()(
                 _module.dll, "xessGetPipelineBuildStatus");
-            _module.xessGetProfilingData =
-                (PFN_xessGetProfilingData) KernelBaseProxy::GetProcAddress_()(_module.dll, "xessGetProfilingData");
 
             _module.xessVKGetRequiredInstanceExtensions =
                 (PFN_xessVKGetRequiredInstanceExtensions) KernelBaseProxy::GetProcAddress_()(
@@ -350,8 +345,6 @@ class XeSSProxy
                 (PFN_xessVKGetInitParams) KernelBaseProxy::GetProcAddress_()(_module.dll, "xessVKGetInitParams");
             _module.xessVKExecute =
                 (PFN_xessVKExecute) KernelBaseProxy::GetProcAddress_()(_module.dll, "xessVKExecute");
-            _module.xessVKGetResourcesToDump = (PFN_xessVKGetResourcesToDump) KernelBaseProxy::GetProcAddress_()(
-                _module.dll, "xessVKGetResourcesToDump");
         }
 
         if (_module_hooked.dll != nullptr && _module_hooked.xessD3D12CreateContext == nullptr)
@@ -425,8 +418,6 @@ class XeSSProxy
             _module_hooked.xessGetPipelineBuildStatus =
                 (PFN_xessGetPipelineBuildStatus) KernelBaseProxy::GetProcAddress_()(_module_hooked.dll,
                                                                                     "xessGetPipelineBuildStatus");
-            _module_hooked.xessGetProfilingData = (PFN_xessGetProfilingData) KernelBaseProxy::GetProcAddress_()(
-                _module_hooked.dll, "xessGetProfilingData");
 
             _module_hooked.xessVKGetRequiredInstanceExtensions =
                 (PFN_xessVKGetRequiredInstanceExtensions) KernelBaseProxy::GetProcAddress_()(
@@ -447,8 +438,6 @@ class XeSSProxy
                 (PFN_xessVKGetInitParams) KernelBaseProxy::GetProcAddress_()(_module_hooked.dll, "xessVKGetInitParams");
             _module_hooked.xessVKExecute =
                 (PFN_xessVKExecute) KernelBaseProxy::GetProcAddress_()(_module_hooked.dll, "xessVKExecute");
-            _module_hooked.xessVKGetResourcesToDump = (PFN_xessVKGetResourcesToDump) KernelBaseProxy::GetProcAddress_()(
-                _module_hooked.dll, "xessVKGetResourcesToDump");
         }
         else if (_module_hooked.xessD3D12CreateContext == nullptr)
         {
@@ -575,9 +564,6 @@ class XeSSProxy
             if (_module_hooked.xessGetPipelineBuildStatus != nullptr)
                 DetourAttach(&(PVOID&) _module_hooked.xessGetPipelineBuildStatus, hk_xessGetPipelineBuildStatus);
 
-            if (_module_hooked.xessGetProfilingData != nullptr)
-                DetourAttach(&(PVOID&) _module_hooked.xessGetProfilingData, hk_xessGetProfilingData);
-
             auto detourResult = DetourTransactionCommit();
             if (detourResult != NO_ERROR)
             {
@@ -618,7 +604,6 @@ class XeSSProxy
                 _module_hooked.xessVKGetRequiredDeviceFeatures = nullptr;
                 _module_hooked.xessVKGetRequiredInstanceExtensions = nullptr;
                 _module_hooked.xessGetPipelineBuildStatus = nullptr;
-                _module_hooked.xessGetProfilingData = nullptr;
             }
             else
             {
@@ -644,7 +629,7 @@ class XeSSProxy
         if (_module11.dll != nullptr)
             return true;
 
-        // This is module loaded by game, need to hook it to use inputs
+                                                                       
         if (module != nullptr && _module11_hooked.dll == nullptr)
         {
             _module11_hooked.dll = module;
@@ -679,7 +664,7 @@ class XeSSProxy
             }
         }
 
-        // Can't find Opti dlls, use just loaded module
+                                                       
         if (_module11.dll == nullptr && _module11_hooked.dll != nullptr)
         {
             _module11 = _module11_hooked;
@@ -755,8 +740,6 @@ class XeSSProxy
                 (PFN_xessSetVelocityScale) KernelBaseProxy::GetProcAddress_()(_module11.dll, "xessSetVelocityScale");
             _module11.xessStartDumpDx11 =
                 (PFN_xessStartDump) KernelBaseProxy::GetProcAddress_()(_module11.dll, "xessStartDump");
-            _module11.xessGetProfilingDataDx11 =
-                (PFN_xessGetProfilingData) KernelBaseProxy::GetProcAddress_()(_module11.dll, "xessGetProfilingData");
         }
 
         if (_module11_hooked.dll != nullptr && _module11_hooked.xessD3D11CreateContext == nullptr)
@@ -825,8 +808,6 @@ class XeSSProxy
                 _module11_hooked.dll, "xessSetVelocityScale");
             _module11_hooked.xessStartDumpDx11 =
                 (PFN_xessStartDump) KernelBaseProxy::GetProcAddress_()(_module11_hooked.dll, "xessStartDump");
-            _module11_hooked.xessGetProfilingDataDx11 = (PFN_xessGetProfilingData) KernelBaseProxy::GetProcAddress_()(
-                _module11_hooked.dll, "xessGetProfilingData");
         }
         else if (_module11_hooked.xessD3D11CreateContext == nullptr)
         {
@@ -918,9 +899,6 @@ class XeSSProxy
             if (_module11_hooked.xessStartDumpDx11 != nullptr)
                 DetourAttach(&(PVOID&) _module11_hooked.xessStartDumpDx11, hk_xessStartDump);
 
-            if (_module11_hooked.xessGetProfilingDataDx11 != nullptr)
-                DetourAttach(&(PVOID&) _module11_hooked.xessGetProfilingDataDx11, hk_xessGetProfilingData);
-
             auto detourResult = DetourTransactionCommit();
             if (detourResult != NO_ERROR)
             {
@@ -950,7 +928,6 @@ class XeSSProxy
                 _module11_hooked.xessSetLoggingCallbackDx11 = nullptr;
                 _module11_hooked.xessSetVelocityScaleDx11 = nullptr;
                 _module11_hooked.xessStartDumpDx11 = nullptr;
-                _module11_hooked.xessGetProfilingDataDx11 = nullptr;
             }
             else
             {
@@ -982,7 +959,7 @@ class XeSSProxy
                 LOG_ERROR("Can't get XeSS version: {}", (UINT) result);
         }
 
-        // If dll version cant be read disable 1.3.x specific stuff
+                                                                   
         if (_xessVersion.major == 0)
         {
             _xessVersion.major = 1;
@@ -998,7 +975,7 @@ class XeSSProxy
         if (_xessVersionDx11.major == 0 && _module11.xessGetVersionDx11 != nullptr)
             _module11.xessGetVersionDx11(&_xessVersionDx11);
 
-        // If dll version cant be read disable 1.3.x specific stuff
+                                                                   
         if (_xessVersionDx11.major == 0)
         {
             _xessVersionDx11.major = 1;

@@ -4,7 +4,6 @@
 #include <proxies/FfxApi_Proxy.h>
 #include "FFXFeature_Dx12.h"
 #include <misc/DeferredRelease.h>
-#include <fsr4/FSR4Models.h>
 #include "MathUtils.h"
 
 using namespace OptiMath;
@@ -20,7 +19,7 @@ FFXFeatureDx12::FFXFeatureDx12(unsigned int InHandleId, NVSDK_NGX_Parameter* InP
     : FFXFeature(InHandleId, InParameters), IFeature_Dx12(InHandleId, InParameters),
       IFeature(InHandleId, SetParameters(InParameters))
 {
-    // Regular dlls go first, so their name lookups don't find the custom dll
+                                                                             
     FfxApiProxy::InitFfxDx12();
 
     if (customUpscaler.empty())
@@ -80,9 +79,9 @@ bool FFXFeatureDx12::EvaluateInternal(ID3D12GraphicsCommandList* InCommandList, 
     params.enableSharpening = _sharpness > 0.0f;
     params.sharpness = _sharpness;
 
-    // Force enable RCAS when in FSR4 debug view mode
-    // it crashes when sharpening is disabled
-    // Debug view expects RCAS output (now sure why)
+                                                     
+                                             
+                                                    
     if (Version() >= feature_version { 4, 0, 2 } && Config::Instance()->FsrDebugView.value_or_default() &&
         !params.enableSharpening)
     {
@@ -92,7 +91,7 @@ bool FFXFeatureDx12::EvaluateInternal(ID3D12GraphicsCommandList* InCommandList, 
 
     LOG_DEBUG("Jitter Offset: {0}x{1}", params.jitterOffset.x, params.jitterOffset.y);
 
-    unsigned int reset = 0;
+    unsigned int reset;
     InParameters->Get(NVSDK_NGX_Parameter_Reset, &reset);
     params.reset = (reset == 1);
 
@@ -102,7 +101,7 @@ bool FFXFeatureDx12::EvaluateInternal(ID3D12GraphicsCommandList* InCommandList, 
 
     params.commandList = InCommandList;
 
-    ID3D12Resource* paramColor = nullptr;
+    ID3D12Resource* paramColor;
     if (InParameters->Get(NVSDK_NGX_Parameter_Color, &paramColor) != NVSDK_NGX_Result_Success)
         InParameters->Get(NVSDK_NGX_Parameter_Color, (void**) &paramColor);
 
@@ -110,21 +109,21 @@ bool FFXFeatureDx12::EvaluateInternal(ID3D12GraphicsCommandList* InCommandList, 
     {
         LOG_DEBUG("Color exist..");
 
-        if (std::optional<int32_t> barrier = Config::Instance()->ColorResourceBarrier; barrier.has_value())
+        if (Config::Instance()->ColorResourceBarrier.has_value())
         {
-            ForwardBarrier(InCommandList, paramColor, (D3D12_RESOURCE_STATES) barrier.value(),
-                           D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE);
+            ResourceBarrier(InCommandList, paramColor,
+                            (D3D12_RESOURCE_STATES) Config::Instance()->ColorResourceBarrier.value(),
+                            D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE);
         }
         else if (State::Instance().NVNGX_Engine == NVSDK_NGX_ENGINE_TYPE_UNREAL ||
+                 State::Instance().gameEngine == GameEngineType::Unreal ||
                  State::Instance().gameQuirks & GameQuirk::ForceUnrealEngine)
         {
             Config::Instance()->ColorResourceBarrier.set_volatile_value(D3D12_RESOURCE_STATE_RENDER_TARGET);
-            ForwardBarrier(InCommandList, paramColor, D3D12_RESOURCE_STATE_RENDER_TARGET,
-                           D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE);
+            ResourceBarrier(InCommandList, paramColor, D3D12_RESOURCE_STATE_RENDER_TARGET,
+                            D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE);
         }
 
-        paramColor = SubrectInput(InCommandList, paramColor, SubrectSlot::Color);
-        paramColor = ClampColorInput(InCommandList, paramColor);
         params.color = ffxApiGetResourceDX12(paramColor, FFX_API_RESOURCE_STATE_COMPUTE_READ);
     }
     else
@@ -133,7 +132,7 @@ bool FFXFeatureDx12::EvaluateInternal(ID3D12GraphicsCommandList* InCommandList, 
         return false;
     }
 
-    ID3D12Resource* paramVelocity = nullptr;
+    ID3D12Resource* paramVelocity;
     if (InParameters->Get(NVSDK_NGX_Parameter_MotionVectors, &paramVelocity) != NVSDK_NGX_Result_Success)
         InParameters->Get(NVSDK_NGX_Parameter_MotionVectors, (void**) &paramVelocity);
 
@@ -141,20 +140,21 @@ bool FFXFeatureDx12::EvaluateInternal(ID3D12GraphicsCommandList* InCommandList, 
     {
         LOG_DEBUG("MotionVectors exist..");
 
-        if (std::optional<int32_t> barrier = Config::Instance()->MVResourceBarrier; barrier.has_value())
+        if (Config::Instance()->MVResourceBarrier.has_value())
         {
-            ForwardBarrier(InCommandList, paramVelocity, (D3D12_RESOURCE_STATES) barrier.value(),
-                           D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE);
+            ResourceBarrier(InCommandList, paramVelocity,
+                            (D3D12_RESOURCE_STATES) Config::Instance()->MVResourceBarrier.value(),
+                            D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE);
         }
         else if (State::Instance().NVNGX_Engine == NVSDK_NGX_ENGINE_TYPE_UNREAL ||
+                 State::Instance().gameEngine == GameEngineType::Unreal ||
                  State::Instance().gameQuirks & GameQuirk::ForceUnrealEngine)
         {
             Config::Instance()->MVResourceBarrier.set_volatile_value(D3D12_RESOURCE_STATE_UNORDERED_ACCESS);
-            ForwardBarrier(InCommandList, paramVelocity, D3D12_RESOURCE_STATE_UNORDERED_ACCESS,
-                           D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE);
+            ResourceBarrier(InCommandList, paramVelocity, D3D12_RESOURCE_STATE_UNORDERED_ACCESS,
+                            D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE);
         }
 
-        paramVelocity = SubrectInput(InCommandList, paramVelocity, SubrectSlot::MV);
         params.motionVectors = ffxApiGetResourceDX12(paramVelocity, FFX_API_RESOURCE_STATE_COMPUTE_READ);
     }
     else
@@ -163,13 +163,18 @@ bool FFXFeatureDx12::EvaluateInternal(ID3D12GraphicsCommandList* InCommandList, 
         return false;
     }
 
-    ID3D12Resource* paramOutput = nullptr;
+    ID3D12Resource* paramOutput;
     if (InParameters->Get(NVSDK_NGX_Parameter_Output, &paramOutput) != NVSDK_NGX_Result_Success)
         InParameters->Get(NVSDK_NGX_Parameter_Output, (void**) &paramOutput);
 
     if (paramOutput)
     {
         LOG_DEBUG("Output exist..");
+
+        if (Config::Instance()->OutputResourceBarrier.has_value())
+            ResourceBarrier(InCommandList, paramOutput,
+                            (D3D12_RESOURCE_STATES) Config::Instance()->OutputResourceBarrier.value(),
+                            D3D12_RESOURCE_STATE_UNORDERED_ACCESS);
 
         params.output = ffxApiGetResourceDX12(paramOutput, FFX_API_RESOURCE_STATE_UNORDERED_ACCESS);
     }
@@ -179,7 +184,7 @@ bool FFXFeatureDx12::EvaluateInternal(ID3D12GraphicsCommandList* InCommandList, 
         return false;
     }
 
-    ID3D12Resource* paramDepth = nullptr;
+    ID3D12Resource* paramDepth;
     if (InParameters->Get(NVSDK_NGX_Parameter_Depth, &paramDepth) != NVSDK_NGX_Result_Success)
         InParameters->Get(NVSDK_NGX_Parameter_Depth, (void**) &paramDepth);
 
@@ -187,11 +192,11 @@ bool FFXFeatureDx12::EvaluateInternal(ID3D12GraphicsCommandList* InCommandList, 
     {
         LOG_DEBUG("Depth exist..");
 
-        if (std::optional<int32_t> barrier = Config::Instance()->DepthResourceBarrier; barrier.has_value())
-            ForwardBarrier(InCommandList, paramDepth, (D3D12_RESOURCE_STATES) barrier.value(),
-                           D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE);
+        if (Config::Instance()->DepthResourceBarrier.has_value())
+            ResourceBarrier(InCommandList, paramDepth,
+                            (D3D12_RESOURCE_STATES) Config::Instance()->DepthResourceBarrier.value(),
+                            D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE);
 
-        paramDepth = SubrectInput(InCommandList, paramDepth, SubrectSlot::Depth);
         params.depth = ffxApiGetResourceDX12(paramDepth, FFX_API_RESOURCE_STATE_COMPUTE_READ);
     }
     else
@@ -199,9 +204,7 @@ bool FFXFeatureDx12::EvaluateInternal(ID3D12GraphicsCommandList* InCommandList, 
         LOG_ERROR("Depth not exist!!");
 
         if (LowResMV())
-        {
             return false;
-        }
     }
 
     ID3D12Resource* paramExp = nullptr;
@@ -218,9 +221,10 @@ bool FFXFeatureDx12::EvaluateInternal(ID3D12GraphicsCommandList* InCommandList, 
         {
             LOG_DEBUG("ExposureTexture exist..");
 
-            if (std::optional<int32_t> barrier = Config::Instance()->ExposureResourceBarrier; barrier.has_value())
-                ForwardBarrier(InCommandList, paramExp, (D3D12_RESOURCE_STATES) barrier.value(),
-                               D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE);
+            if (Config::Instance()->ExposureResourceBarrier.has_value())
+                ResourceBarrier(InCommandList, paramExp,
+                                (D3D12_RESOURCE_STATES) Config::Instance()->ExposureResourceBarrier.value(),
+                                D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE);
 
             params.exposure = ffxApiGetResourceDX12(paramExp, FFX_API_RESOURCE_STATE_COMPUTE_READ);
         }
@@ -234,21 +238,17 @@ bool FFXFeatureDx12::EvaluateInternal(ID3D12GraphicsCommandList* InCommandList, 
     }
 
     ID3D12Resource* paramTransparency = nullptr;
-    if (InParameters->Get("FSR.transparencyAndComposition", &paramTransparency) != NVSDK_NGX_Result_Success)
+    if (InParameters->Get("FSR.transparencyAndComposition", &paramTransparency) == NVSDK_NGX_Result_Success)
         InParameters->Get("FSR.transparencyAndComposition", (void**) &paramTransparency);
 
     ID3D12Resource* paramReactiveMask = nullptr;
-    if (InParameters->Get("FSR.reactive", &paramReactiveMask) != NVSDK_NGX_Result_Success)
+    if (InParameters->Get("FSR.reactive", &paramReactiveMask) == NVSDK_NGX_Result_Success)
         InParameters->Get("FSR.reactive", (void**) &paramReactiveMask);
 
     ID3D12Resource* paramReactiveMask2 = nullptr;
     if (InParameters->Get(NVSDK_NGX_Parameter_DLSS_Input_Bias_Current_Color_Mask, &paramReactiveMask2) !=
         NVSDK_NGX_Result_Success)
         InParameters->Get(NVSDK_NGX_Parameter_DLSS_Input_Bias_Current_Color_Mask, (void**) &paramReactiveMask2);
-
-    // Integer masks can't be read as float, like the game didn't pass them
-    paramReactiveMask = MaskInput(paramReactiveMask);
-    paramReactiveMask2 = MaskInput(paramReactiveMask2);
 
     if (!Config::Instance()->DisableReactiveMask.value_or(paramReactiveMask == nullptr &&
                                                           paramReactiveMask2 == nullptr))
@@ -263,11 +263,6 @@ bool FFXFeatureDx12::EvaluateInternal(ID3D12GraphicsCommandList* InCommandList, 
         if (paramReactiveMask != nullptr)
         {
             LOG_DEBUG("Using FSR reactive mask..");
-
-            if (std::optional<int32_t> barrier = Config::Instance()->MaskResourceBarrier; barrier.has_value())
-                ForwardBarrier(InCommandList, paramReactiveMask, (D3D12_RESOURCE_STATES) barrier.value(),
-                               D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE);
-
             params.reactive = ffxApiGetResourceDX12(paramReactiveMask, FFX_API_RESOURCE_STATE_COMPUTE_READ);
         }
         else
@@ -277,11 +272,10 @@ bool FFXFeatureDx12::EvaluateInternal(ID3D12GraphicsCommandList* InCommandList, 
                 LOG_DEBUG("Input Bias mask exist..");
                 Config::Instance()->DisableReactiveMask.set_volatile_value(false);
 
-                if (std::optional<int32_t> barrier = Config::Instance()->MaskResourceBarrier; barrier.has_value())
-                    ForwardBarrier(InCommandList, paramReactiveMask2, (D3D12_RESOURCE_STATES) barrier.value(),
-                                   D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE);
-
-                paramReactiveMask2 = SubrectInput(InCommandList, paramReactiveMask2, SubrectSlot::Mask);
+                if (Config::Instance()->MaskResourceBarrier.has_value())
+                    ResourceBarrier(InCommandList, paramReactiveMask2,
+                                    (D3D12_RESOURCE_STATES) Config::Instance()->MaskResourceBarrier.value(),
+                                    D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE);
 
                 if (paramTransparency == nullptr && Config::Instance()->FsrUseMaskForTransparency.value_or_default())
                     params.transparencyAndComposition =
@@ -318,8 +312,8 @@ bool FFXFeatureDx12::EvaluateInternal(ID3D12GraphicsCommandList* InCommandList, 
     _accessToReactiveMask = paramReactiveMask != nullptr;
     _hasOutput = params.output.resource != nullptr;
 
-    // For FSR 4 as it seems to be missing some conversions from typeless
-    // transparencyAndComposition and exposure might be unnecessary here
+                                                                         
+                                                                        
     if (Version().major >= 4)
     {
         ffxResolveTypelessFormat(params.color.description.format);
@@ -513,37 +507,34 @@ bool FFXFeatureDx12::EvaluateInternal(ID3D12GraphicsCommandList* InCommandList, 
         return false;
     }
 
+                              
+    if (paramColor && Config::Instance()->ColorResourceBarrier.has_value())
+        ResourceBarrier(InCommandList, paramColor, D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE,
+                        (D3D12_RESOURCE_STATES) Config::Instance()->ColorResourceBarrier.value());
+
+    if (paramVelocity && Config::Instance()->MVResourceBarrier.has_value())
+        ResourceBarrier(InCommandList, paramVelocity, D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE,
+                        (D3D12_RESOURCE_STATES) Config::Instance()->MVResourceBarrier.value());
+
+    if (paramOutput && Config::Instance()->OutputResourceBarrier.has_value())
+        ResourceBarrier(InCommandList, paramOutput, D3D12_RESOURCE_STATE_UNORDERED_ACCESS,
+                        (D3D12_RESOURCE_STATES) Config::Instance()->OutputResourceBarrier.value());
+
+    if (paramDepth && Config::Instance()->DepthResourceBarrier.has_value())
+        ResourceBarrier(InCommandList, paramDepth, D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE,
+                        (D3D12_RESOURCE_STATES) Config::Instance()->DepthResourceBarrier.value());
+
+    if (paramExp && Config::Instance()->ExposureResourceBarrier.has_value())
+        ResourceBarrier(InCommandList, paramExp, D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE,
+                        (D3D12_RESOURCE_STATES) Config::Instance()->ExposureResourceBarrier.value());
+
+    if (paramReactiveMask && Config::Instance()->MaskResourceBarrier.has_value())
+        ResourceBarrier(InCommandList, paramReactiveMask, D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE,
+                        (D3D12_RESOURCE_STATES) Config::Instance()->MaskResourceBarrier.value());
+
     _frameCount++;
 
     return true;
-}
-
-ID3D12Resource* FFXFeatureDx12::ClampColorInput(ID3D12GraphicsCommandList* InCommandList, ID3D12Resource* InColor)
-{
-    if (Version().major < 4 || !ColorClamp_Dx12::NeedsClamp(InColor->GetDesc().Format))
-        return InColor;
-
-    // Only FP8 is known to handle +Inf, an unknown model gets the clamp too
-    if (FSR4Models::ActiveModel(_upscalerModule) == FSR4Model::FP8)
-        return InColor;
-
-    if (_colorClamp == nullptr)
-        _colorClamp = std::make_unique<ColorClamp_Dx12>("ColorClamp", Device);
-
-    if (!_colorClamp->IsInit() ||
-        !_colorClamp->CreateBufferResource(Device, InColor, D3D12_RESOURCE_STATE_UNORDERED_ACCESS))
-    {
-        return InColor;
-    }
-
-    _colorClamp->SetBufferState(InCommandList, D3D12_RESOURCE_STATE_UNORDERED_ACCESS);
-
-    if (!_colorClamp->Dispatch(InCommandList, InColor))
-        return InColor;
-
-    _colorClamp->SetBufferState(InCommandList, D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE);
-
-    return _colorClamp->Buffer();
 }
 
 bool FFXFeatureDx12::InitFFX(const NVSDK_NGX_Parameter* InParameters)
@@ -595,13 +586,10 @@ bool FFXFeatureDx12::InitFFX(const NVSDK_NGX_Parameter* InParameters)
         override.versionId = versions.ids[upscalerIndex.value_or_default()];
         backendDesc.header.pNext = &override.header;
 
-        _upscalerModule =
-            _customUpscaler != nullptr ? _customUpscaler->module.dll : FfxApiProxy::UpscalerModule(override.versionId);
-
-        // FSR4's own auto exposure reads the whole color texture instead of just renderSize. On UE the padding
-        // outside the view can hold garbage that makes it think the scene is very bright and black out the frame.
-        // Run our own auto exposure instead and hand FSR4 the result as a regular exposure texture.
-        // Only linear input is affected, color space changes recreate the feature.
+                                                                                                               
+                                                                                                                  
+                                                                                                    
+                                                                                   
         _customAutoExposure = false;
         auto& cfg = *Config::Instance();
 

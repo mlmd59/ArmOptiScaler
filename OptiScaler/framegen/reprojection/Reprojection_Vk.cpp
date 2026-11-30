@@ -7,7 +7,7 @@
 
 #include <magic_enum.hpp>
 
-// Straight to the driver, the game's call already went through the hooks to get here
+                                                                                     
 template <typename T> static T Original(const char* name) { return (T) VulkanHooks::OriginalSwapchainFunction(name); }
 
 bool Reprojection_Vk::CreateSwapchain(VkDevice device, const VkSwapchainCreateInfoKHR* pCreateInfo,
@@ -25,7 +25,7 @@ bool Reprojection_Vk::CreateSwapchain(VkDevice device, const VkSwapchainCreateIn
         return false;
     }
 
-    // The presented image is copied out for the shaders and the result is blitted back
+                                                                                       
     constexpr VkImageUsageFlags usage = VK_IMAGE_USAGE_TRANSFER_SRC_BIT | VK_IMAGE_USAGE_TRANSFER_DST_BIT;
 
     VkSurfaceCapabilitiesKHR surfaceCaps {};
@@ -52,7 +52,7 @@ bool Reprojection_Vk::CreateSwapchain(VkDevice device, const VkSwapchainCreateIn
         return false;
     }
 
-    // Only one swapchain can exist for a window, the game destroys the old one through the hooks
+                                                                                                 
     ReleaseSwapchainResources();
 
     _swapchain = swapchain;
@@ -132,7 +132,7 @@ VkResult Reprojection_Vk::QueuePresent(VkQueue queue, const VkPresentInfoKHR* pP
     if (reprojected == VK_NULL_HANDLE)
         return present(queue, pPresentInfo);
 
-    // The reprojection waits for the game's semaphores, the present only for the reprojection
+                                                                                              
     auto presentInfo = *pPresentInfo;
     presentInfo.waitSemaphoreCount = 1;
     presentInfo.pWaitSemaphores = &reprojected;
@@ -147,7 +147,7 @@ VkSemaphore Reprojection_Vk::ReprojectPresent(VkQueue queue, const VkPresentInfo
 
     _reprojectionActive = IsActive();
 
-    // Our command pool is for the game queue's family
+                                                      
     if (!IsActive() || IsPaused() || !_canReproject || queue != _gameQueue || pPresentInfo->swapchainCount != 1)
         return VK_NULL_HANDLE;
 
@@ -189,8 +189,6 @@ VkSemaphore Reprojection_Vk::ReprojectPresent(VkQueue queue, const VkPresentInfo
     if (cmdBuffer == VK_NULL_HANDLE)
         return VK_NULL_HANDLE;
 
-    const auto unblended = UnblendUi(cmdBuffer, fIndex);
-
     auto imageIndex = pPresentInfo->pImageIndices[0];
     auto swapchainImage = _swapchainImages[imageIndex];
 
@@ -200,11 +198,11 @@ VkSemaphore Reprojection_Vk::ReprojectPresent(VkQueue queue, const VkPresentInfo
     presented.imageWidth = presented.width = _swapchainExtent.width;
     presented.imageHeight = presented.height = _swapchainExtent.height;
 
-    // The begun command buffer is just reset on the next use
+                                                             
     if (!CopyImage(cmdBuffer, presented, _presentCopy, _swapchainFormat))
         return VK_NULL_HANDLE;
 
-    // Hudless differing from the present only in sRGB is read with the present's encoding, like on DX12
+                                                                                                        
     if (hudless->format != _swapchainFormat && WithoutSrgb(hudless->format) == WithoutSrgb(_swapchainFormat) &&
         !CopyImage(cmdBuffer, *hudless, _hudlessCopy, _swapchainFormat))
     {
@@ -230,7 +228,7 @@ VkSemaphore Reprojection_Vk::ReprojectPresent(VkQueue queue, const VkPresentInfo
     if (!dispatched)
         return VK_NULL_HANDLE;
 
-    // Only the reprojected area, the rest stays as the game made it
+                                                                    
     VkImageBlit region {};
     region.srcSubresource = { VK_IMAGE_ASPECT_COLOR_BIT, 0, 0, 1 };
     region.dstSubresource = region.srcSubresource;
@@ -268,8 +266,6 @@ VkSemaphore Reprojection_Vk::ReprojectPresent(VkQueue queue, const VkPresentInfo
         return VK_NULL_HANDLE;
     }
 
-    UiUnblendSubmitted(fIndex, unblended);
-
     _reprojectionActive = !_reproject->IsBypassed();
 
     return _reprojectedSemaphores[imageIndex];
@@ -280,7 +276,7 @@ void Reprojection_Vk::ReleaseSwapchainResources()
     if (_device == VK_NULL_HANDLE)
         return;
 
-    // The semaphores might still be waited on by a present
+                                                           
     vkDeviceWaitIdle(_device);
 
     for (auto semaphore : _reprojectedSemaphores)
@@ -299,7 +295,7 @@ void Reprojection_Vk::ReleaseSwapchainResources()
 
 bool Reprojection_Vk::Present()
 {
-    // Done in QueuePresent, it needs the presented image
+                                                         
     return false;
 }
 
@@ -323,7 +319,7 @@ void Reprojection_Vk::DestroyFGContext()
 
     WaitForCommandBuffers();
 
-    // Stops the raw input hooks too
+                                    
     _reproject.reset();
 }
 
@@ -374,7 +370,7 @@ void Reprojection_Vk::EvaluateState(FG_Constants& fgConstants)
     {
         state.fgChanged = false;
 
-        // Pause for 10 frames
+                              
         UpdateTarget();
     }
 

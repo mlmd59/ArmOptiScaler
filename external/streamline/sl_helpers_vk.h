@@ -215,19 +215,19 @@ inline void getMergedSupportedVkPhysicalDeviceVulkanFeatures(VkBaseOutStructure*
     }
 }
 
-//! Interface to provide to slSetVulkanInfo when manually hooking Vulkan API and NOT
-//! leveraging vkCreateDevice and vkCreateInstance proxies provided by SL.
-//!
-//! {0EED6FD5-82CD-43A9-BDB5-47A5BA2F45D6}
+                                                                                    
+                                                                          
+   
+                                          
 SL_STRUCT_BEGIN(VulkanInfo, StructType({ 0xeed6fd5, 0x82cd, 0x43a9, { 0xbd, 0xb5, 0x47, 0xa5, 0xba, 0x2f, 0x45, 0xd6 } }), kStructVersion3)
 VkDevice device {};
 VkInstance instance{};
 VkPhysicalDevice physicalDevice{};
-//! IMPORTANT: 
-//! 
-//! SL features can request additional graphics or compute queues.
-//! The below values provide information about the queue families and
-//! starting index at which SL queues are created.
+               
+    
+                                                                  
+                                                                     
+                                                  
 uint32_t computeQueueIndex{};
 uint32_t computeQueueFamily{};
 uint32_t graphicsQueueIndex{};
@@ -244,13 +244,13 @@ SL_STRUCT_END()
 
 using PFun_slSetVulkanInfo = sl::Result(const sl::VulkanInfo& info);
 
-//! Specify Vulkan specific information
-//! 
-//! Use this method to provide Vulkan device, instance information to SL.
-//! 
-//! IMPORTANT: Only call this API if NOT using vkCreateDevice and vkCreateInstance proxies provided by SL.
-//
-//! @param info Reference to the structure providing the information
-//! 
-//! This method is NOT thread safe and should be called IMMEDIATELY after base interface is created.
+                                       
+    
+                                                                         
+    
+                                                                                                          
+  
+                                                                    
+    
+                                                                                                    
 SL_API sl::Result slSetVulkanInfo(const sl::VulkanInfo& info);

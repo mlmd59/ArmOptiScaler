@@ -13,9 +13,9 @@ class fakenvapi
 
     static NvAPI_Status __cdecl placeholder()
     {
-        // return OK();
-        // return ERROR(NVAPI_NO_IMPLEMENTATION);
-        return NVAPI_NO_IMPLEMENTATION; // no logging
+                       
+                                                 
+        return NVAPI_NO_IMPLEMENTATION;              
     }
 
   public:

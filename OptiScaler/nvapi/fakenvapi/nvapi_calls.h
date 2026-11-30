@@ -97,4 +97,4 @@ NvAPI_Status __cdecl NvAPI_SK_3(IUnknown* unknown);
 NvAPI_Status __cdecl NvAPI_SK_4(IUnknown* unknown);
 NvAPI_Status __cdecl NvAPI_SK_5(IUnknown* unknown);
 NvAPI_Status __cdecl NvAPI_Unload();
-} // namespace nvapi_calls
+}                         

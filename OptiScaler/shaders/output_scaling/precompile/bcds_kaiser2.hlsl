@@ -38,8 +38,8 @@ static float Sinc(float x)
     return sin(x) / x;
 }
 
-// Modified Bessel function I0 approximation (good enough for Kaiser window).
-// Based on common Cephes-style polynomial approximations.
+                                                                             
+                                                          
 static float I0(float x)
 {
     float ax = abs(x);
@@ -77,24 +77,24 @@ static float KaiserWindow(float x, float a, float beta, float invI0Beta)
     if (ax >= a)
         return 0.0f;
 
-    // t in [0..1]
+                  
     float r = ax / a;
     float t = sqrt(saturate(1.0f - r * r));
 
-    // w(x) = I0(beta * t) / I0(beta)
+                                     
     return I0(beta * t) * invI0Beta;
 }
 
 static float Kaiser(float x, float a, float beta, float invI0Beta)
 {
-    // h(x) = sinc(x) * w(x)
+                            
     return Sinc(x) * KaiserWindow(x, a, beta, invI0Beta);
 }
 
-// Radius 2 => taps at {-1,0,1,2} (4 taps) like your Lanczos2 version.
+                                                                      
 static const float A_KAISER = 2.0f;
 
-// Post-TAA friendly default. Expose as a constant/CB if you want.
+                                                                  
 static const float BETA = 5.0f;
 
 [numthreads(8, 8, 1)]
@@ -116,7 +116,7 @@ void CSMain(uint3 id : SV_DispatchThreadID)
 
     int2 base = (int2) ip - int2(1, 1);
 
-    // Precompute 1/I0(beta) once per pixel.
+                                            
     float invI0Beta = 1.0f / I0(BETA);
 
     float wx[4];
@@ -150,7 +150,7 @@ void CSMain(uint3 id : SV_DispatchThreadID)
 
     float3 acc = 0.0f;
 
-    // Keep your clamp; Kaiser rings less than Lanczos, but clamp is still useful post-TAA.
+                                                                                           
     float3 mn = 1e30f;
     float3 mx = -1e30f;
 

@@ -33,7 +33,7 @@ float4 PSMain(VSOut i) : SV_Target
     float3 diff = abs(refC.rgb - backC.rgb);
     float d = max(max(diff.r, diff.g), diff.b);
 
-    // soft threshold
+                     
     float m = smoothstep(DiffThreshold, DiffThreshold * 2.0, d);
 
     const float3 pink = float3(1.0, 0.4, 0.6);

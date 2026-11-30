@@ -14,7 +14,7 @@ struct CameraValues
     float meterFactor = 0.0f;
 };
 
-// Also updates State::lastFsrCameraNear/Far
+                                            
 CameraValues GetCameraValues(const NVSDK_NGX_Parameter& parameters, IFeature* feature);
 FG_Constants GetFGConstants(IFeature* feature);
-} // namespace UpscalerInputs
+}                            

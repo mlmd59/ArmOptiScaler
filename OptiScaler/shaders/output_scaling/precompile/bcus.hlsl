@@ -43,7 +43,7 @@ cbuffer Params : register(b0)
 
 #define TOTAL_SAMPLES (SAMPLES_X * SAMPLES_Y)
 
-// De-interleaved to avoid LDS bank conflicts
+                                             
 groupshared float g_R[TOTAL_SAMPLES];
 groupshared float g_G[TOTAL_SAMPLES];
 groupshared float g_B[TOTAL_SAMPLES];
@@ -65,9 +65,9 @@ float4 ComputeWeights(float d1, float A)
 
 float4 GetBicubicFilterWeights(float offset, float A)
 {
-	//return ComputeWeights(offset, A);
+	                                   
 
-	// Precompute weights for 16 discrete offsets
+	                                             
     static const float4 FilterWeights[16] =
     {
         ComputeWeights(0.5 / 16.0, -0.5),
@@ -91,7 +91,7 @@ float4 GetBicubicFilterWeights(float offset, float A)
     return FilterWeights[(uint) (offset * 16.0)];
 }
 
-// Store pixel to LDS (local data store)
+                                        
 void StoreLDS(uint LdsIdx, float3 rgb)
 {
     g_R[LdsIdx] = rgb.r;
@@ -99,7 +99,7 @@ void StoreLDS(uint LdsIdx, float3 rgb)
     g_B[LdsIdx] = rgb.b;
 }
 
-// Load four pixel samples from LDS.  Stride determines horizontal or vertical groups.
+                                                                                      
 float3x4 LoadSamples(uint idx, uint Stride)
 {
     uint i0 = idx, i1 = idx + Stride, i2 = idx + 2 * Stride, i3 = idx + 3 * Stride;
@@ -117,10 +117,10 @@ void CSMain(uint3 DTid : SV_DispatchThreadID, uint3 GTid : SV_GroupThreadID, uin
     const float2 kRcpScale = float2(scaleX, scaleY);
     const float kA = 0.3f;
 	
-	// Number of samples needed from the source buffer to generate the output tile dimensions.
+	                                                                                          
     const uint2 SampleSpace = ceil(float2(TILE_DIM_X, TILE_DIM_Y) * kRcpScale + 3.0);
 	
-	// Pre-Load source pixels
+	                         
     int2 UpperLeft = floor((Gid.xy * uint2(TILE_DIM_X, TILE_DIM_Y) + 0.5) * kRcpScale - 1.5);
 
     for (uint i = GI; i < TOTAL_SAMPLES; i += GROUP_COUNT)
@@ -128,28 +128,28 @@ void CSMain(uint3 DTid : SV_DispatchThreadID, uint3 GTid : SV_GroupThreadID, uin
 
     GroupMemoryBarrierWithGroupSync();
 
-	// The coordinate of the top-left sample from the 4x4 kernel (offset by -0.5
-	// so that whole numbers land on a pixel center.)  This is in source texture space.
+	                                                                            
+	                                                                                   
     float2 TopLeftSample = (DTid.xy + 0.5) * kRcpScale - 1.5;
 
-	// Position of samples relative to pixels used to evaluate the Sinc function.
+	                                                                             
     float2 Phase = frac(TopLeftSample);
 
-	// LDS tile coordinate for the top-left sample (for this thread)
+	                                                                
     uint2 TileST = int2(floor(TopLeftSample)) - UpperLeft;
 
-	// Convolution weights, one per sample (in each dimension)
+	                                                          
     float4 xWeights = GetBicubicFilterWeights(Phase.x, kA);
     float4 yWeights = GetBicubicFilterWeights(Phase.y, kA);
 
-	// Horizontally convolve the first N rows
+	                                         
     uint ReadIdx = TileST.x + GTid.y * SAMPLES_X;
 
     uint WriteIdx = GTid.x + GTid.y * SAMPLES_X;
     StoreLDS(WriteIdx, mul(LoadSamples(ReadIdx, 1), xWeights));
 
-	// If the source tile plus border is larger than the destination tile, we
-	// have to convolve a few more rows.
+	                                                                         
+	                                    
     if (GI + GROUP_COUNT < SampleSpace.y * TILE_DIM_X)
     {
         ReadIdx += TILE_DIM_Y * SAMPLES_X;
@@ -159,12 +159,12 @@ void CSMain(uint3 DTid : SV_DispatchThreadID, uint3 GTid : SV_GroupThreadID, uin
 
     GroupMemoryBarrierWithGroupSync();
 
-	// Convolve vertically N columns
+	                                
     ReadIdx = GTid.x + TileST.y * SAMPLES_X;
     float3 Result = mul(LoadSamples(ReadIdx, SAMPLES_X), yWeights);
 
-	// Transform to display settings
-	// Result = RemoveDisplayProfile(Result, LDR_COLOR_FORMAT);
-	// Dest[DTid.xy] = ApplyDisplayProfile(Result, DISPLAY_PLANE_FORMAT);
+	                                
+	                                                           
+	                                                                     
     Dest[DTid.xy] = Result;
 }

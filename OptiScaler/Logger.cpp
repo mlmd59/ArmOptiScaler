@@ -13,34 +13,34 @@
 
 static bool InitializeConsole()
 {
-    // Allocate a console for this app
+                                      
     if (!AllocConsole())
         return false;
 
     FILE* pFile;
 
-    // Redirect STDIN if the console has an input handle
+                                                        
     if (GetStdHandle(STD_INPUT_HANDLE) != INVALID_HANDLE_VALUE)
     {
         if (freopen_s(&pFile, "CONIN$", "r", stdin) != 0)
             return false;
     }
 
-    // Redirect STDOUT if the console has an output handle
+                                                          
     if (GetStdHandle(STD_OUTPUT_HANDLE) != INVALID_HANDLE_VALUE)
     {
         if (freopen_s(&pFile, "CONOUT$", "w", stdout) != 0)
             return false;
     }
 
-    // Redirect STDERR if the console has an error handle
+                                                         
     if (GetStdHandle(STD_ERROR_HANDLE) != INVALID_HANDLE_VALUE)
     {
         if (freopen_s(&pFile, "CONOUT$", "w", stderr) != 0)
             return false;
     }
 
-    // Clear the error state for each of the C++ standard streams
+                                                                 
     std::cin.clear();
     std::cout.clear();
     std::cerr.clear();
@@ -48,7 +48,7 @@ static bool InitializeConsole()
     std::wcout.clear();
     std::wcerr.clear();
 
-    // Make C++ standard streams point to console as well.
+                                                          
     std::ios::sync_with_stdio();
 
     WaitForEnter();
@@ -82,7 +82,7 @@ void PrepareLogger()
 
             if (Config::Instance()->LogAsync.value_or_default())
             {
-                // Set the queue size for asynchronous logging
+                                                              
                 spdlog::init_thread_pool(8192, Config::Instance()->LogAsyncThreads.value_or_default());
             }
 
@@ -97,8 +97,8 @@ void PrepareLogger()
                 debug_sink->set_pattern("%H:%M:%S.%f\t%L\t%v");
 #else
                 debug_sink->set_pattern("[%H:%M:%S.%f] [%L] %v");
-                // file_sink->set_pattern("[%H:%M:%S.%f] [thread %t] [%L] %v");
-#endif // LOG_ASYNC
+                                                                               
+#endif             
 
                 sinks.push_back(debug_sink);
             }
@@ -121,8 +121,8 @@ void PrepareLogger()
                 file_sink->set_pattern("%H:%M:%S.%f\t%L\t%v");
 #else
                 file_sink->set_pattern("[%H:%M:%S.%f] [%L] %v");
-                // file_sink->set_pattern("[%H:%M:%S.%f] [thread %t] [%L] %v");
-#endif // LOG_ASYNC
+                                                                               
+#endif             
 
                 sinks.push_back(file_sink);
             }
@@ -136,9 +136,8 @@ void PrepareLogger()
                         (State::Instance().NVNGX_Logger.MinimumLoggingLevel == NVSDK_NGX_LOGGING_LEVEL_VERBOSE ||
                          msg.level >= spdlog::level::info))
                     {
-                        // payload isn't null terminated
-                        std::string message(msg.payload.data(), msg.payload.size());
-                        State::Instance().NVNGX_Logger.LoggingCallback(message.c_str(), NVSDK_NGX_LOGGING_LEVEL_ON,
+                        auto message = (char*) msg.payload.data();
+                        State::Instance().NVNGX_Logger.LoggingCallback(message, NVSDK_NGX_LOGGING_LEVEL_ON,
                                                                        NVSDK_NGX_Feature_SuperSampling);
                     }
                 });

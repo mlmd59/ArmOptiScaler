@@ -1,15 +1,15 @@
 #pragma once
 
-#include "AmdExtFlipMeter.h"
-
-// Forward declarations
+                       
 struct AmdExtFfxApi;
 struct AmdExtAntiLagApi;
 struct AmdExtD3DFactory;
 struct AmdExtD3DShaderIntrinsics;
 struct AmdExtD3DDevice8;
 
-// Based on the PDBs provided with FFX 2.1.0
+typedef HRESULT(__cdecl* PFN_AmdExtD3DCreateInterface)(IUnknown* pOuter, REFIID riid, void** ppvObject);
+
+                                            
 enum AmdExtWaveMatrixPropertiesType : int32_t
 {
     float16 = 0x0,
@@ -42,19 +42,19 @@ struct __declspec(align(8)) AmdExtWaveMatrixProperties
 MIDL_INTERFACE("F714E11A-B54E-4E0F-ABC5-DF58B18133D1")
 IAmdExtD3DDevice8 : public IUnknown
 {
-    virtual HRESULT unknown1() = 0;  // not used
-    virtual HRESULT unknown2() = 0;  // not used
-    virtual HRESULT unknown3() = 0;  // not used
-    virtual HRESULT unknown4() = 0;  // not used
-    virtual HRESULT unknown5() = 0;  // not used
-    virtual HRESULT unknown6() = 0;  // not used
-    virtual HRESULT unknown7() = 0;  // not used
-    virtual HRESULT unknown8() = 0;  // not used
-    virtual HRESULT unknown9() = 0;  // not used
-    virtual HRESULT unknown10() = 0; // not used
-    virtual HRESULT unknown11() = 0; // not used
-    virtual HRESULT unknown12() = 0; // not used
-    virtual HRESULT unknown13() = 0; // not used
+    virtual HRESULT unknown1() = 0;             
+    virtual HRESULT unknown2() = 0;             
+    virtual HRESULT unknown3() = 0;             
+    virtual HRESULT unknown4() = 0;             
+    virtual HRESULT unknown5() = 0;             
+    virtual HRESULT unknown6() = 0;             
+    virtual HRESULT unknown7() = 0;             
+    virtual HRESULT unknown8() = 0;             
+    virtual HRESULT unknown9() = 0;             
+    virtual HRESULT unknown10() = 0;            
+    virtual HRESULT unknown11() = 0;            
+    virtual HRESULT unknown12() = 0;            
+    virtual HRESULT unknown13() = 0;            
     virtual HRESULT GetWaveMatrixProperties(uint64_t* a, AmdExtWaveMatrixProperties* waveMatrixProperties) = 0;
 };
 
@@ -100,9 +100,16 @@ MIDL_INTERFACE("BA019D53-CCAB-4CBD-B56A-7230ED4330AD")
 IAmdExtD3DShaderIntrinsics : public IUnknown
 {
   public:
-    virtual HRESULT GetInfo(void* ShaderIntrinsicsInfo) = 0; // not used
+    virtual HRESULT GetInfo(void* ShaderIntrinsicsInfo) = 0;            
     virtual HRESULT CheckSupport(AmdExtD3DShaderIntrinsicsSupport intrinsic) = 0;
     virtual HRESULT Enable() = 0;
+};
+
+MIDL_INTERFACE("014937EC-9288-446F-A9AC-D75A8E3A984F")
+IAmdExtD3DFactory : public IUnknown
+{
+  public:
+    virtual HRESULT CreateInterface(IUnknown * pOuter, REFIID riid, void** ppvObject) = 0;
 };
 
 MIDL_INTERFACE("b58d6601-7401-4234-8180-6febfc0e484c")
@@ -110,6 +117,35 @@ IAmdExtFfxApi : public IUnknown
 {
   public:
     virtual HRESULT UpdateFfxApiProvider(void* pData, uint32_t dataSizeInBytes) = 0;
+};
+
+struct AmdExtFlipMeterCaps
+{
+    uint32_t supportedModesMask;                  
+    uint32_t supported;
+    uint32_t unknown;
+    uint32_t status;
+};
+
+struct AmdExtFlipMeterConfig
+{
+    uint32_t mode;                           
+    uint32_t reserved;
+    uint32_t valid;
+    uint32_t flags;
+    uint32_t unknown10;
+    uint32_t status;
+    uint8_t unknown18[0x28];
+};
+static_assert(sizeof(AmdExtFlipMeterConfig) == 0x40);
+
+MIDL_INTERFACE("543820DD-06C9-4F7E-A3D0-CA260D794ADD")
+IAmdExtFlipMeter : public IUnknown
+{
+  public:
+    virtual HRESULT GetCaps(uint32_t index, AmdExtFlipMeterCaps* caps, uint32_t capsSize) = 0;
+    virtual HRESULT SetConfig(AmdExtFlipMeterConfig * config) = 0;
+    virtual HRESULT GetConfig(AmdExtFlipMeterConfig * config) = 0;
 };
 
 typedef HRESULT(STDMETHODCALLTYPE* PFN_AmdExtD3DFactory_CreateInterface)(IAmdExtD3DFactory* This, IUnknown* pOuter,
@@ -139,21 +175,17 @@ class Amdxc64Hooks
     static void Init();
     static HRESULT hkAmdExtD3DCreateInterface(IUnknown* pOuter, REFIID riid, void** ppvObject);
 
-    // Re-sends the last config FSR requested, with DisableFlipMetering applied
+                                                                               
     static void ApplyFlipMeterOverride();
 
-    // The flip meter of a swapchain, from the amdxc64 of the device's driver, the same way FSR makes it
-    static HRESULT CreateFlipMeter(ID3D12Device* device, IUnknown* swapChain, IAmdExtFlipMeter** flipMeter);
-
   private:
-    // Recursive in case the driver releases the interface from within its own calls
+                                                                                    
     inline static std::recursive_mutex flipMeterMutex;
-    // Not ref counted to not keep the swapchain alive, cleared on its final Release
+                                                                                    
     inline static IAmdExtFlipMeter* flipMeter = nullptr;
     inline static std::optional<AmdExtFlipMeterConfig> flipMeterRequested {};
 
-    static HRESULT SetFlipMeterConfig(IAmdExtFlipMeter* flipMeter, const AmdExtFlipMeterConfig& requested,
-                                      AmdExtFlipMeterConfig* applied = nullptr);
+    static HRESULT SetFlipMeterConfig(IAmdExtFlipMeter* flipMeter, const AmdExtFlipMeterConfig& requested);
     static ULONG STDMETHODCALLTYPE hkFlipMeterRelease(IAmdExtFlipMeter* This);
     static void HookFactory(IAmdExtD3DFactory* factory);
     static void HookFlipMeter(IAmdExtFlipMeter* flipMeter);

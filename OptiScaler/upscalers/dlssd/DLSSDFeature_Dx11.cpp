@@ -32,7 +32,7 @@ bool DLSSDFeatureDx11::InitInternal(ID3D11DeviceContext* InContext, NVSDK_NGX_Pa
                 NVNGXProxy::D3D11_DestroyParameters() != nullptr && NVNGXProxy::D3D11_CreateFeature() != nullptr &&
                 NVNGXProxy::D3D11_ReleaseFeature() != nullptr && NVNGXProxy::D3D11_EvaluateFeature() != nullptr;
 
-            // delay between init and create feature
+                                                    
             std::this_thread::sleep_for(std::chrono::milliseconds(500));
         }
 
@@ -49,7 +49,6 @@ bool DLSSDFeatureDx11::InitInternal(ID3D11DeviceContext* InContext, NVSDK_NGX_Pa
             if (nvResult != NVSDK_NGX_Result_Success)
             {
                 LOG_ERROR("_CreateFeature result: {0:X}", (unsigned int) nvResult);
-                _p_dlssdHandle = nullptr; // NGX never issued it
                 break;
             }
             else

@@ -3,13 +3,11 @@
 #include <framegen/IFGFeature_Vk.h>
 #include <framegen/dlssg/DLSSG_Common.h>
 
-#include <unordered_set>
-
-// DLSSG_Common overriding IFGFeature next to the API base is intended (C4250)
+                                                                              
 #pragma warning(push)
 #pragma warning(disable : 4250)
 
-// DLSSG through OptiScaler's own Streamline, the game's swapchain calls go through Streamline's versions of them
+                                                                                                                 
 class DLSSG_Vk : public virtual IFGFeature_Vk, public DLSSG_Common
 {
   private:
@@ -23,11 +21,10 @@ class DLSSG_Vk : public virtual IFGFeature_Vk, public DLSSG_Common
         PFN_vkSetHdrMetadataEXT setHdrMetadata = nullptr;
     } _sl;
 
-    // Streamline is set up on the first device that creates a swapchain
+                                                                        
     VkDevice _slDevice = VK_NULL_HANDLE;
-    std::unordered_set<VkSwapchainKHR> _slSwapchains;
 
-    // What Streamline needs from the game's device, the extra queues are graphics ones first, then compute ones
+                                                                                                                
     uint32_t _graphicsQueueCount = 0;
     uint32_t _computeQueueCount = 0;
     std::vector<std::string> _requiredExtensions;
@@ -44,16 +41,16 @@ class DLSSG_Vk : public virtual IFGFeature_Vk, public DLSSG_Common
     bool TagResources(int fIndex);
 
   public:
-    // IFGFeature
+                 
     bool Present() override final;
     void DestroyFGContext() override final;
     bool ReleaseSwapchain(HWND hwnd) override final;
     bool Shutdown() override final;
 
-    // IFGFeature_Vk
+                    
     void PrepareDevice(VkPhysicalDevice physicalDevice, VkDeviceCreateInfo& createInfo) override final;
 
-    // Streamline's sl.reflex sets the sleep mode on it
+                                                       
     bool HasDriverSwapchain() const override final { return true; }
 
     bool CreateSwapchain(VkDevice device, const VkSwapchainCreateInfoKHR* pCreateInfo,
@@ -69,7 +66,7 @@ class DLSSG_Vk : public virtual IFGFeature_Vk, public DLSSG_Common
 
     void EvaluateState(FG_Constants& fgConstants) override final;
 
-    // Streamline has to be initialized before, it tells what the device needs
+                                                                              
     DLSSG_Vk();
     ~DLSSG_Vk();
 };

@@ -6,10 +6,10 @@
 #include <shared_mutex>
 #include <unordered_set>
 
-// The real XeLL's function, its exports go to OptiScaler's
+                                                           
 static FARPROC RealExport(const char* name) { return (FARPROC) XeLLProxy::RealFunction(name); }
 
-// The contexts OptiScaler gave out. A context the real XeLL made before it was redirected goes to it untouched.
+                                                                                                                
 static std::shared_mutex contextsMutex;
 static std::unordered_set<void*> contexts;
 
@@ -42,7 +42,7 @@ template <typename Fn, typename... Args> static xell_result_t CallForeign(const 
     return XELL_RESULT_ERROR_INVALID_CONTEXT;
 }
 
-// Calls XeFG makes on the real XeLL, older libxell versions might not have them
+                                                                                
 template <typename Fn, typename... Args> static xell_result_t CallReal(Fn real, Args... args)
 {
     return real != nullptr ? real(args...) : XELL_RESULT_ERROR_NOT_IMPLEMENTED;
@@ -62,7 +62,7 @@ bool InputXeLL::CreateReal(xell_input_handle_t context)
         return false;
     }
 
-    // libxell's handle is the same two fields
+                                              
     auto real = (xell_input_handle_t) context->real;
     context->impl = real->impl;
     context->magic = real->magic;
@@ -74,7 +74,7 @@ xell_result_t InputXeLL::SetRealSleepMode(xell_input_handle_t context)
 {
     auto params = context->sleepParams;
 
-    // OptiScaler's own contexts get their limit from the XeLL output
+                                                                     
     if (auto limit = fpsLimitUs.load(); limit != 0 && !context->inputContext.localContext)
         params.minimumIntervalUs = limit;
 
@@ -105,7 +105,7 @@ void InputXeLL::AttachXeFG(void* xellContext)
 {
     auto context = gameContext.load();
 
-    // Not a context OptiScaler gave out, it's already the real XeLL's
+                                                                      
     if (context == nullptr || context != xellContext || context->real != nullptr || !CreateReal(context))
         return;
 
@@ -116,21 +116,21 @@ void InputXeLL::AttachXeFG(void* xellContext)
 
 void InputXeLL::SetXeFGEnabled(bool enabled)
 {
-    // The XeFG passthrough stays native
+                                        
     if (XeFGInputs::Passthrough() || native.exchange(enabled) == enabled)
         return;
 
     LOG_INFO("The game's XeFG {}, its XeLL {}", enabled ? "enabled" : "disabled",
              enabled ? "passes through" : "is the low latency input again");
 
-    // XeFG needs the game's low latency mode on the real XeLL
+                                                              
     if (auto context = gameContext.load(); enabled && context != nullptr && context->real != nullptr)
         SetRealSleepMode(context);
 }
 
 bool InputXeLL::LimitFps(uint32_t intervalUs)
 {
-    // Only game's latest context is limited
+                                            
     auto context = gameContext.load();
 
     if (!native || context == nullptr || context->real == nullptr)
@@ -142,7 +142,7 @@ bool InputXeLL::LimitFps(uint32_t intervalUs)
     return context->sleepParams.bLowLatencyMode;
 }
 
-// Common
+         
 xell_result_t InputXeLL::DestroyContext(xell_input_handle_t context)
 {
     if (!context)
@@ -212,7 +212,7 @@ xell_result_t InputXeLL::GetSleepMode(xell_input_handle_t context, xell_sleep_pa
         param->bLowLatencyBoost = sleepParams.low_latency_boost;
         param->minimumIntervalUs = sleepParams.minimum_interval_us;
 
-        // TODO: not fully filled out
+                                     
 
         return XELL_RESULT_SUCCESS;
     }
@@ -248,8 +248,8 @@ xell_result_t InputXeLL::AddMarkerData(xell_input_handle_t context, uint32_t fra
     if (!context)
         return XELL_RESULT_ERROR_INVALID_CONTEXT;
 
-    // XeFG's own markers (80860000, 80860001) around its interpolation work, only for the real XeLL. With a Reflex or
-    // AntiLag 2 output the output gets them too.
+                                                                                                                      
+                                                 
     if (marker >= XELL_MARKER_COUNT && context->inputContext.localContext)
         InputCommon::xefg_marker(context, frame_id, marker);
 
@@ -261,7 +261,7 @@ xell_result_t InputXeLL::AddMarkerData(xell_input_handle_t context, uint32_t fra
 
     MarkerParams markerParams {};
     markerParams.frame_id = frame_id;
-    markerParams.marker_type = (MarkerType) marker; // Those should match 1:1
+    markerParams.marker_type = (MarkerType) marker;                          
 
     auto result = InputCommon::set_marker(context->inputContext, context->device, markerParams);
 
@@ -277,7 +277,7 @@ xell_result_t InputXeLL::GetVersion(xell_version_t* pVersion)
     if (!pVersion)
         return XELL_RESULT_ERROR_INVALID_ARGUMENT;
 
-    // XeFG checks the version of the XeLL it is paired with, report the real XeLL's
+                                                                                    
     auto result = XELL_RESULT_ERROR_UNKNOWN;
 
     if (auto real = (decltype(&xellGetVersion)) RealExport("xellGetVersion"))
@@ -324,7 +324,7 @@ xell_result_t InputXeLL::GetFramesReports(xell_input_handle_t context, xell_fram
     return XELL_RESULT_ERROR_UNKNOWN;
 }
 
-// D3D12
+        
 xell_result_t InputXeLL::D3D12CreateContext(ID3D12Device* device, xell_input_handle_t* out_context)
 {
     if (!device || !out_context)
@@ -333,17 +333,11 @@ xell_result_t InputXeLL::D3D12CreateContext(ID3D12Device* device, xell_input_han
     auto context = new _xell_input_handle_t();
     context->device = device;
 
-    // The XeFG passthrough decided at startup, the game's XeFG is the frame generation
+                                                                                       
     if (XeFGInputs::Passthrough())
     {
         native = true;
-
-        // The game's XeFG needs the real context, without it the game fails like it would on the real XeLL
-        if (!CreateReal(context))
-        {
-            delete context;
-            return XELL_RESULT_ERROR_UNKNOWN;
-        }
+        CreateReal(context);
     }
 
     AddContext(context);
@@ -353,7 +347,7 @@ xell_result_t InputXeLL::D3D12CreateContext(ID3D12Device* device, xell_input_han
     return XELL_RESULT_SUCCESS;
 }
 
-// From dll exports
+                   
 xell_result_t InputXeLL::AILGetDecision(void* param1, void* param2)
 {
     if (auto real = (decltype(&AILGetDecision)) RealExport("xellAILGetDecision"))
@@ -376,7 +370,7 @@ bool InputXeLL::AILIsSupportedDevice(uint32_t param1)
     return false;
 }
 
-// The rest only XeFG calls, on the real XeLL also while disabled. A context without one has no XeFG on it.
+                                                                                                           
 xell_result_t InputXeLL::D3D12SetAppQueue(xell_input_handle_t context, ID3D12CommandQueue* appQueue)
 {
     if (!context)
@@ -412,7 +406,7 @@ xell_result_t InputXeLL::QueryInterface(xell_input_handle_t context, LPCSTR lpPr
 
     if (!lpProcName)
     {
-        // libxell returns its context behind the handle
+                                                        
         *outFunc = (FARPROC) (context != nullptr && context->impl != nullptr ? context->impl : context);
         return XELL_RESULT_SUCCESS;
     }
@@ -495,7 +489,7 @@ xell_result_t InputXeLL::SetGeneratedFramesCount(xell_input_handle_t context, ui
                          : XELL_RESULT_SUCCESS;
 }
 
-// A context OptiScaler didn't give out goes to the real XeLL as is
+                                                                   
 #define FORWARD_FOREIGN(name, context, ...)                                                                            \
     if (IsForeign(context))                                                                                            \
     return CallForeign<decltype(&name)>(#name, context, ##__VA_ARGS__)
@@ -548,7 +542,7 @@ XELL_EXPORT xell_result_t xellGetFramesReports(xell_context_handle_t context, xe
 
 XELL_EXPORT xell_result_t xellD3D12CreateContext(ID3D12Device* device, xell_context_handle_t* out_context)
 {
-    // XeFG's built-in context when the game gave it none, it isn't the game's and stays on the real XeLL
+                                                                                                         
     if (_stricmp(Util::WhoIsTheCaller(_ReturnAddress()).c_str(), "libxess_fg.dll") == 0)
         return InputXeLL::D3D12CreateLocalContext(device, (InputXeLL::xell_input_handle_t*) out_context);
 
@@ -585,10 +579,10 @@ XELL_EXPORT xell_result_t xellGetLastPresentStartFrameId(xell_context_handle_t c
     return InputXeLL::GetLastPresentStartFrameId((InputXeLL::xell_input_handle_t) context, p_frame_id);
 };
 
-// The rest of libxell's exports, so a redirected libxell never sees our contexts
+                                                                                 
 XELL_EXPORT xell_result_t xellQueryInterface(xell_context_handle_t context, LPCSTR lpProcName, FARPROC* outFunc)
 {
-    // Also its functions, ours only know our contexts
+                                                      
     FORWARD_FOREIGN(xellQueryInterface, context, lpProcName, outFunc);
     return InputXeLL::QueryInterface((InputXeLL::xell_input_handle_t) context, lpProcName, outFunc);
 }

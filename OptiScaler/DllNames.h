@@ -4,7 +4,7 @@
 
 #include <proxies/KernelBase_Proxy.h>
 
-#include <cwctype> // for std::towlower
+#include <cwctype>                     
 
 #define DEFINE_NAME_VECTORS(varName, ...)                                                                              \
     inline std::vector<std::string> varName##Names = []                                                                \
@@ -35,24 +35,24 @@
 inline std::vector<std::string> dllNames;
 inline std::vector<std::wstring> dllNamesW;
 
-//"rtsshooks64.dll", "rtsshooks64", "rtsshooks.dll", "rtsshooks",
+                                                                 
 
-// clang-format off
+                   
 DEFINE_NAME_VECTORS(overlay, "eosovh-win32-shipping",
-                             "eosovh-win64-shipping",   // Epic
+                             "eosovh-win64-shipping",          
                              "gameoverlayrenderer",
-                             "gameoverlayrenderer64",     // Steam
-                             "socialclubd3d12renderer", // Rockstar
-                             "owutils",                 // Overwolf
+                             "gameoverlayrenderer64",             
+                             "socialclubd3d12renderer",            
+                             "owutils",                            
                              "owclient",
                              "galaxy",
-                             "galaxy64",                // GOG Galaxy
+                             "galaxy64",                             
                              "discordhook",
                              "discordhook64",
                              "discordoverlay",
-                             "discordoverlay64",        // Discord
+                             "discordoverlay64",                  
                              "overlay",
-                             "overlay64"                  // Ubisoft
+                             "overlay64"                            
 );
 
 DEFINE_NAME_VECTORS(blockOverlay, "eosovh-win32-shipping",
@@ -86,33 +86,33 @@ DEFINE_NAME_VECTORS(skipDxgiWrapping, "eosovh-win32-shipping",
                                       "discordoverlay",
                                       "discordoverlay64",
                                       "overlay",
-                                      "overlay64", // Overlays ended
+                                      "overlay64",                  
                                       "d3d11",
                                       "d3d12",
-                                      "d3d12core" // DirectX ended
-/*
-                                      "libxell.dll",
-                                      "libxess.dll",
-                                      "libxess_dx11.dll",
-                                      "igxess.dll",
-                                      "igxess2.dll",
-                                      "libxess_fg.dll",
-                                      "igxess_fg.dll", // xess ended
-                                      "intelcontrollib.dll",
-                                      "igdext64.dll",
-                                      "igdgmm64.dll", // intel drivers ended
-                                      "ffx_fsr2_api_x64.dll",
-                                      "ffx_fsr2_api_dx12_x64.dll",
-                                      "ffx_fsr3upscaler_x64.dll",
-                                      "ffx_backend_dx12_x64.dll",
-                                      "amd_fidelityfx_dx12.dll",
-                                      "amd_fidelityfx_loader_dx12.dll",
-                                      "amd_fidelityfx_upscaler_dx12.dll",
-                                      "amd_fidelityfx_framegeneration_dx12.dll", // fsr ended
-                                      "nvcamera64.dll",                          // nvcamera?
-*/
+                                      "d3d12core"                 
+  
+                                                    
+                                                    
+                                                         
+                                                   
+                                                    
+                                                       
+                                                                    
+                                                            
+                                                     
+                                                                            
+                                                             
+                                                                  
+                                                                 
+                                                                 
+                                                                
+                                                                       
+                                                                         
+                                                                                             
+                                                                                             
+  
 );
-// clang-format on
+                  
 
 DEFINE_NAME_VECTORS(eosOverlay, "eosovh-win32-shipping", "eosovh-win64-shipping");
 
@@ -128,7 +128,6 @@ DEFINE_NAME_VECTORS(nvapi, "nvapi64");
 DEFINE_NAME_VECTORS(slInterposer, "sl.interposer");
 DEFINE_NAME_VECTORS(slDlss, "sl.dlss");
 DEFINE_NAME_VECTORS(slDlssg, "sl.dlss_g");
-DEFINE_NAME_VECTORS(slDlssd, "sl.dlss_d");
 DEFINE_NAME_VECTORS(slReflex, "sl.reflex");
 DEFINE_NAME_VECTORS(slPcl, "sl.pcl");
 DEFINE_NAME_VECTORS(slCommon, "sl.common");
@@ -162,9 +161,7 @@ inline static bool CompareFileName(std::string* first, std::string* second)
 
     auto start = first->size() - second->size();
 
-    if (start > 0 && (*first)[start - 1] != '\\' && (*first)[start - 1] != '/')
-        return false;
-
+    bool match = true;
     for (size_t j = 0; j < second->size(); ++j)
     {
         if (std::tolower(static_cast<unsigned char>((*first)[start + j])) !=
@@ -184,9 +181,7 @@ inline static bool CompareFileNameW(std::wstring* first, std::wstring* second)
 
     auto start = first->size() - second->size();
 
-    if (start > 0 && (*first)[start - 1] != L'\\' && (*first)[start - 1] != L'/')
-        return false;
-
+    bool match = true;
     for (size_t j = 0; j < second->size(); ++j)
     {
         if (std::towlower((*first)[start + j]) != std::towlower((*second)[j]))

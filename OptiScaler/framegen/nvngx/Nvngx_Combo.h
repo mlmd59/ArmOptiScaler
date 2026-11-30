@@ -33,7 +33,7 @@ class Nvngx_Combo : public IFGNvngx
     };
     bool isVulkanAvailable() override final { return false; };
 
-    // DX12
+           
     NVSDK_NGX_Result D3D12_Init(unsigned long long InApplicationId, const wchar_t* InApplicationDataPath,
                                 ID3D12Device* InDevice, const NVSDK_NGX_FeatureCommonInfo* InFeatureInfo,
                                 NVSDK_NGX_Version InSDKVersion) override;
@@ -68,5 +68,4 @@ class Nvngx_Combo : public IFGNvngx
     FGNvngxReplacement getType() override { return FGNvngxReplacement::Combo; }
     feature_version version() override;
     feature_version extraVersion() override;
-    bool supportsDispatchFlags() override { return artursProvider->supportsDispatchFlags(); }
 };

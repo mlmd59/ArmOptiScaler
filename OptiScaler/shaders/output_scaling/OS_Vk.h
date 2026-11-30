@@ -12,7 +12,7 @@ class OS_Vk : public Shader_Vk
     OS_Vk(std::string InName, VkDevice InDevice, VkPhysicalDevice InPhysicalDevice, bool InUpsample);
     ~OS_Vk() = default;
 
-    // Wrappers to maintain the original public API while using the generalized base methods
+                                                                                            
     bool CreateImageResource(VkDevice device, VkPhysicalDevice physicalDevice, uint32_t width, uint32_t height,
                              VkFormat format, VkImageUsageFlags usage)
     {

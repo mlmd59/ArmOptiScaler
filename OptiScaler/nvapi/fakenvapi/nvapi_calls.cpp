@@ -121,8 +121,8 @@ NvAPI_Status __cdecl NvAPI_GPU_CudaEnumComputeCapableGpus(NV_COMPUTE_GPU_TOPOLOG
 NvAPI_Status __cdecl NvAPI_GPU_GetConnectedDisplayIds(NvPhysicalGpuHandle handle, NV_GPU_DISPLAYIDS* displayIds,
                                                       NvU32* displayCount, NvU32 flags)
 {
-    *displayCount = 0; // no displays connected, may cause issues
-    // NVAPI_NVIDIA_DISPLAY_NOT_FOUND could be considered
+    *displayCount = 0;                                           
+                                                         
     return OK();
 }
 
@@ -187,7 +187,7 @@ NvAPI_Status __cdecl NvAPI_GPU_GetAllClockFrequencies(NvPhysicalGpuHandle hPhysi
         return ERROR_VALUE(NVAPI_NOT_SUPPORTED);
     }
 
-    // Reset all clock data for all domains
+                                           
     for (auto& domain : pClkFreqs->domain)
     {
         domain.bIsPresent = 0;
@@ -220,45 +220,35 @@ NvAPI_Status __cdecl NvAPI_GPU_GetPstates20(NvPhysicalGpuHandle hPhysicalGpu, NV
     if (!pPstatesInfo)
         return ERROR();
 
-    const auto version = pPstatesInfo->version;
-
-    if (version != NV_GPU_PERF_PSTATES20_INFO_VER1 && version != NV_GPU_PERF_PSTATES20_INFO_VER2 &&
-        version != NV_GPU_PERF_PSTATES20_INFO_VER3)
-    {
-        return ERROR_VALUE(NVAPI_INCOMPATIBLE_STRUCT_VERSION);
-    }
-
-    // Initialize the structure with mock data
-    pPstatesInfo->numPstates = 2; // Example: 2 P-states
+                                              
+    pPstatesInfo->version = NV_GPU_PERF_PSTATES20_INFO_VER;
+    pPstatesInfo->numPstates = 2;                       
     pPstatesInfo->numClocks = 3;
     pPstatesInfo->numBaseVoltages = 1;
+    pPstatesInfo->ov.numVoltages = 0;
 
-    // V1 is V2 without ov, the caller's struct ends before it
-    if (version != NV_GPU_PERF_PSTATES20_INFO_VER1)
-        pPstatesInfo->ov.numVoltages = 0;
-
-    // Fill mock data for P-state 0
+                                   
     pPstatesInfo->pstates[0].pstateId = NVAPI_GPU_PERF_PSTATE_P0;
     pPstatesInfo->pstates[0].bIsEditable = false;
     pPstatesInfo->pstates[0].clocks[0].domainId = NVAPI_GPU_PUBLIC_CLOCK_GRAPHICS;
-    pPstatesInfo->pstates[0].clocks[0].freqDelta_kHz.value = 1000; // 1 MHz
+    pPstatesInfo->pstates[0].clocks[0].freqDelta_kHz.value = 1000;         
     pPstatesInfo->pstates[0].clocks[0].freqDelta_kHz.valueRange.min = 800;
     pPstatesInfo->pstates[0].clocks[0].freqDelta_kHz.valueRange.max = 1200;
     pPstatesInfo->pstates[0].clocks[1].domainId = NVAPI_GPU_PUBLIC_CLOCK_MEMORY;
-    pPstatesInfo->pstates[0].clocks[1].freqDelta_kHz.value = 1000; // 1 MHz
+    pPstatesInfo->pstates[0].clocks[1].freqDelta_kHz.value = 1000;         
     pPstatesInfo->pstates[0].clocks[1].freqDelta_kHz.valueRange.min = 800;
     pPstatesInfo->pstates[0].clocks[1].freqDelta_kHz.valueRange.max = 1200;
     pPstatesInfo->pstates[0].clocks[2].domainId = NVAPI_GPU_PUBLIC_CLOCK_VIDEO;
-    pPstatesInfo->pstates[0].clocks[2].freqDelta_kHz.value = 1000; // 1 MHz
+    pPstatesInfo->pstates[0].clocks[2].freqDelta_kHz.value = 1000;         
     pPstatesInfo->pstates[0].clocks[2].freqDelta_kHz.valueRange.min = 800;
     pPstatesInfo->pstates[0].clocks[2].freqDelta_kHz.valueRange.max = 1200;
-    pPstatesInfo->pstates[0].baseVoltages[0].volt_uV = 1000000; // 1V
+    pPstatesInfo->pstates[0].baseVoltages[0].volt_uV = 1000000;      
     pPstatesInfo->pstates[0].baseVoltages[0].bIsEditable = false;
     pPstatesInfo->pstates[0].baseVoltages[0].voltDelta_uV.value = 1000;
     pPstatesInfo->pstates[0].baseVoltages[0].voltDelta_uV.valueRange.min = 0;
     pPstatesInfo->pstates[0].baseVoltages[0].voltDelta_uV.valueRange.max = 0;
 
-    // Fill mock data for P-state 1
+                                   
     memcpy(&pPstatesInfo->pstates[1], &pPstatesInfo->pstates[0], sizeof(pPstatesInfo->pstates[0]));
     pPstatesInfo->pstates[1].pstateId = NVAPI_GPU_PERF_PSTATE_P1;
 
@@ -279,13 +269,13 @@ NvAPI_Status __cdecl NvAPI_DISP_GetGDIPrimaryDisplayId(NvU32* displayId)
 
 NvAPI_Status __cdecl NvAPI_Disp_SetOutputMode(NvU32 displayId, NV_DISPLAY_OUTPUT_MODE* pDisplayMode)
 {
-    *pDisplayMode = NV_DISPLAY_OUTPUT_MODE_SDR; // meaning no HDR
+    *pDisplayMode = NV_DISPLAY_OUTPUT_MODE_SDR;                  
     return OK();
 }
 
 NvAPI_Status __cdecl NvAPI_Disp_GetOutputMode(NvU32 displayId, NV_DISPLAY_OUTPUT_MODE* pDisplayMode)
 {
-    *pDisplayMode = NV_DISPLAY_OUTPUT_MODE_SDR; // meaning no HDR
+    *pDisplayMode = NV_DISPLAY_OUTPUT_MODE_SDR;                  
     return OK();
 }
 
@@ -312,19 +302,13 @@ NvAPI_Status __cdecl NvAPI_Mosaic_GetDisplayViewportsByResolution(NvU32 displayI
 
 NvAPI_Status __cdecl NvAPI_SYS_GetDisplayDriverInfo(NV_DISPLAY_DRIVER_INFO* driverInfo)
 {
-    if (!driverInfo)
-        return ERROR_VALUE(NVAPI_INVALID_ARGUMENT);
-
-    if (driverInfo->version != NV_DISPLAY_DRIVER_INFO_VER1 && driverInfo->version != NV_DISPLAY_DRIVER_INFO_VER2)
-        return ERROR_VALUE(NVAPI_INCOMPATIBLE_STRUCT_VERSION);
-
     driverInfo->driverVersion = 99999;
     tonvss(driverInfo->szBuildBranch, "buildBranch");
     driverInfo->bIsDCHDriver = 1;
     driverInfo->bIsNVIDIAStudioPackage = 1;
     driverInfo->bIsNVIDIARTXProductionBranchPackage = 1;
     driverInfo->bIsNVIDIARTXNewFeatureBranchPackage = 1;
-    if (driverInfo->version == NV_DISPLAY_DRIVER_INFO_VER2)
+    if (driverInfo->version == 2)
         tonvss(driverInfo->szBuildBaseBranch, "buildBaseBranch");
     return OK();
 }
@@ -380,7 +364,7 @@ NvAPI_Status __cdecl NvAPI_D3D11_BeginUAVOverlap(IUnknown* pDeviceOrContext)
         return OK();
     }
     else
-        return NVAPI_OK; // return without logging
+        return NVAPI_OK;                          
 }
 
 NvAPI_Status __cdecl NvAPI_D3D11_EndUAVOverlap(IUnknown* pDeviceOrContext)
@@ -392,7 +376,7 @@ NvAPI_Status __cdecl NvAPI_D3D11_EndUAVOverlap(IUnknown* pDeviceOrContext)
         return OK();
     }
     else
-        return NVAPI_OK; // return without logging
+        return NVAPI_OK;                          
 }
 
 NvAPI_Status __cdecl NvAPI_D3D11_SetDepthBoundsTest(IUnknown* pDeviceOrContext)
@@ -404,7 +388,7 @@ NvAPI_Status __cdecl NvAPI_D3D11_SetDepthBoundsTest(IUnknown* pDeviceOrContext)
         return OK();
     }
     else
-        return NVAPI_OK; // return without logging
+        return NVAPI_OK;                          
 }
 
 NvAPI_Status __cdecl NvAPI_D3D12_GetRaytracingCaps(IUnknown* invalid, NVAPI_D3D12_RAYTRACING_CAPS_TYPE type,
@@ -419,8 +403,8 @@ NvAPI_Status __cdecl NvAPI_D3D12_GetRaytracingCaps(IUnknown* invalid, NVAPI_D3D1
         if (dataSize != sizeof(NVAPI_D3D12_RAYTRACING_THREAD_REORDERING_CAPS))
             return ERROR_VALUE(NVAPI_INVALID_ARGUMENT);
 
-        // let's hope that NvAPI_D3D12_IsNvShaderExtnOpCodeSupported returning false is enough to discourage games from
-        // attempting to use Shader Execution Reordering
+                                                                                                                       
+                                                        
         *(NVAPI_D3D12_RAYTRACING_THREAD_REORDERING_CAPS*) pData = NVAPI_D3D12_RAYTRACING_THREAD_REORDERING_CAP_NONE;
         break;
 
@@ -448,22 +432,22 @@ NvAPI_Status __cdecl NvAPI_D3D12_GetRaytracingCaps(IUnknown* invalid, NVAPI_D3D1
 
 NvAPI_Status __cdecl NvAPI_D3D12_IsNvShaderExtnOpCodeSupported(IUnknown* invalid, NvU32 opCode, bool* pSupported)
 {
-    // VKD3D-Proton does not know any NVIDIA intrinsics
+                                                       
     *pSupported = false;
     return OK();
 }
 
 NvAPI_Status __cdecl NvAPI_D3D12_SetNvShaderExtnSlotSpaceLocalThread() { return OK(); }
 
-// Taken directly from dxvk-nvapi
+                                 
 static bool ConvertBuildRaytracingAccelerationStructureInputs(
     const NVAPI_D3D12_BUILD_RAYTRACING_ACCELERATION_STRUCTURE_INPUTS_EX* nvDesc,
     std::vector<D3D12_RAYTRACING_GEOMETRY_DESC>& geometryDescs,
     D3D12_BUILD_RAYTRACING_ACCELERATION_STRUCTURE_INPUTS* d3dDesc)
 {
     d3dDesc->Type = nvDesc->type;
-    // assume that OMM via VK_EXT_opacity_micromap and DMM via VK_NV_displacement_micromap are not supported, allow only
-    // standard flags to be passed
+                                                                                                                        
+                                  
     d3dDesc->Flags = static_cast<D3D12_RAYTRACING_ACCELERATION_STRUCTURE_BUILD_FLAGS>(nvDesc->flags & 0x3f);
     d3dDesc->NumDescs = nvDesc->numDescs;
     d3dDesc->DescsLayout = nvDesc->descsLayout;
@@ -505,13 +489,13 @@ static bool ConvertBuildRaytracingAccelerationStructureInputs(
                 d3dGeoDesc.Type = D3D12_RAYTRACING_GEOMETRY_TYPE_PROCEDURAL_PRIMITIVE_AABBS;
                 d3dGeoDesc.AABBs = nvGeoDesc.aabbs;
                 break;
-            case NVAPI_D3D12_RAYTRACING_GEOMETRY_TYPE_OMM_TRIANGLES_EX: // GetRaytracingCaps reports no OMM caps, we
-                                                                        // shouldn't reach this
+            case NVAPI_D3D12_RAYTRACING_GEOMETRY_TYPE_OMM_TRIANGLES_EX:                                             
+                                                                                               
                 LOG_ERROR(
                     "Triangles with OMM attachment passed to acceleration structure build when OMM is not supported");
                 return false;
-            case NVAPI_D3D12_RAYTRACING_GEOMETRY_TYPE_DMM_TRIANGLES_EX: // GetRaytracingCaps reports no DMM caps, we
-                                                                        // shouldn't reach this
+            case NVAPI_D3D12_RAYTRACING_GEOMETRY_TYPE_DMM_TRIANGLES_EX:                                             
+                                                                                               
                 LOG_ERROR(
                     "Triangles with DMM attachment passed to acceleration structure build when DMM is not supported");
                 return false;
@@ -564,7 +548,7 @@ NvAPI_Status __cdecl NvAPI_D3D12_BuildRaytracingAccelerationStructureEx(
         return OK();
     }
     else
-        return NVAPI_OK; // return without logging
+        return NVAPI_OK;                          
 }
 
 NvAPI_Status __cdecl NvAPI_D3D12_NotifyOutOfBandCommandQueue(ID3D12CommandQueue* pCommandQueue,
@@ -598,9 +582,8 @@ NvAPI_Status __cdecl NvAPI_DRS_GetBaseProfile(NvDRSSessionHandle session, NvDRSP
 NvAPI_Status __cdecl NvAPI_DRS_GetSetting(NvDRSSessionHandle hSession, NvDRSProfileHandle hProfile, NvU32 settingId,
                                           NVDRS_SETTING* pSetting)
 {
-    // No settings are stored, the caller must not read pSetting
     LOG_DEBUG("Missing get setting: {:X}", settingId);
-    return ERROR_VALUE(NVAPI_SETTING_NOT_FOUND);
+    return OK();
 }
 
 NvAPI_Status __cdecl NvAPI_DRS_SetSetting(NvDRSSessionHandle hSession, NvDRSProfileHandle hProfile,
@@ -649,4 +632,4 @@ NvAPI_Status __cdecl NvAPI_Unload()
 
     return OK();
 }
-} // namespace nvapi_calls
+}                         

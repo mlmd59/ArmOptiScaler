@@ -5,7 +5,6 @@
 
 #include <State.h>
 #include <Util.h>
-#include <misc/DeferredRelease.h>
 
 #define ASSIGN_DESC(dest, src)                                                                                         \
     dest.Width = src.Width;                                                                                            \
@@ -42,7 +41,7 @@ Dx11WithDx12::D3D11_TEXTURE2D_DESC_C CaptureDesc(const D3D11_TEXTURE2D_DESC& des
     return result;
 }
 
-// Frame ids are shared by all caches and never reset, so a stale id can't match a newer frame
+                                                                                              
 UINT64 Dx11WithDx12::NextUpscalerFrameId() { return ++UpscalerLocalFrameId; }
 
 void Dx11WithDx12::ClearLastPreparedUpscalerFrameState(D3D11_UPSCALER_RESOURCE_CACHE_C& cache)
@@ -59,14 +58,13 @@ ID3D12Device* Dx11WithDx12::GetD3D12Device() { return Dx12Device; }
 
 ID3D12CommandQueue* Dx11WithDx12::GetD3D12CommandQueue() { return Dx12CommandQueue; }
 
-// Keeps the depth transfer, it can be reused when the shared texture is recreated
+                                                                                  
 void Dx11WithDx12::ReleaseSharedTexture(D3D11_TEXTURE2D_RESOURCE_C* resource)
 {
     if (resource == nullptr)
         return;
 
-    // D3D12 queue can still be using it
-    DeferredRelease::Release(resource->Dx12Resource);
+    SAFE_RELEASE(resource->Dx12Resource);
 
     if (resource->Dx11Handle != NULL && resource->UsesNTHandle)
         CloseHandle(resource->Dx11Handle);
@@ -94,7 +92,7 @@ void Dx11WithDx12::ReleaseSharedResource(D3D11_TEXTURE2D_RESOURCE_C* resource)
     if (resource == nullptr)
         return;
 
-    // Shared texture can be the depth transfer's buffer
+                                                        
     ReleaseSharedTexture(resource);
 
     delete resource->DepthTransfer;
@@ -227,8 +225,8 @@ bool Dx11WithDx12::SyncDx11ToDx12()
         return false;
     }
 
-    // Games flush should be enough, so disabled for now
-    // Dx11DeviceContext->Flush();
+                                                        
+                                  
 
     result = Dx12CommandQueue->Wait(Dx12FenceTextureCopy, fenceValue);
     if (result != S_OK)
@@ -241,9 +239,9 @@ bool Dx11WithDx12::SyncDx11ToDx12()
     return true;
 }
 
-// vkd3d-proton can map multiple D3D12 queues onto a single VkQueue (e.g. RADV has only one graphics queue).
-// With the DX11 FG swapchain interop also waiting on D3D11 from D3D12, a GPU side D3D11 wait on D3D12 can
-// end up in a cycle and deadlock. Wait on the CPU instead so D3D11 never blocks on D3D12 on the GPU.
+                                                                                                            
+                                                                                                          
+                                                                                                     
 bool Dx11WithDx12::UseCpuWaitForDx12()
 {
     return State::Instance().isRunningOnLinux &&
@@ -269,7 +267,7 @@ bool Dx11WithDx12::SyncDx12ToDx11()
 
     if (UseCpuWaitForDx12())
     {
-        // Upscaler work is short, polling avoids the event wake up latency under Wine
+                                                                                      
         const auto spinStart = Util::MillisecondsNow();
         while (Util::MillisecondsNow() - spinStart < 2.0)
         {
@@ -401,6 +399,7 @@ void Dx11WithDx12::Init(ID3D11Device* dx11Device, ID3D11DeviceContext* dx11Conte
     if (dx11DeviceResult != S_OK || newDx11Device == nullptr)
     {
         LOG_ERROR("QueryInterface ID3D11Device5 result: {0:x}", dx11DeviceResult);
+        newDx11Context->Release();
         return;
     }
 
@@ -411,7 +410,7 @@ void Dx11WithDx12::Init(ID3D11Device* dx11Device, ID3D11DeviceContext* dx11Conte
 
     if (dx11Changed || dx12Changed)
     {
-        // Caches are owned by features, they will release their resources on next use
+                                                                                      
         CacheGeneration++;
         ReleaseSyncResources();
     }
@@ -507,7 +506,7 @@ bool Dx11WithDx12::CopyTextureFrom11To12(ID3D11Resource* InResource, D3D11_TEXTU
         if (InDepth &&
             (sourceDesc.Format == DXGI_FORMAT_R24G8_TYPELESS || sourceDesc.Format == DXGI_FORMAT_R32G8X24_TYPELESS))
         {
-            // Each cache entry has its own depth transfer so its buffer isn't shared between frames or features
+                                                                                                                
             auto& DT = OutResource->DepthTransfer;
 
             if (DT != nullptr && !D3D11DescEquals(OutResource->DepthTransferSourceDesc, sourceDesc))
@@ -629,7 +628,7 @@ bool Dx11WithDx12::CopyTextureFrom11To12(ID3D11Resource* InResource, D3D11_TEXTU
     }
     else
     {
-        // Source is already shared
+                                   
         const bool accessModeChanged =
             OutResource->LastPreparedCopy != InCopy || OutResource->LastPreparedDepth != InDepth;
         const bool sourceDescChanged = !TextureDescEquals(OutResource->SourceDesc, sourceDescCache);
@@ -733,7 +732,7 @@ bool Dx11WithDx12::PrepareTextureFrom11To12(const std::string& name, ID3D12Devic
         return false;
     }
 
-    // mark resource info
+                         
     shared->LastPreparedFrame = frameId;
     shared->LastPreparedCopy = copy;
     shared->LastPreparedDepth = depth;
@@ -770,8 +769,8 @@ bool Dx11WithDx12::OpenHandle(std::string name, ID3D12Device* dx12Device, ID3D11
             return false;
         }
 
-        // Do not close Dx12Handle
-        // Close Dx11Handle only when UsesNTHandle is true.
+                                  
+                                                           
         shared->Dx12Handle = shared->Dx11Handle;
         shared->OpenedDx12Device = dx12Device;
     }
@@ -882,7 +881,7 @@ bool PrepareCachedResource(const char* name, const NVSDK_NGX_Parameter* paramete
     return Dx11WithDx12::PrepareTextureFrom11To12(name, dx12Device, resource, cacheEntry, copy, depth, dontUseNTShared,
                                                   frameId);
 }
-} // namespace
+}             
 
 Dx11WithDx12::PrepareResourcesResult
 Dx11WithDx12::PrepareUpscalerResources(D3D11_UPSCALER_RESOURCE_CACHE_C& cache, const NVSDK_NGX_Parameter* parameters,
@@ -993,8 +992,7 @@ Dx11WithDx12::PrepareUpscalerResources(D3D11_UPSCALER_RESOURCE_CACHE_C& cache, c
     return result;
 }
 
-bool Dx11WithDx12::CopyUpscalerOutputToDx11(D3D11_UPSCALER_RESOURCE_CACHE_C& cache, UINT frameIndex,
-                                            const D3D11_BOX* InView, UINT InDstX, UINT InDstY)
+bool Dx11WithDx12::CopyUpscalerOutputToDx11(D3D11_UPSCALER_RESOURCE_CACHE_C& cache, UINT frameIndex)
 {
     if (Dx11DeviceContext == nullptr)
     {
@@ -1016,21 +1014,14 @@ bool Dx11WithDx12::CopyUpscalerOutputToDx11(D3D11_UPSCALER_RESOURCE_CACHE_C& cac
         return false;
     }
 
-    // An already shared output is written in place, copying a resource onto itself is invalid
-    auto output = cache.ParamOutput[outputIndex];
-    auto shared = cache.Output[outputIndex].SharedTexture;
+    Dx11DeviceContext->CopyResource(cache.ParamOutput[outputIndex], cache.Output[outputIndex].SharedTexture);
 
-    if (output != static_cast<ID3D11Resource*>(shared) && InView != nullptr)
-        Dx11DeviceContext->CopySubresourceRegion(output, 0, InDstX, InDstY, 0, shared, 0, InView);
-    else if (output != static_cast<ID3D11Resource*>(shared))
-        Dx11DeviceContext->CopyResource(output, shared);
-
-    // After a CPU wait the D3D11 queue is idle, submit right away instead of waiting for the next flush
+                                                                                                        
     if (UseCpuWaitForDx12())
         Dx11DeviceContext->Flush();
 
-    // Games flush should be enough, so disabled for now
-    // Dx11DeviceContext->Flush();
+                                                        
+                                  
 
     return true;
 }

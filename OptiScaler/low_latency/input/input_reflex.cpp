@@ -8,8 +8,8 @@
 
 #pragma intrinsic(_ReturnAddress)
 
-// OptiScaler's own Streamline (DLSSG output): its calls marked as OptiScaler's, and the ones its modules make on
-// Streamline's own threads (the async markers of the generated frames' presents)
+                                                                                                                 
+                                                                                 
 bool InputReflex::FromOptiScaler(void* returnAddress)
 {
     if (ReflexHooks::optiScalerCall)
@@ -20,7 +20,7 @@ bool InputReflex::FromOptiScaler(void* returnAddress)
     return state.optiSlInterposer != nullptr && state.IsOptiStreamlineModule(Util::GetCallerModule(returnAddress));
 }
 
-// With NVIDIA's nvapi OptiScaler's Streamline reaches the driver, with fakenvapi it's the OptiScaler input
+                                                                                                           
 template <typename Fn> static Fn ToDriver(unsigned int id)
 {
     if (!InputCommon::driver_reflex_available(API::DX12))
@@ -31,15 +31,15 @@ template <typename Fn> static Fn ToDriver(unsigned int id)
 
 static NvAPI_Status ToNvApi(InputResult result, const char* call)
 {
-    // Not errors for the game, the driver returns OK for these too
     if (result == InputResult::Ok || result == InputResult::UsingDifferentInput ||
-        result == InputResult::NotEnoughReports || result == InputResult::NoReadyOutput)
+        result == InputResult::NotEnoughReports)
     {
         return NVAPI_OK;
     }
 
     LOG_ERROR("{} result: {}", call, magic_enum::enum_name(result));
-    return NVAPI_ERROR;
+
+    return result == InputResult::NoReadyOutput ? NVAPI_OK : NVAPI_ERROR;
 }
 
 NvAPI_Status InputReflex::D3D_SetSleepMode(IUnknown* pDev, NV_SET_SLEEP_MODE_PARAMS* pSetSleepModeParams)
@@ -91,7 +91,7 @@ NvAPI_Status InputReflex::D3D_GetSleepStatus(IUnknown* pDevice, NV_GET_SLEEP_STA
 
     if (result == InputResult::Ok || result == InputResult::UsingDifferentInput)
     {
-        // OptiScaler's Streamline reads back the low latency it set, the game's input decides the output's
+                                                                                                           
         pGetSleepStatusParams->bLowLatencyMode = own ? optiScalerLowLatency : sleepParams.low_latency_enabled;
         pGetSleepStatusParams->bFsVrr = sleepParams.fullscreen_vrr;
         pGetSleepStatusParams->bCplVsyncOn = sleepParams.control_panel_vsync_override;
@@ -124,8 +124,8 @@ NvAPI_Status InputReflex::D3D_Sleep(IUnknown* pDev)
 
     auto result = InputCommon::sleep(inputContext, pDev);
 
-    // The Reflex output's sleep goes through OptiScaler's Streamline itself, with the other outputs it still sleeps
-    // for the game so DLSSG follows its frames
+                                                                                                                    
+                                               
     if (InputCommon::active_output() != LowLatencyMode::Reflex)
         ReflexHooks::streamlineSleep();
 
@@ -145,23 +145,17 @@ NvAPI_Status InputReflex::D3D_GetLatency(IUnknown* pDev, NV_LATENCY_RESULT_PARAM
             return driver(pDev, pGetLatencyParams);
     }
 
-    if (pGetLatencyParams->version != NV_LATENCY_RESULT_PARAMS_VER1)
-    {
-        LOG_ERROR("Unsupported version {}", pGetLatencyParams->version);
-        return NVAPI_INCOMPATIBLE_STRUCT_VERSION;
-    }
-
     return ToNvApi(InputCommon::get_latency(own ? optiScalerContext : inputContext, pDev, pGetLatencyParams),
                    "get_latency");
 }
 
-// The game's marker after OptiScaler's tracking and game quirks. OptiScaler's Streamline reaches the Reflex output
-// itself with a marker it took, the other outputs get the game's.
+                                                                                                                   
+                                                                  
 NvAPI_Status InputReflex::SendGameMarker(IUnknown* pDev, NV_LATENCY_MARKER_PARAMS* params, bool toStreamline)
 {
     MarkerParams markerParams {};
     markerParams.frame_id = params->frameID;
-    markerParams.marker_type = (MarkerType) params->markerType; // requires enums to match
+    markerParams.marker_type = (MarkerType) params->markerType;                           
 
     return ToNvApi(InputCommon::set_marker(inputContext, pDev, markerParams,
                                            !toStreamline || InputCommon::active_output() != LowLatencyMode::Reflex),
@@ -208,14 +202,14 @@ NvAPI_Status InputReflex::D3D12_SetAsyncFrameMarker(ID3D12CommandQueue* pCommand
 
     MarkerParams markerParams {};
     markerParams.frame_id = pSetAsyncFrameMarkerParams->frameID;
-    markerParams.marker_type = (MarkerType) pSetAsyncFrameMarkerParams->markerType; // requires enums to match
+    markerParams.marker_type = (MarkerType) pSetAsyncFrameMarkerParams->markerType;                           
 
     return ToNvApi(
         InputCommon::set_async_marker(own ? optiScalerAsyncContext : inputContext, pCommandQueue, markerParams),
         "set_async_marker");
 }
 
-// The game gets its own timeline semaphore, the output's sleep doesn't need the driver's nvapi Vulkan Reflex
+                                                                                                             
 NvAPI_Status InputReflex::Vulkan_InitLowLatencyDevice(HANDLE vkDevice, HANDLE* signalSemaphoreHandle)
 {
     if (!vkDevice || !signalSemaphoreHandle)
@@ -303,7 +297,7 @@ NvAPI_Status InputReflex::Vulkan_Sleep(HANDLE vkDevice, NvU64 signalValue)
 
     auto result = InputCommon::sleep(vulkanContext, (IUnknown*) vkDevice);
 
-    // The game waits for it whatever the output did
+                                                    
     if (vkSemaphore != VK_NULL_HANDLE)
     {
         VkSemaphoreSignalInfo signalInfo {};
@@ -331,7 +325,7 @@ NvAPI_Status InputReflex::Vulkan_GetLatency(HANDLE vkDevice, NV_VULKAN_LATENCY_R
     FrameReport reports[NVAPI_BUFFER_SIZE] {};
     auto result = InputCommon::get_frame_reports(vulkanContext, (IUnknown*) vkDevice, reports);
 
-    // The Vulkan reports are the D3D ones without the GPU times
+                                                                
     for (size_t i = 0; i < NVAPI_BUFFER_SIZE; i++)
     {
         auto& reportOut = pGetLatencyParams->frameReport[i];
@@ -350,7 +344,7 @@ NvAPI_Status InputReflex::Vulkan_SetLatencyMarker(HANDLE vkDevice,
 
     MarkerParams markerParams {};
     markerParams.frame_id = pSetLatencyMarkerParams->frameID;
-    markerParams.marker_type = (MarkerType) pSetLatencyMarkerParams->markerType; // requires enums to match
+    markerParams.marker_type = (MarkerType) pSetLatencyMarkerParams->markerType;                           
 
     return ToNvApi(InputCommon::set_marker(vulkanContext, (IUnknown*) vkDevice, markerParams), "set_marker");
 }
@@ -361,7 +355,7 @@ NvAPI_Status InputReflex::Vulkan_NotifyOutOfBandVkQueue(HANDLE vkDevice, HANDLE 
     if (!vkDevice || !queueHandle)
         return NVAPI_INVALID_ARGUMENT;
 
-    // Only the Reflex output has a use for it, the queue types match
+                                                                     
     if (auto reflex = InputCommon::reflex_vk_output())
         reflex->notify_out_of_band((VkQueue) queueHandle, (VkOutOfBandQueueTypeNV) queueType);
 

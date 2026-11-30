@@ -100,8 +100,8 @@ bool ShouldInterceptWindowsHookInstall(int hookType, HOOKPROC proc, DWORD thread
     if (!IsTrackedWindowsHookType(hookType))
         return false;
 
-    // Classic WH_KEYBOARD / WH_MOUSE hooks can be global. Do not proxy global
-    // classic hooks because their callbacks may be injected into other processes.
+                                                                              
+                                                                                  
     if ((hookType == WH_KEYBOARD || hookType == WH_MOUSE) && (threadId == 0 || !IsThreadInCurrentProcess(threadId)))
     {
         LOG_DEBUG("skip classic global/foreign hook proxy hookType:{} threadId:{}", hookType, threadId);
@@ -134,7 +134,7 @@ HINSTANCE GetWindowsHookInstallModule(int hookType, DWORD threadId, HINSTANCE or
         return proxyModule != nullptr ? proxyModule : originalModule;
     }
 
-    // Thread hooks installed inside the current process can use a null module.
+                                                                               
     if ((hookType == WH_KEYBOARD || hookType == WH_MOUSE) && threadId != 0 && IsThreadInCurrentProcess(threadId))
         return nullptr;
 
@@ -143,14 +143,8 @@ HINSTANCE GetWindowsHookInstallModule(int hookType, DWORD threadId, HINSTANCE or
 
 int AllocateWindowsHookSlotLocked(int hookType, HOOKPROC proc, HINSTANCE module, DWORD threadId)
 {
-    // A hook proc can still be called after UnhookWindowsHookEx returns. Slots are taken round-robin so a freed
-    // one is reused last and a late call doesn't reach the next hook's proc.
-    static std::size_t nextSlot = 0;
-    const std::size_t slotCount = _state.WindowsHookSlots.size();
-
-    for (std::size_t n = 0; n < slotCount; n++)
+    for (std::size_t i = 0; i < _state.WindowsHookSlots.size(); i++)
     {
-        const std::size_t i = (nextSlot + n) % slotCount;
         WindowsHookSlot& slot = _state.WindowsHookSlots[i];
 
         if (slot.InUse)
@@ -164,7 +158,6 @@ int AllocateWindowsHookSlotLocked(int hookType, HOOKPROC proc, HINSTANCE module,
         slot.Module = module;
         LOG_DEBUG("allocated windows hook slot:{} type:{} proc:{} module:{} threadId:{}", static_cast<unsigned>(i),
                   hookType, reinterpret_cast<std::uintptr_t>(proc), static_cast<void*>(module), threadId);
-        nextSlot = i + 1;
         return static_cast<int>(i);
     }
 
@@ -330,8 +323,8 @@ bool ShouldBlockWindowsKeyboardHookCallbackLocked(WindowsHookSlot& slot, int cod
 
     if (!released)
     {
-        // Do not turn an auto-repeat from a key held before menu-open into a blocked press.
-        // The game hook already saw that original down and is therefore owed the matching up.
+                                                                                            
+                                                                                              
         if (!_state.Keys[vk].Down)
             _state.WindowsHookKeyboardBlockedDown[vk] = true;
 
@@ -341,8 +334,8 @@ bool ShouldBlockWindowsKeyboardHookCallbackLocked(WindowsHookSlot& slot, int cod
     const bool wasBlockedDown = _state.WindowsHookKeyboardBlockedDown[vk];
     _state.WindowsHookKeyboardBlockedDown[vk] = false;
 
-    // If the game hook saw the key-down before the menu opened, let it see the
-    // matching key-up so its own state cannot get stuck.
+                                                                               
+                                                         
     return wasBlockedDown;
 }
 
@@ -376,12 +369,12 @@ bool ShouldBlockWindowsMouseHookCallbackLocked(WindowsHookSlot& slot, int code, 
         const bool wasBlockedDown = _state.WindowsHookMouseBlockedDown[button];
         _state.WindowsHookMouseBlockedDown[button] = false;
 
-        // If the game hook saw the button-down before the menu opened, let it
-        // see the matching button-up so its own state cannot get stuck.
+                                                                              
+                                                                        
         return wasBlockedDown;
     }
 
-    // Conservative default for mouse hook notifications while the overlay owns input.
+                                                                                      
     return true;
 }
 
@@ -400,6 +393,7 @@ LRESULT CALLBACK InvokeWindowsHookProxy(std::size_t slotIndex, int code, WPARAM 
 {
     HHOOK hook = nullptr;
     HOOKPROC originalProc = nullptr;
+    int hookType = 0;
     bool shouldBlock = false;
     bool keyboardHook = false;
     bool mouseHook = false;
@@ -417,6 +411,7 @@ LRESULT CALLBACK InvokeWindowsHookProxy(std::size_t slotIndex, int code, WPARAM 
 
         hook = slot.Hook;
         originalProc = slot.OriginalProc;
+        hookType = slot.HookType;
         keyboardHook = IsKeyboardWindowsHookType(slot.HookType);
         mouseHook = IsMouseWindowsHookType(slot.HookType);
         shouldBlock = ShouldBlockWindowsHookCallbackLocked(slot, code, wParam, lParam);
@@ -445,9 +440,14 @@ LRESULT CALLBACK InvokeWindowsHookProxy(std::size_t slotIndex, int code, WPARAM 
 
     if (shouldBlock)
     {
-        // Only the intercepted proc is skipped. Returning non-zero would discard the event: system-wide for the
-        // low-level hooks, and for WH_KEYBOARD/WH_MOUSE before the window, where the menu reads it as well.
-        return CallNextHookEx(hook, code, wParam, lParam);
+                                                                                          
+                                                                                        
+                                                                                          
+                                                                                           
+        if (hookType == WH_MOUSE_LL || hookType == WH_KEYBOARD_LL)
+            return CallNextHookEx(hook, code, wParam, lParam);
+
+        return 1;
     }
 
     if (originalProc == nullptr)
@@ -538,7 +538,7 @@ void RecordExternalMouseMoveLocked(const POINT& point, DWORD flags)
     _state.ExternalMouseDeltaEventCount++;
     _state.ExternalVirtualMouseActive = true;
 }
-} // namespace
+}             
 
 LRESULT CALLBACK ExternalLowLevelMouseProc(int code, WPARAM wParam, LPARAM lParam)
 {
@@ -794,4 +794,4 @@ BOOL WINAPI hkUnhookWindowsHookEx(HHOOK hook)
     return result;
 }
 
-} // namespace OptiInput
+}                       

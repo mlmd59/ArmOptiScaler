@@ -104,7 +104,7 @@ bool RF_Vk::Dispatch(VkCommandBuffer InCmdList, VkImageView InResourceView, VkIm
     vkCmdBindDescriptorSets(InCmdList, VK_PIPELINE_BIND_POINT_COMPUTE, _pipelineLayout, 0, 1, &currentSet, 0, nullptr);
     vkCmdPushConstants(InCmdList, _pipelineLayout, VK_SHADER_STAGE_COMPUTE_BIT, 0, sizeof(params), &params);
 
-    // Covers the used area moved down by the offset
+                                                    
     uint32_t dispatchWidth = (width + InNumThreadsX - 1) / InNumThreadsX;
     uint32_t dispatchHeight = (height + params.offset + InNumThreadsY - 1) / InNumThreadsY;
     vkCmdDispatch(InCmdList, dispatchWidth, dispatchHeight, 1);

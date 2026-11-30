@@ -2,7 +2,7 @@
 
 #define WIN32_LEAN_AND_MEAN
 #define NOMINMAX
-// #define WIN32_NO_STATUS
+                          
 #define _CRT_SECURE_NO_WARNINGS
 #define _CRT_SECURE_NO_DEPRECATE
 #include <Windows.h>
@@ -32,43 +32,43 @@
 
 #define OPTI_GUID "0F71CA1E-5CA1-E42A-AC1E-5CA1E0A11E55"
 
-// Enables logging of DLSS NV Parameters
-// #define DLSS_PARAM_DUMP
+                                        
+                          
 
-// Enables async spdlog
-// Have issues when closing
-// #define LOG_ASYNC
+                       
+                           
+                    
 
-// Enables LOG_DEBUG_ONLY logs
-// #define DETAILED_DEBUG_LOGS
+                              
+                              
 
-// Enables Vulkan validation layers
-// #define VULKAN_DEBUG_LAYER
+                                   
+                             
 
-// Enable D3D12 Debug Layers
-// #define ENABLE_DEBUG_LAYER_DX12
+                            
+                                  
 
-// Enable D3D11 Debug Layers
-// #define ENABLE_DEBUG_LAYER_DX11
+                            
+                                  
 
-// Enable DXGI Debug Layers
-// #define DXGI_DEBUG_ENABLED
+                           
+                             
 
 #ifdef ENABLE_DEBUG_LAYER_DX12
-// Enable GPUValidation
-// #define ENABLE_GPU_VALIDATION
+                       
+                                
 
 #include <d3d12sdklayers.h>
 #endif
 
 #define XELL_EXPORT_API
 
-// Use vkQueueSubmit2KHR instead of vkQueueSubmit for testing Linux issue
-// #define USE_QUEUE_SUBMIT_2_KHR
+                                                                         
+                                 
 
-// Don't skip spoofing for XeSS features
-// Which would ONLY disable XMX when using spoofing
-// #define DONT_USE_XMX
+                                        
+                                                   
+                       
 
 inline HMODULE dllModule = nullptr;
 inline HMODULE exeModule = nullptr;
@@ -107,7 +107,7 @@ inline DWORD processId;
 
 #define LOG_FUNC_RESULT(result) spdlog::trace(__FUNCTION__ " result: {0:X}", (UINT64) result)
 
-// #define TRACKING_LOGS
+                        
 
 #ifdef TRACKING_LOGS
 #define LOG_TRACK(msg, ...) spdlog::debug(__FUNCTION__ " [RT] " msg, ##__VA_ARGS__)
@@ -175,41 +175,6 @@ inline static void to_lower_in_place(std::string& string)
 inline static void to_lower_in_place(std::wstring& wstring)
 {
     std::transform(wstring.begin(), wstring.end(), wstring.begin(), ::towlower);
-}
-
-// Export lookup that reads the module's export table directly, for exports GetProcAddress hides and for modules
-// mapped with LOAD_LIBRARY_AS_IMAGE_RESOURCE, whose handles carry tag bits in the low 2 bits. 64-bit images only.
-inline void* ManualGetProcAddress(HMODULE hModule, const char* functionName)
-{
-    auto base = (BYTE*) ((ULONG_PTR) hModule & ~(ULONG_PTR) 3);
-    if (base == nullptr)
-        return nullptr;
-
-    auto dosHeader = (IMAGE_DOS_HEADER*) base;
-    if (dosHeader->e_magic != IMAGE_DOS_SIGNATURE)
-        return nullptr;
-
-    auto ntHeaders = (IMAGE_NT_HEADERS64*) (base + dosHeader->e_lfanew);
-    if (ntHeaders->Signature != IMAGE_NT_SIGNATURE || ntHeaders->OptionalHeader.Magic != IMAGE_NT_OPTIONAL_HDR64_MAGIC)
-        return nullptr;
-
-    IMAGE_DATA_DIRECTORY exportData = ntHeaders->OptionalHeader.DataDirectory[IMAGE_DIRECTORY_ENTRY_EXPORT];
-    if (!exportData.VirtualAddress)
-        return nullptr;
-
-    auto exportDir = (IMAGE_EXPORT_DIRECTORY*) (base + exportData.VirtualAddress);
-
-    auto nameRvas = (DWORD*) (base + exportDir->AddressOfNames);
-    auto ordinalTable = (WORD*) (base + exportDir->AddressOfNameOrdinals);
-    auto functionTable = (DWORD*) (base + exportDir->AddressOfFunctions);
-
-    for (DWORD i = 0; i < exportDir->NumberOfNames; ++i)
-    {
-        if (_stricmp((const char*) base + nameRvas[i], functionName) == 0)
-            return base + functionTable[ordinalTable[i]];
-    }
-
-    return nullptr;
 }
 
 #include "OptiTypes.h"

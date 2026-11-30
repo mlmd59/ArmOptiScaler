@@ -23,11 +23,11 @@
 #define FFX_FSR2_COMMON_H
 
 #if defined(FFX_CPU) || defined(FFX_GPU)
-// Locks
+        
 #define LOCK_LIFETIME_REMAINING 0
 #define LOCK_TEMPORAL_LUMA 1
 #define LOCK_TRUST 2
-#endif // #if defined(FFX_CPU) || defined(FFX_GPU)
+#endif                                            
 
 #if defined(FFX_GPU)
 FFX_STATIC const FfxFloat32 FSR2_EPSILON = 1e-03f;
@@ -35,28 +35,28 @@ FFX_STATIC const FfxFloat32 FSR2_TONEMAP_EPSILON = 1e-03f;
 FFX_STATIC const FfxFloat32 FSR2_FLT_MAX = 3.402823466e+38f;
 FFX_STATIC const FfxFloat32 FSR2_FLT_MIN = 1.175494351e-38f;
 
-// treat vector truncation warnings as errors
+                                             
 #pragma warning(error : 3206)
 
-// suppress warnings
-#pragma warning(disable : 3205) // conversion from larger type to smaller
-#pragma warning(disable : 3571) // in ffxPow(f, e), f could be negative
+                    
+#pragma warning(disable : 3205)                                          
+#pragma warning(disable : 3571)                                        
 
-// Reconstructed depth usage
+                            
 FFX_STATIC const FfxFloat32 reconstructedDepthBilinearWeightThreshold = 0.05f;
 
-// Accumulation
+               
 FFX_STATIC const FfxFloat32 averageLanczosWeightPerFrame =
-    0.74f; // Average lanczos weight for jitter accumulated samples
+    0.74f;                                                         
 FFX_STATIC const FfxFloat32 accumulationMaxOnMotion = 4.0f;
 
-// Auto exposure
+                
 FFX_STATIC const FfxFloat32 resetAutoExposureAverageSmoothing = 1e8f;
 
 struct LockState
 {
-    FfxBoolean NewLock;            // Set for both unique new and re-locked new
-    FfxBoolean WasLockedPrevFrame; // Set to identify if the pixel was already locked (relock)
+    FfxBoolean NewLock;                                                        
+    FfxBoolean WasLockedPrevFrame;                                                            
 };
 
 FfxFloat32 GetNormalizedRemainingLockLifetime(FfxFloat32x3 fLockStatus)
@@ -78,13 +78,13 @@ FFX_MIN16_F GetNormalizedRemainingLockLifetime(FFX_MIN16_F3 fLockStatus)
 
 void InitializeNewLockSample(FFX_PARAMETER_OUT FfxFloat32x3 fLockStatus)
 {
-    fLockStatus = FfxFloat32x3(0, 0, 1); // LOCK_TRUST to 1
+    fLockStatus = FfxFloat32x3(0, 0, 1);                   
 }
 
 #if FFX_HALF
 void InitializeNewLockSample(FFX_PARAMETER_OUT FFX_MIN16_F3 fLockStatus)
 {
-    fLockStatus = FFX_MIN16_F3(0, 0, 1); // LOCK_TRUST to 1
+    fLockStatus = FFX_MIN16_F3(0, 0, 1);                   
 }
 #endif
 
@@ -234,7 +234,7 @@ FfxFloat32x3 YCoCgToRGB(FfxFloat32x3 fYCoCg)
 {
     FfxFloat32x3 fRgb;
 
-    fYCoCg.yz -= FfxFloat32x2(0.5f, 0.5f); // [0,1] -> [-0.5,0.5]
+    fYCoCg.yz -= FfxFloat32x2(0.5f, 0.5f);                       
 
     fRgb = FfxFloat32x3(fYCoCg.x + fYCoCg.y - fYCoCg.z, fYCoCg.x + fYCoCg.z, fYCoCg.x - fYCoCg.y - fYCoCg.z);
 
@@ -245,7 +245,7 @@ FFX_MIN16_F3 YCoCgToRGB(FFX_MIN16_F3 fYCoCg)
 {
     FFX_MIN16_F3 fRgb;
 
-    fYCoCg.yz -= FFX_MIN16_F2(0.5f, 0.5f); // [0,1] -> [-0.5,0.5]
+    fYCoCg.yz -= FFX_MIN16_F2(0.5f, 0.5f);                       
 
     fRgb = FFX_MIN16_F3(fYCoCg.x + fYCoCg.y - fYCoCg.z, fYCoCg.x + fYCoCg.z, fYCoCg.x - fYCoCg.y - fYCoCg.z);
 
@@ -260,7 +260,7 @@ FfxFloat32x3 RGBToYCoCg(FfxFloat32x3 fRgb)
     fYCoCg = FfxFloat32x3(0.25f * fRgb.r + 0.5f * fRgb.g + 0.25f * fRgb.b, 0.5f * fRgb.r - 0.5f * fRgb.b,
                           -0.25f * fRgb.r + 0.5f * fRgb.g - 0.25f * fRgb.b);
 
-    fYCoCg.yz += FfxFloat32x2(0.5f, 0.5f); // [-0.5,0.5] -> [0,1]
+    fYCoCg.yz += FfxFloat32x2(0.5f, 0.5f);                       
 
     return fYCoCg;
 }
@@ -272,7 +272,7 @@ FFX_MIN16_F3 RGBToYCoCg(FFX_MIN16_F3 fRgb)
     fYCoCg = FFX_MIN16_F3(0.25 * fRgb.r + 0.5 * fRgb.g + 0.25 * fRgb.b, 0.5 * fRgb.r - 0.5 * fRgb.b,
                           -0.25 * fRgb.r + 0.5 * fRgb.g - 0.25 * fRgb.b);
 
-    fYCoCg.yz += FFX_MIN16_F2(0.5, 0.5); // [-0.5,0.5] -> [0,1]
+    fYCoCg.yz += FFX_MIN16_F2(0.5, 0.5);                       
 
     return fYCoCg;
 }
@@ -367,7 +367,7 @@ FfxFloat32 ComputeAutoExposureFromLavg(FfxFloat32 Lavg)
 {
     Lavg = exp(Lavg);
 
-    const FfxFloat32 S = 100.0f; // ISO arithmetic speed
+    const FfxFloat32 S = 100.0f;                        
     const FfxFloat32 K = 12.5f;
     FfxFloat32 ExposureISO100 = log2((Lavg * S) / K);
 
@@ -381,7 +381,7 @@ FFX_MIN16_F ComputeAutoExposureFromLavg(FFX_MIN16_F Lavg)
 {
     Lavg = exp(Lavg);
 
-    const FFX_MIN16_F S = FFX_MIN16_F(100.0f); // ISO arithmetic speed
+    const FFX_MIN16_F S = FFX_MIN16_F(100.0f);                        
     const FFX_MIN16_F K = FFX_MIN16_F(12.5f);
     const FFX_MIN16_F ExposureISO100 = log2((Lavg * S) / K);
 
@@ -409,6 +409,6 @@ FFX_MIN16_I2 ComputeHrPosFromLrPos(FFX_MIN16_I2 iPxLrPos)
 }
 #endif
 
-#endif // #if defined(FFX_GPU)
+#endif                        
 
-#endif //! defined(FFX_FSR2_COMMON_H)
+#endif                               

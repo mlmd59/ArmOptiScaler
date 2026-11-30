@@ -52,7 +52,7 @@
 #define FFX_FSR3UPSCALER_RESOURCE_IDENTIFIER_INTERNAL_DEFAULT_TRANSPARENCY_AND_COMPOSITION 25
 #define FFX_FSR3UPSCALER_RESOURCE_IDENTIFIER_DILATED_REACTIVE_MASKS 26
 #define FFX_FSR3UPSCALER_RESOURCE_IDENTIFIER_SPD_MIPS                                                                  \
-    27 // same as FFX_FSR3UPSCALER_RESOURCE_IDENTIFIER_SPD_MIPS_LEVEL_0
+    27                                                                 
 #define FFX_FSR3UPSCALER_RESOURCE_IDENTIFIER_SPD_MIPS_LEVEL_0 27
 #define FFX_FSR3UPSCALER_RESOURCE_IDENTIFIER_SPD_MIPS_LEVEL_1 28
 #define FFX_FSR3UPSCALER_RESOURCE_IDENTIFIER_SPD_MIPS_LEVEL_2 29
@@ -78,13 +78,13 @@
 #define FFX_FSR3UPSCALER_RESOURCE_IDENTIFIER_LUMA_INSTABILITY 48
 #define FFX_FSR3UPSCALER_RESOURCE_IDENTIFIER_INTERMEDIATE_FP16x1 49
 
-// Shading change detection mip level setting, value must be in the range
-// [FFX_FSR3UPSCALER_RESOURCE_IDENTIFIER_SCENE_LUMINANCE_MIPMAP_0,
-// FFX_FSR3UPSCALER_RESOURCE_IDENTIFIER_SCENE_LUMINANCE_MIPMAP_12]
-// #define FFX_FSR3UPSCALER_RESOURCE_IDENTIFIER_SCENE_LUMINANCE_MIPMAP_SHADING_CHANGE
-// FFX_FSR3UPSCALER_RESOURCE_IDENTIFIER_SCENE_LUMINANCE_MIPMAP_4 #define FFX_FSR3UPSCALER_SHADING_CHANGE_MIP_LEVEL
-// (FFX_FSR3UPSCALER_RESOURCE_IDENTIFIER_SCENE_LUMINANCE_MIPMAP_SHADING_CHANGE -
-// FFX_FSR3UPSCALER_RESOURCE_IDENTIFIER_SCENE_LUMINANCE)
+                                                                         
+                                                                  
+                                                                  
+                                                                                     
+                                                                                                                  
+                                                                                
+                                                        
 
 #define FFX_FSR3UPSCALER_RESOURCE_IDENTIFIER_COUNT 60
 
@@ -99,6 +99,6 @@
 #define FFX_FSR3UPSCALER_AUTOREACTIVEFLAGS_APPLY_THRESHOLD 4
 #define FFX_FSR3UPSCALER_AUTOREACTIVEFLAGS_USE_COMPONENTS_MAX 8
 
-#endif // #if defined(FFX_CPU) || defined(FFX_GPU)
+#endif                                            
 
-#endif //! defined( FFX_FSR3UPSCALER_RESOURCES_H )
+#endif                                            

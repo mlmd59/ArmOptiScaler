@@ -12,19 +12,19 @@ struct ModelProvider
     const char* name;
     const char* className;
 
-    // FFX limits some models to a single GPU generation, while every FSR 4 capable GPU has the math they need
+                                                                                                              
     bool ignoreSupportCheck;
 };
 
-// In the order FFX checks them, a new model only needs a new entry here and in FSR4Model
+                                                                                         
 constexpr ModelProvider modelProviders[] = {
     { FSR4Model::FP8, "FP8", "ffxProvider_FSR4", false },
-    { FSR4Model::INT8, "INT8", "ffxProvider_FSR4_Int8", true }, // FFX allows it only on RDNA 3
+    { FSR4Model::INT8, "INT8", "ffxProvider_FSR4_Int8", true },                                
     { FSR4Model::INT8_2, "INT8 RDNA2", "ffxProvider_FSR4_Int8_Navi2", true },
     { FSR4Model::INT8Lite, "INT8 Lite", "ffxProvider_FSR4Lite_Int8", true },
 };
 
-// ffxProvider::IsSupported(void* device), the vtable layout of FFX SDK 2.0+ providers
+                                                                                      
 constexpr size_t isSupportedIndex = 2;
 
 typedef bool (*PFN_IsSupported)(void* provider, void* device);
@@ -42,13 +42,13 @@ struct HookedModule
     HMODULE module;
     std::vector<FSR4Model> models;
 
-    // Only filled when the module has several models to choose from
+                                                                    
     std::vector<PatchedProvider> patchedProviders;
 
     bool HasModel(FSR4Model model) const { return std::ranges::find(models, model) != models.end(); }
 };
 
-// Entries never move, the support check keeps a pointer to them while the lock is released
+                                                                                           
 std::deque<HookedModule> hookedModules;
 std::mutex hookMutex;
 
@@ -63,7 +63,7 @@ HookedModule* FindHookedModule(HMODULE module)
     return hooked != hookedModules.end() ? &*hooked : nullptr;
 }
 
-// The INT8 model from GPU detection, FFX's own checks can reject it (unofficial support, other asic family)
+                                                                                                            
 std::optional<FSR4Model> DetectedModel()
 {
     switch (IdentifyGpu::getPrimaryGpu().fsr4Support)
@@ -95,29 +95,22 @@ bool hkIsSupported(void* provider, void* device)
 
         auto model = patched->provider->model;
         auto o_IsSupported = patched->o_IsSupported;
-        // Without a selected model use the detected one, as if it was selected
+                                                                               
         auto detected = DetectedModel();
         std::optional<FSR4Model> selected = Config::Instance()->Fsr4Model;
         if (!selected.has_value())
             selected = detected;
 
         auto useSelected = selected.has_value() && hooked.HasModel(*selected) && FSR4Models::CanGpuRun(*selected);
-
-        // FFX's INT8 check passes on some non AMD GPUs, there FSR 4 needs Fsr4GpuSupport
-        auto gpu = IdentifyGpu::getPrimaryGpu();
-        auto blocked = gpu.fsr4Support == FSR4Support::None && gpu.vendorId != VendorId::AMD;
         lock.unlock();
 
         auto supported = o_IsSupported(provider, device);
 
-        if (blocked)
-            supported = false;
-
-        else if (useSelected)
+        if (useSelected)
             supported = model == *selected && (supported || Provider(model).ignoreSupportCheck);
 
-        // FFX picks FP8 wherever the device reports it, emulated FP8 on Linux included
-        // When the module lacks the detected INT8 model don't let it fall to FP8, FP8 has to be selected
+                                                                                       
+                                                                                                         
         else if (model == FSR4Model::FP8 && detected.has_value())
             supported = false;
 
@@ -147,7 +140,7 @@ bool PatchVtableEntry(void** entry, void* value)
     return true;
 }
 
-} // namespace
+}             
 
 void FSR4Models::Hook(HMODULE module)
 {
@@ -174,7 +167,7 @@ void FSR4Models::Hook(HMODULE module)
     auto moduleName = wstring_to_string(Util::ModulePath(module).filename().wstring());
     LOG_DEBUG("{} has {} FSR 4 models", moduleName, hooked.models.size());
 
-    // Older modules have a single model and a different vtable layout
+                                                                      
     if (found.size() >= 2)
     {
         for (auto& provider : found)
@@ -215,7 +208,7 @@ bool FSR4Models::CanGpuRun(FSR4Model model)
     switch (model)
     {
     case FSR4Model::FP8:
-        // FP8 forced through Fsr4GpuSupport, RDNA 4, or emulated on Linux (e.g. RDNA 3 with the WMMA workaround)
+                                                                                                                 
         return gpu.fsr4Support == FSR4Support::FP8 || gpu.realFsr4Support == FSR4Support::FP8;
 
     case FSR4Model::INT8:
@@ -259,7 +252,7 @@ std::optional<FSR4Model> FSR4Models::ActiveModel(HMODULE module)
     if (hooked == nullptr)
         return std::nullopt;
 
-    // Nothing to pick from, FFX runs the only model the module has
+                                                                   
     if (hooked->patchedProviders.empty())
     {
         if (hooked->models.size() == 1 && CanGpuRun(hooked->models.front()))
@@ -268,7 +261,7 @@ std::optional<FSR4Model> FSR4Models::ActiveModel(HMODULE module)
         return std::nullopt;
     }
 
-    // FFX stops at the first supported model, the providers are in the order it checks them
+                                                                                            
     for (auto& patched : hooked->patchedProviders)
     {
         if (patched.lastReportedSupport.value_or(false))

@@ -24,7 +24,7 @@ class GpuTime_Dx11
     void Start(ID3D11DeviceContext* context);
     void End(ID3D11DeviceContext* context);
 
-    // Call this once per frame. It will return the elapsed time from (QUERY_BUFFER_COUNT - 1) frames ago.
+                                                                                                          
     std::optional<double> ReadGpuTime(ID3D11DeviceContext* context);
 };
 

@@ -49,7 +49,7 @@ static float Lanczos(float x, float a)
     return Sinc(x) * Sinc(x / a);
 }
 
-// Set a=2 for Lanczos2, a=3 for Lanczos3 (but then you need 6x6 or bigger).
+                                                                            
 static const float A_LANCZOS = 2.0f;
 
 [numthreads(8, 8, 1)]
@@ -69,7 +69,7 @@ void CSMain(uint3 id : SV_DispatchThreadID)
     float2 ip = floor(srcPos);
     float2 f = srcPos - ip;
 
-    // For radius 2, use taps at {-1,0,1,2} around ip
+                                                     
     int2 base = (int2) ip - int2(1, 1);
 
     float wx[4];
@@ -103,7 +103,7 @@ void CSMain(uint3 id : SV_DispatchThreadID)
 
     float3 acc = 0.0f;
 
-    // Clamp like you did for bicubic is recommended (Lanczos rings more)
+                                                                         
     float3 mn = 1e30;
     float3 mx = -1e30;
 
@@ -119,7 +119,7 @@ void CSMain(uint3 id : SV_DispatchThreadID)
             int x = ClampInt(base.x + i, 0, _SrcWidth - 1);
             float w = wx[i] * wyj;
 
-            // Sample at exact texel centers via UV
+                                                   
             float2 uv = (float2((float) x + 0.5f, (float) y + 0.5f)) * invSrc;
             float3 s = InputTexture.SampleLevel(LinearClampSampler, uv, 0.0f).rgb;
 

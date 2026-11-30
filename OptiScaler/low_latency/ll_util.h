@@ -6,7 +6,7 @@
 #include <map>
 #include <cstdint>
 
-// #define LOWLATENCY_TRACE_LOGGING
+                                   
 
 #ifdef LOWLATENCY_TRACE_LOGGING
 #define LOG_TRACE_LOWLATENCY(msg, ...) LOG_TRACE(msg, ##__VA_ARGS__)
@@ -43,7 +43,7 @@ struct FrameReport
     uint8_t rsvd[104];
 };
 
-// Normalized values, position + length <= 1
+                                            
 struct TimingEntry
 {
     double position;
@@ -56,7 +56,7 @@ void tonvss(NvAPI_ShortString nvss, std::string str);
     if (std::string(it->func) == #method)                                                                              \
         return fakenvapi::idToFuncMapping.insert({ id, (void*) nvapi_calls::method }).first->second;
 
-// https://learn.microsoft.com/en-us/windows/win32/sync/using-waitable-timer-objects
+                                                                                    
 inline int timer_sleep(int64_t hundred_ns)
 {
     static HANDLE timer = CreateWaitableTimerExW(NULL, NULL, CREATE_WAITABLE_TIMER_HIGH_RESOLUTION, TIMER_ALL_ACCESS);
@@ -89,7 +89,7 @@ inline int busywait_sleep(int64_t ns)
 
 inline int eepy(int64_t ns)
 {
-    constexpr int64_t busywait_threshold = 2'000'000; // 2ms
+    constexpr int64_t busywait_threshold = 2'000'000;       
 
     int status;
 

@@ -2,7 +2,7 @@
 
 #include "low_latency_tech.h"
 
-// Ignores volatile ForceDisable
+                                
 inline ForceReflex RealReflexForceState()
 {
     auto& force = Config::Instance()->FN_ForceReflex;
@@ -13,8 +13,8 @@ inline ForceReflex RealReflexForceState()
     return force.value_or_default();
 }
 
-// NVIDIA Reflex as an output. Calls go through OptiScaler's Reflex hooks, so DLSSG output, the FPS limit and the
-// Reflex timings work as they do for games with Reflex.
+                                                                                                                 
+                                                        
 class Reflex : public LowLatencyTech
 {
     IUnknown* device = nullptr;
@@ -35,13 +35,13 @@ class Reflex : public LowLatencyTech
   public:
     Reflex() : LowLatencyTech() {}
 
-    // From LowLatencyTech
+                          
     bool init(IUnknown* pDevice) override;
     void deinit() override;
 
     LowLatencyMode get_mode() override { return LowLatencyMode::Reflex; };
     void* get_tech_context() override { return device; };
-    void set_fg_type(bool interpolated, uint64_t frame_id) override {}; // Async markers carry this for Reflex
+    void set_fg_type(bool interpolated, uint64_t frame_id) override {};                                       
     void set_low_latency_override(ForceReflex low_latency_override) override
     {
         this->low_latency_override = low_latency_override;
@@ -56,12 +56,12 @@ class Reflex : public LowLatencyTech
     void set_marker(IUnknown* pDevice, const MarkerParams& marker_params) override;
     void set_async_marker(IUnknown* pCommandQueue, const MarkerParams& marker_params) override;
 
-    // For passthrough
+                      
     NvAPI_Status get_latency(NV_LATENCY_RESULT_PARAMS* latency_params) const;
 
-    // The frame generation multiplier DLSSG reports every frame
+                                                                
     void set_reflex_sync(uint32_t frameMultiplier) const;
 
-    // Reflex Sync is there (R530+), with the multiplier the driver applies the FPS limit to the output frames
+                                                                                                              
     bool has_reflex_sync() const { return o_SetReflexSync != nullptr && device != nullptr; }
 };

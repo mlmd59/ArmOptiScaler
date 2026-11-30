@@ -20,30 +20,24 @@ class DECLSPEC_UUID("1af622a3-82d0-49cd-124f-cce05122c222") WrappedIDXGIFactory7
     ULONG _refCount = 0;
     UINT _id = 0;
 
-    // Real factory's identity, key of the wrapper registry
-    IUnknown* _identity = nullptr;
-
-    bool TryAddRef();
+    std::recursive_mutex _mutex;
 
   public:
     WrappedIDXGIFactory7(IDXGIFactory* real);
     virtual ~WrappedIDXGIFactory7();
 
-    // Replaces a GetParent result with the factory's wrapper
-    static void WrapParent(REFIID riid, void** ppParent, void* returnAddress);
-
-    // IUnknown
+               
     HRESULT STDMETHODCALLTYPE QueryInterface(REFIID riid, void** ppvObject);
     ULONG STDMETHODCALLTYPE AddRef();
     ULONG STDMETHODCALLTYPE Release();
 
-    // IDXGIObject
+                  
     HRESULT STDMETHODCALLTYPE SetPrivateData(REFGUID Name, UINT DataSize, const void* pData);
     HRESULT STDMETHODCALLTYPE SetPrivateDataInterface(REFGUID Name, const IUnknown* pUnknown);
     HRESULT STDMETHODCALLTYPE GetPrivateData(REFGUID Name, UINT* pDataSize, void* pData);
     HRESULT STDMETHODCALLTYPE GetParent(REFIID riid, void** ppParent);
 
-    // IDXGIFactory
+                   
     HRESULT STDMETHODCALLTYPE EnumAdapters(UINT Adapter, IDXGIAdapter** ppAdapter);
     HRESULT STDMETHODCALLTYPE MakeWindowAssociation(HWND WindowHandle, UINT Flags);
     HRESULT STDMETHODCALLTYPE GetWindowAssociation(HWND* pWindowHandle);
@@ -51,11 +45,11 @@ class DECLSPEC_UUID("1af622a3-82d0-49cd-124f-cce05122c222") WrappedIDXGIFactory7
                                               IDXGISwapChain** ppSwapChain);
     HRESULT STDMETHODCALLTYPE CreateSoftwareAdapter(HMODULE Module, IDXGIAdapter** ppAdapter);
 
-    // IDXGIFactory1
+                    
     HRESULT STDMETHODCALLTYPE EnumAdapters1(UINT Adapter, IDXGIAdapter1** ppAdapter);
     BOOL STDMETHODCALLTYPE IsCurrent();
 
-    // IDXGIFactory2
+                    
     BOOL STDMETHODCALLTYPE IsWindowedStereoEnabled();
     HRESULT STDMETHODCALLTYPE CreateSwapChainForHwnd(IUnknown* pDevice, HWND hWnd, const DXGI_SWAP_CHAIN_DESC1* pDesc,
                                                      const DXGI_SWAP_CHAIN_FULLSCREEN_DESC* pFullscreenDesc,
@@ -75,22 +69,22 @@ class DECLSPEC_UUID("1af622a3-82d0-49cd-124f-cce05122c222") WrappedIDXGIFactory7
                                                             IDXGIOutput* pRestrictToOutput,
                                                             IDXGISwapChain1** ppSwapChain);
 
-    // IDXGIFactory3
+                    
     UINT STDMETHODCALLTYPE GetCreationFlags();
 
-    // IDXGIFactory4
+                    
     HRESULT STDMETHODCALLTYPE EnumAdapterByLuid(LUID AdapterLuid, REFIID riid, void** ppvAdapter);
     HRESULT STDMETHODCALLTYPE EnumWarpAdapter(REFIID riid, void** ppvAdapter);
 
-    // IDXGIFactory5
+                    
     HRESULT STDMETHODCALLTYPE CheckFeatureSupport(DXGI_FEATURE Feature, void* pFeatureSupportData,
                                                   UINT FeatureSupportDataSize);
 
-    // IDXGIFactory6
+                    
     HRESULT STDMETHODCALLTYPE EnumAdapterByGpuPreference(UINT Adapter, DXGI_GPU_PREFERENCE GpuPreference, REFIID riid,
                                                          void** ppvAdapter);
 
-    // IDXGIFactory7
+                    
     HRESULT STDMETHODCALLTYPE RegisterAdaptersChangedEvent(HANDLE hEvent, DWORD* pdwCookie);
     HRESULT STDMETHODCALLTYPE UnregisterAdaptersChangedEvent(DWORD dwCookie);
 };

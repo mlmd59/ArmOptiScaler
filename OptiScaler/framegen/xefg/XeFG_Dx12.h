@@ -26,9 +26,9 @@ class XeFG_Dx12 : public virtual IFGFeature_Dx12
     std::optional<bool> _haveHudless = std::nullopt;
     bool _uiComposition = false;
 
-    // Dynamic MFG
+                  
     XeFG_DynamicMFG _dynamic;
-    void SetGenerationOff(bool off); // Dynamic MFG 1X
+    void SetGenerationOff(bool off);                  
 
     std::unique_ptr<DI_Dx12> _depthInvert;
 
@@ -45,15 +45,15 @@ class XeFG_Dx12 : public virtual IFGFeature_Dx12
     void CreateObjects(ID3D12Device* InDevice) override final;
 
   public:
-    // Uses a temporary context, works before our FG swapchain exists. Returns 0 on failure
+                                                                                           
     static int QueryMaxInterpolationCount(ID3D12Device* device);
 
-    // IFGFeature
+                 
     const char* Name() override final;
     feature_version Version() override final;
     HWND Hwnd() override final;
 
-    // IFGFeature_Dx12
+                      
     bool CreateSwapchainInternal(IDXGIFactory* factory, ID3D12CommandQueue* cmdQueue, DXGI_SWAP_CHAIN_DESC* desc,
                                  IDXGISwapChain** swapChain) override final;
     bool CreateSwapchain1Internal(IDXGIFactory* factory, ID3D12CommandQueue* cmdQueue, HWND hwnd,
@@ -86,6 +86,6 @@ class XeFG_Dx12 : public virtual IFGFeature_Dx12
 
     ~XeFG_Dx12();
 
-    // Inherited via IFGFeature_Dx12
+                                    
     bool SetInterpolatedFrameCount(UINT interpolatedFrameCount) override;
 };

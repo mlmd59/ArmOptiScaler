@@ -15,7 +15,7 @@
 #ifndef LATENCYFLEX_H
 #define LATENCYFLEX_H
 
-// #include "log.h"
+                   
 
 #ifdef LATENCYFLEX_HAVE_PERFETTO
 #include <perfetto.h>
@@ -23,7 +23,7 @@ PERFETTO_DEFINE_CATEGORIES(
     perfetto::Category("latencyflex").SetDescription("LatencyFleX latency and throughput metrics"));
 #else
 #define TRACE_COUNTER(...)
-// #define TRACE_COUNTER(a, b, c) spdlog::trace("{}: {}", b, c)
+                                                               
 #define TRACE_EVENT_BEGIN(...)
 #define TRACE_EVENT_END(...)
 #endif
@@ -44,20 +44,20 @@ namespace lfx
 {
 namespace internal
 {
-// An exponentially weighted moving average estimator.
+                                                      
 class EwmaEstimator
 {
   public:
-    // `alpha`: Smoothing factor. Larger values means less smoothing, resulting in
-    //          a bumpy but quick response.
-    // `full_weight`: Set to true to disable weight correction for initial
-    //                samples. The estimator will start with a value of 0 weighted
-    //                at 100% instead.
+                                                                                  
+                                           
+                                                                          
+                                                                                  
+                                      
     EwmaEstimator(double alpha, bool full_weight = false) : alpha_(alpha), current_weight_(full_weight ? 1.0 : 0.0) {}
 
-    // Update the estimate with `value`. `value` must not be negative. If a
-    // negative exponent is used, then `value` must not be too small or the
-    // internal accumulator will overflow.
+                                                                           
+                                                                           
+                                          
     void update(double value)
     {
         current_ = (1 - alpha_) * current_ + alpha_ * value;
@@ -78,7 +78,7 @@ class EwmaEstimator
     double current_ = 0;
     double current_weight_;
 };
-} // namespace internal
+}                      
 
 enum Phases
 {
@@ -87,11 +87,11 @@ enum Phases
     kNumPhases
 };
 
-// Tracks and computes frame time, latency and the desired sleep time before
-// next tick. All time is in nanoseconds. The clock domain doesn't matter as
-// long as it's a single consistent clock.
-//
-// Access must be externally synchronized.
+                                                                            
+                                                                            
+                                          
+  
+                                          
 class LatencyFleX
 {
   public:
@@ -100,12 +100,12 @@ class LatencyFleX
         std::fill(std::begin(frame_begin_ids_), std::end(frame_begin_ids_), UINT64_MAX);
     }
 
-    // Get the desired wake-up time. Sleep until this time, then call `BeginFrame()`. This function
-    // must be called *exactly once* before each call to `BeginFrame()`. Calling this the second time
-    // with the same `frame_id` will corrupt the internal time tracking.
-    //
-    // If a wait target cannot be determined due to lack of data, then `0` is
-    // returned.
+                                                                                                   
+                                                                                                     
+                                                                        
+      
+                                                                             
+                
     uint64_t GetWaitTarget(uint64_t frame_id)
     {
         if (prev_frame_end_id_ != UINT64_MAX)
@@ -119,49 +119,49 @@ class LatencyFleX
             }
             else
             {
-                // The prediction error is equal to (actual latency) - (expected latency).
-                // As we adapt our latency estimator to the actual latency values, this
-                // will eventually converge as long as we are not constantly overpacing,
-                // building a queue at a faster pace than the estimator can adapt.
+                                                                                          
+                                                                                       
+                                                                                        
+                                                                                  
 
-                // In the section below, we attempt to apply additional compensation in
-                // the case of delay increase, to prevent extra queuing as much as possible.
+                                                                                       
+                                                                                            
                 int64_t prediction_error = (int64_t) prev_frame_end_ts_ -
                                            (int64_t) (frame_end_projection_base_ +
                                                       frame_end_projected_ts_[prev_frame_end_id_ % kMaxInflightFrames]);
                 TRACE_COUNTER("latencyflex", "Prediction error", prediction_error);
                 int64_t prev_comp_applied = comp_applied_[prev_frame_end_id_ % kMaxInflightFrames];
-                // We need to limit the compensation to delay increase, or otherwise we would cancel out the
-                // regular delay decrease from our pacing. To achieve this, we treat any early prediction as
-                // having prediction error of zero.
-                //
-                // We also want to cancel out the counter-reaction from our previous compensation, so what
-                // we essentially want here is `prediction_error_ - prev_prediction_error_ +
-                // prev_comp_applied`. But since we clamp prediction_error_ and prev_prediction_error_,
-                // the naive approach of adding prev_comp_applied directly would have a bias toward
-                // overcompensation. Consider the example below where we're pacing at the correct (100%)
-                // rate but things arrives late due to reason that are *not* queuing (noise):
-                // 5ms late, 5ms late, ... (a period longer than our latency) ... , 0ms
-                // We would compensate -5ms on the first frame, bringing the prediction error to 0. But when
-                // the 0ms frame arrives, the prediction error becomes -5ms due to our overcompensation.
-                // Due to its negativity, we don't recompensate for this decrease: this is the bias.
-                //
-                // The solution here is to include prev_comp_applied as a part of clamping equation, which
-                // allows it to also undercompensate when it makes sense. It seems to do a great job on
-                // preventing prediction error from getting stuck in a state that is drift away.
+                                                                                                            
+                                                                                                            
+                                                   
+                  
+                                                                                                          
+                                                                                            
+                                                                                                       
+                                                                                                   
+                                                                                                        
+                                                                                             
+                                                                                       
+                                                                                                            
+                                                                                                        
+                                                                                                    
+                  
+                                                                                                          
+                                                                                                       
+                                                                                                
                 proj_correction_.update((double) (std::max(INT64_C(0), prediction_error) -
                                                   std::max(INT64_C(0), prev_prediction_error_ - prev_comp_applied)));
                 prev_prediction_error_ = prediction_error;
-                // Try to cancel out any unintended delay happened to previous frame start. This is
-                // primarily meant for cases where a frame time spike happens and we get backpressured
-                // on the main thread. prev_forced_correction_ will stay high until our prediction catches
-                // up, canceling out any excessive correction we might end up doing.
+                                                                                                   
+                                                                                                      
+                                                                                                          
+                                                                                    
                 comp_to_apply = (int64_t) std::round(proj_correction_.get());
                 comp_applied_[frame_id % kMaxInflightFrames] = comp_to_apply;
                 TRACE_COUNTER("latencyflex", "Delay Compensation", comp_to_apply);
             }
 
-            // The target wakeup time.
+                                      
             uint64_t target =
                 (int64_t) frame_end_projection_base_ +
                 (int64_t) frame_end_projected_ts_[prev_frame_begin_id_ % kMaxInflightFrames] + comp_to_apply +
@@ -169,9 +169,9 @@ class LatencyFleX
                     (((int64_t) frame_id - (int64_t) prev_frame_begin_id_) + 1 / (phase == kUp ? up_factor_ : 1) - 1) *
                         invtpt / down_factor_ -
                     latency_.get());
-            // The projection is something close to the predicted frame end time, but it is always paced
-            // at down_factor * throughput, which prevents delay compensation from kicking in until it's
-            // actually necessary (i.e. we're overpacing).
+                                                                                                        
+                                                                                                        
+                                                          
             uint64_t new_projection =
                 (int64_t) frame_end_projected_ts_[prev_frame_begin_id_ % kMaxInflightFrames] + comp_to_apply +
                 (int64_t) std::round(((int64_t) frame_id - (int64_t) prev_frame_begin_id_) * invtpt / down_factor_);
@@ -190,17 +190,17 @@ class LatencyFleX
         }
     }
 
-    // Begin the frame. Called on the main/simulation thread.
-    //
-    // This call must be preceded with a call to `GetWaitTarget()`.
-    //
-    // `target` should be the timestamp returned by `GetWaitTarget()`.
-    // `timestamp` should be calculated as follows:
-    // - If a sleep is not performed (because the wait target has already been
-    //   passed), then pass the current time.
-    // - If a sleep is performed (wait target was not in the past), then pass the
-    //   wait target as-is. This allows compensating for any latency incurred by
-    //   the OS for waking up the process.
+                                                             
+      
+                                                                   
+      
+                                                                      
+                                                   
+                                                                              
+                                             
+                                                                                 
+                                                                                
+                                          
     void BeginFrame(uint64_t frame_id, uint64_t target, uint64_t timestamp)
     {
         TRACE_EVENT_BEGIN("latencyflex", "frame", perfetto::Track(track_base_ + frame_id % kMaxInflightFrames),
@@ -218,17 +218,17 @@ class LatencyFleX
         }
     }
 
-    // End the frame. Called from a rendering-related thread.
-    //
-    // The timestamp should be obtained in one of the following ways:
-    // - Run a thread dedicated to wait for command buffer completion fences.
-    //   Capture the timestamp on CPU when the fence is signaled.
-    // - Capture a GPU timestamp when frame ends, then convert it into a clock
-    //   domain on CPU (known as "timestamp calibration").
-    //
-    // If `latency` and `frame_time` are not null, then the latency and the frame
-    // time are returned respectively, or UINT64_MAX is returned if measurement is
-    // unavailable.
+                                                             
+      
+                                                                     
+                                                                             
+                                                                 
+                                                                              
+                                                          
+      
+                                                                                 
+                                                                                  
+                   
     void EndFrame(uint64_t frame_id, uint64_t timestamp, uint64_t* latency, uint64_t* frame_time)
     {
         size_t phase = frame_id % kNumPhases;
@@ -311,6 +311,6 @@ class LatencyFleX
     uint64_t track_base_ = 0;
 #endif
 };
-} // namespace lfx
+}                 
 #undef max
-#endif // LATENCYFLEX_H
+#endif                 

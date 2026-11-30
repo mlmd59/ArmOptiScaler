@@ -23,18 +23,17 @@ static BOOL hkCryptQueryObject(DWORD dwObjectType, const void* pvObject, DWORD d
         auto pathString = wstring_to_string(std::wstring(originalPath));
         to_lower_in_place(pathString);
 
-        // It's applied even if ffx is already signed, could be improved
+                                                                        
         if ((pathString.contains("amd_fidelityfx_dx12.dll") || pathString.contains("amd_fidelityfx_vk.dll")) &&
             FSR4DriverProviderDx12::LoadedModule())
         {
             LOG_DEBUG("Replacing FFX with a signed dll");
-            std::wstring signedDll(32768, L'\0');
-            signedDll.resize(
-                GetModuleFileNameW(FSR4DriverProviderDx12::LoadedModule(), signedDll.data(), (DWORD) signedDll.size()));
+            WCHAR signedDll[256] {};
+            GetModuleFileNameW(FSR4DriverProviderDx12::LoadedModule(), signedDll, 256);
 
-            return o_CryptQueryObject(dwObjectType, signedDll.c_str(), dwExpectedContentTypeFlags,
-                                      dwExpectedFormatTypeFlags, dwFlags, pdwMsgAndCertEncodingType, pdwContentType,
-                                      pdwFormatType, phCertStore, phMsg, ppvContext);
+            return o_CryptQueryObject(dwObjectType, signedDll, dwExpectedContentTypeFlags, dwExpectedFormatTypeFlags,
+                                      dwFlags, pdwMsgAndCertEncodingType, pdwContentType, pdwFormatType, phCertStore,
+                                      phMsg, ppvContext);
         }
 
         if (pathString.contains("nvngx.dll") && !State::Instance().nvngxExists &&

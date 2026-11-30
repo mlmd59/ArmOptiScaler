@@ -12,7 +12,7 @@ void FpsLimiter::limit()
         return;
     }
 
-    // Behind schedule (or way ahead after a change), start pacing from now instead of catching up
+                                                                                                  
     if (next_frame_timestamp <= now || next_frame_timestamp - now > interval_ns)
     {
         next_frame_timestamp = now + interval_ns;
@@ -51,7 +51,7 @@ void FpsLimiter::set_marker(IUnknown* pDevice, const MarkerParams& marker_params
 
     simulation_framecount++;
 
-    // Only when the game doesn't send sleep calls
+                                                  
     if (last_sleep_framecount + sleep_call_timeout < simulation_framecount)
         limit();
 };

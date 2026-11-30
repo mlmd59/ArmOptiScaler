@@ -3,7 +3,7 @@
 
 #include <NVNGX_Parameter.h>
 
-#include "proxies/Nvngx_Proxy.h"
+#include "proxies/NVNGX_Proxy.h"
 #include "proxies/Ntdll_Proxy.h"
 #include <proxies/FfxApi_Proxy.h>
 #include <numbers>
@@ -179,13 +179,13 @@ static void CopyTexture(ID3D12GraphicsCommandList* CommandList, const FfxApiReso
     D3D12_RESOURCE_BARRIER barriers[2] = {};
     barriers[0].Type = D3D12_RESOURCE_BARRIER_TYPE_TRANSITION;
     barriers[0].Flags = D3D12_RESOURCE_BARRIER_FLAG_NONE;
-    barriers[0].Transition.pResource = static_cast<ID3D12Resource*>(Destination->resource); // Destination
+    barriers[0].Transition.pResource = static_cast<ID3D12Resource*>(Destination->resource);               
     barriers[0].Transition.Subresource = D3D12_RESOURCE_BARRIER_ALL_SUBRESOURCES;
     barriers[0].Transition.StateBefore = GetD3D12State((FfxApiResourceState) Destination->state);
     barriers[0].Transition.StateAfter = D3D12_RESOURCE_STATE_COPY_DEST;
 
     barriers[1] = barriers[0];
-    barriers[1].Transition.pResource = static_cast<ID3D12Resource*>(Source->resource); // Source
+    barriers[1].Transition.pResource = static_cast<ID3D12Resource*>(Source->resource);          
     barriers[1].Transition.StateBefore = GetD3D12State((FfxApiResourceState) Source->state);
     barriers[1].Transition.StateAfter = D3D12_RESOURCE_STATE_COPY_SOURCE;
 
@@ -201,13 +201,13 @@ NVSDK_NGX_Result Nvngx_Combo::D3D12_EvaluateFeature(ID3D12GraphicsCommandList* I
                                                     NVSDK_NGX_Parameter* InParameters,
                                                     PFN_NVSDK_NGX_ProgressCallback InCallback)
 {
-    // This is our handle so can cast away const
+                                                
     Nvngx_Combo_Handle* InOurHandle = (Nvngx_Combo_Handle*) InFeatureHandle;
 
     if (!InParameters || !InOurHandle)
         return NVSDK_NGX_Result_FAIL_InvalidParameter;
 
-    // Assuming ffx can only do one fake frame
+                                              
     uint32_t frameIndex = 1;
     InParameters->Get("DLSSG.MultiFrameIndex", &frameIndex);
 
@@ -219,13 +219,13 @@ NVSDK_NGX_Result Nvngx_Combo::D3D12_EvaluateFeature(ID3D12GraphicsCommandList* I
     if ((frameCount == 1 && frameIndex == 1) || (frameCount == 3 && frameIndex == 2) ||
         (frameCount == 5 && frameIndex == 3))
     {
-        // Make the provider think we only want 2x to it generates the middle frame
+                                                                                   
         InParameters->Set("DLSSG.MultiFrameIndex", 1);
         InParameters->Set("DLSSG.MultiFrameCount", 1);
 
         result = ffxProvider->D3D12_EvaluateFeature(InCmdList, InOurHandle->ffxHandle, InParameters, InCallback);
 
-        // Restore
+                  
         InParameters->Set("DLSSG.MultiFrameIndex", frameIndex);
         InParameters->Set("DLSSG.MultiFrameCount", frameCount);
     }
@@ -238,7 +238,7 @@ NVSDK_NGX_Result Nvngx_Combo::D3D12_EvaluateFeature(ID3D12GraphicsCommandList* I
     InParameters->Get("DLSSG.OutputReal", &outputReal);
     auto outputRealFfx = ffxApiGetResourceDX12(outputReal, FFX_API_RESOURCE_STATE_UNORDERED_ACCESS);
 
-    // Copy backbuffer to output real
+                                     
     if (outputReal)
     {
         ID3D12Resource* backbuffer = nullptr;
@@ -266,7 +266,7 @@ static NVSDK_NGX_Result GetCurrentSettingsCallback(Nvngx_Combo_Handle* InHandle,
 static NVSDK_NGX_Result EstimateVRAMCallback(uint32_t, uint32_t, uint32_t, uint32_t, uint32_t, uint32_t, uint32_t,
                                              uint32_t, uint32_t, size_t* EstimatedSize)
 {
-    // Assume 300MB
+                   
     if (EstimatedSize)
         *EstimatedSize = 300 * 1024 * 1024;
 
@@ -281,7 +281,7 @@ NVSDK_NGX_Result Nvngx_Combo::D3D12_PopulateParameters_Impl(NVSDK_NGX_Parameter*
     InParameters->Set("DLSSG.GetCurrentSettingsCallback", &GetCurrentSettingsCallback);
     InParameters->Set("DLSSG.EstimateVRAMCallback", &EstimateVRAMCallback);
 
-    // if (inited) // Query FFX
+                               
     InParameters->Set("DLSSG.MultiFrameCountMax", 1);
 
     return NVSDK_NGX_Result_Success;

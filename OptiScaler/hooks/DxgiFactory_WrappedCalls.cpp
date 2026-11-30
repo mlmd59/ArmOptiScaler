@@ -2,7 +2,6 @@
 #include "DxgiFactory_WrappedCalls.h"
 
 #include "FG_Hooks.h"
-#include "DxgiFactory_Hooks.h"
 #include "D3D11_Hooks.h"
 #include "D3D12_Hooks.h"
 
@@ -17,7 +16,7 @@
 #include <d3d11.h>
 #include <magic_enum.hpp>
 
-// #define DETAILED_SC_LOGS
+                           
 
 #ifdef DETAILED_SC_LOGS
 #include <magic_enum.hpp>
@@ -28,6 +27,49 @@ static bool ShouldCreateDx11wDx12Swapchain()
 {
     return State::Instance().activeFgInput == FGInput::Upscaler && State::Instance().activeFgOutput != FGOutput::NoFG &&
            State::Instance().activeFgInput != FGInput::NvngxFG;
+}
+
+static bool PrepareDx12InteropDesc(DXGI_SWAP_CHAIN_DESC& desc)
+{
+    if (desc.SampleDesc.Count > 1)
+    {
+        LOG_WARN("Dx11wDx12 interop does not support MSAA swapchains!");
+        return false;
+    }
+
+    if (desc.BufferCount < 2)
+        desc.BufferCount = 2;
+
+    if (desc.SwapEffect == DXGI_SWAP_EFFECT_DISCARD)
+        desc.SwapEffect = DXGI_SWAP_EFFECT_FLIP_DISCARD;
+    else if (desc.SwapEffect == DXGI_SWAP_EFFECT_SEQUENTIAL)
+        desc.SwapEffect = DXGI_SWAP_EFFECT_FLIP_SEQUENTIAL;
+
+    desc.SampleDesc.Count = 1;
+    desc.SampleDesc.Quality = 0;
+    desc.Windowed = TRUE;
+    return true;
+}
+
+static bool PrepareDx12InteropDesc1(DXGI_SWAP_CHAIN_DESC1& desc)
+{
+    if (desc.SampleDesc.Count > 1)
+    {
+        LOG_ERROR("Dx11wDx12 interop does not support MSAA swapchains!");
+        return false;
+    }
+
+    if (desc.BufferCount < 2)
+        desc.BufferCount = 2;
+
+    if (desc.SwapEffect == DXGI_SWAP_EFFECT_DISCARD)
+        desc.SwapEffect = DXGI_SWAP_EFFECT_FLIP_DISCARD;
+    else if (desc.SwapEffect == DXGI_SWAP_EFFECT_SEQUENTIAL)
+        desc.SwapEffect = DXGI_SWAP_EFFECT_FLIP_SEQUENTIAL;
+
+    desc.SampleDesc.Count = 1;
+    desc.SampleDesc.Quality = 0;
+    return true;
 }
 
 HRESULT DxgiFactoryWrappedCalls::CreateSwapChain(IDXGIFactory* realFactory, WrappedIDXGIFactory7* wrappedFactory,
@@ -68,7 +110,7 @@ HRESULT DxgiFactoryWrappedCalls::CreateSwapChain(IDXGIFactory* realFactory, Wrap
         return res;
     }
 
-    if (Util::IsOverlaySwapchain(pDesc->OutputWindow, pDesc->BufferDesc.Width, pDesc->BufferDesc.Height))
+    if (pDesc->BufferDesc.Height < 100 || pDesc->BufferDesc.Width < 100)
     {
         LOG_WARN("Overlay call!");
 
@@ -84,32 +126,27 @@ HRESULT DxgiFactoryWrappedCalls::CreateSwapChain(IDXGIFactory* realFactory, Wrap
               localDesc.BufferCount, localDesc.Flags, (SIZE_T) localDesc.OutputWindow, localDesc.Windowed,
               _skipFGSwapChainCreation);
 
-    if (!_skipFGSwapChainCreation)
-        FGHooks::ReleaseUnusableFGSwapchain(localDesc.OutputWindow, pDevice);
-
     if (State::Instance().activeFgOutput == FGOutput::XeFG &&
         Config::Instance()->FGXeFGForceBorderless.value_or_default())
     {
-        // Nested call from the FG library is windowed, keep the outer request
-        if (!_skipFGSwapChainCreation && !FGHooks::IsOtherWindowThanFG(localDesc.OutputWindow))
-            State::Instance().SCExclusiveFullscreenRequested = !localDesc.Windowed;
-        localDesc.Windowed = true;
+        if (!localDesc.Windowed)
+        {
+            State::Instance().SCExclusiveFullscreen = true;
+            localDesc.Windowed = true;
+        }
 
         localDesc.Flags &= ~DXGI_SWAP_CHAIN_FLAG_ALLOW_MODE_SWITCH;
         localDesc.BufferDesc.Scaling = DXGI_MODE_SCALING_STRETCHED;
     }
 
-    // For vsync override
-    if (!localDesc.Windowed && !FGHooks::IsOtherWindowThanFG(localDesc.OutputWindow))
+                         
+    if (!localDesc.Windowed)
     {
         LOG_INFO("Game is creating fullscreen swapchain, disabled V-Sync overrides");
         Config::Instance()->OverrideVsync.set_volatile_value(false);
     }
 
-    // Flip model doesn't support MSAA or sRGB buffers
-    if (Config::Instance()->OverrideVsync.value_or_default() && localDesc.SampleDesc.Count <= 1 &&
-        localDesc.BufferDesc.Format != DXGI_FORMAT_R8G8B8A8_UNORM_SRGB &&
-        localDesc.BufferDesc.Format != DXGI_FORMAT_B8G8R8A8_UNORM_SRGB)
+    if (Config::Instance()->OverrideVsync.value_or_default())
     {
         localDesc.SwapEffect = DXGI_SWAP_EFFECT_FLIP_DISCARD;
         localDesc.Flags |= DXGI_SWAP_CHAIN_FLAG_ALLOW_TEARING;
@@ -118,12 +155,9 @@ HRESULT DxgiFactoryWrappedCalls::CreateSwapChain(IDXGIFactory* realFactory, Wrap
             localDesc.BufferCount = 2;
     }
 
-    if (!FGHooks::IsOtherWindowThanFG(localDesc.OutputWindow))
-    {
-        State::Instance().SCAllowTearing = (localDesc.Flags & DXGI_SWAP_CHAIN_FLAG_ALLOW_TEARING) > 0;
-        State::Instance().SCLastFlags = localDesc.Flags;
-        State::Instance().realExclusiveFullscreen = !localDesc.Windowed;
-    }
+    State::Instance().SCAllowTearing = (localDesc.Flags & DXGI_SWAP_CHAIN_FLAG_ALLOW_TEARING) > 0;
+    State::Instance().SCLastFlags = localDesc.Flags;
+    State::Instance().realExclusiveFullscreen = !localDesc.Windowed;
 
 #ifdef DETAILED_SC_LOGS
     LOG_TRACE("localDesc.BufferCount: {}", localDesc.BufferCount);
@@ -142,26 +176,38 @@ HRESULT DxgiFactoryWrappedCalls::CreateSwapChain(IDXGIFactory* realFactory, Wrap
     LOG_TRACE("localDesc.SampleDesc.Quality: {}", localDesc.SampleDesc.Quality);
     LOG_TRACE("localDesc.SwapEffect: {}", magic_enum::enum_name(localDesc.SwapEffect));
     LOG_TRACE("localDesc.Windowed: {}", localDesc.Windowed);
-#endif //
+#endif   
 
-    // Check for SL proxy, get real queue
-    auto prevCommandQueue = State::Instance().currentCommandQueue;
+                                         
     ID3D12CommandQueue* cq = nullptr;
     IUnknown* real = nullptr;
     HRESULT FGSCResult = E_NOTIMPL;
 
     if (pDevice->QueryInterface(IID_PPV_ARGS(&cq)) == S_OK)
     {
-        cq->Release();
+        if (State::Instance().currentD3D12Device == nullptr)
+        {
+            ID3D12Device* device = nullptr;
+            if (cq->GetDevice(IID_PPV_ARGS(&device)) == S_OK)
+            {
+                if (device != nullptr)
+                {
+                                                  
+                    if (State::Instance().currentD3D12Device != device)
+                    {
+                        State::Instance().currentD3D12Device = device;
+                    }
+
+                    LOG_INFO("Captured D3D12 device from command queue: {:X}", (UINT64) device);
+                    D3D12Hooks::HookDevice(State::Instance().currentD3D12Device);
+                }
+            }
+        }
 
         if (!Util::CheckForRealObject(__FUNCTION__, cq, &real))
             real = cq;
 
-        if (!FGHooks::IsOtherWindowThanFG(localDesc.OutputWindow))
-        {
-            State::Instance().currentCommandQueue = (ID3D12CommandQueue*) real;
-            D3D12Hooks::CaptureDevice((ID3D12CommandQueue*) real);
-        }
+        State::Instance().currentCommandQueue = (ID3D12CommandQueue*) real;
 
         if (State::Instance().currentD3D12Device != nullptr)
         {
@@ -169,13 +215,13 @@ HRESULT DxgiFactoryWrappedCalls::CreateSwapChain(IDXGIFactory* realFactory, Wrap
                                       D3D12_COMMAND_LIST_TYPE_DIRECT);
         }
 
-        // Create FG SwapChain
+                              
         if (!_skipFGSwapChainCreation)
         {
             ScopedSkipFGSCCreation skipFGSCCreation {};
             FGSCResult = FGHooks::CreateSwapChain(wrappedFactory, real, &localDesc, ppSwapChain);
 
-            if (SUCCEEDED(FGSCResult))
+            if (FGSCResult == S_OK)
             {
                 State::Instance().currentSwapchainDesc = localDesc;
                 return FGSCResult;
@@ -193,8 +239,7 @@ HRESULT DxgiFactoryWrappedCalls::CreateSwapChain(IDXGIFactory* realFactory, Wrap
             D3D11Hooks::HookToDevice(device);
             State::Instance().currentD3D11Device = device;
 
-            if (!_skipFGSwapChainCreation && ShouldCreateDx11wDx12Swapchain() &&
-                !FGHooks::IsOtherWindowThanFG(localDesc.OutputWindow))
+            if (!_skipFGSwapChainCreation && ShouldCreateDx11wDx12Swapchain())
             {
                 auto hiddenHwnd = CreateHiddenSwapchainWindow();
 
@@ -212,8 +257,6 @@ HRESULT DxgiFactoryWrappedCalls::CreateSwapChain(IDXGIFactory* realFactory, Wrap
                     DXGI_SWAP_CHAIN_DESC realDesc = localDesc;
                     realDesc.OutputWindow = hiddenHwnd;
                     realDesc.Windowed = TRUE;
-                    DxgiFactoryHooks::ResolveInteropSize(localDesc.OutputWindow, realDesc.BufferDesc.Width,
-                                                         realDesc.BufferDesc.Height);
 
                     IDXGISwapChain* realDx11SwapChain = nullptr;
                     HRESULT realScResult = E_FAIL;
@@ -228,8 +271,7 @@ HRESULT DxgiFactoryWrappedCalls::CreateSwapChain(IDXGIFactory* realFactory, Wrap
                     IDXGISwapChain4* fgSwapChain4 = nullptr;
                     bool fgSwapChainIsRealFG = false;
 
-                    if (SUCCEEDED(realScResult) && DxgiFactoryHooks::PrepareDx12InteropDesc(
-                                                       fgDesc, DxgiFactoryHooks::IsTearingSupported(realFactory)))
+                    if (SUCCEEDED(realScResult) && PrepareDx12InteropDesc(fgDesc))
                     {
                         {
                             ScopedSkipFGSCCreation skipFGSCCreation {};
@@ -299,11 +341,11 @@ HRESULT DxgiFactoryWrappedCalls::CreateSwapChain(IDXGIFactory* realFactory, Wrap
 
     HRESULT result = E_FAIL;
 
-    // If FG is disabled or call is coming from FG library
-    // Create the DXGI SwapChain and wrap it
-    if (_skipFGSwapChainCreation || FAILED(FGSCResult))
+                                                          
+                                            
+    if (_skipFGSwapChainCreation || FGSCResult != S_OK)
     {
-        // !_skipFGSwapChainCreation for preventing early enablement flags
+                                                                          
         if (!_skipFGSwapChainCreation)
         {
             State::Instance().skipDxgiLoadChecks = true;
@@ -315,22 +357,6 @@ HRESULT DxgiFactoryWrappedCalls::CreateSwapChain(IDXGIFactory* realFactory, Wrap
         {
             ScopedSkipParentWrapping skipParentWrapping {};
             result = realFactory->CreateSwapChain(pDevice, &localDesc, ppSwapChain);
-
-            // DXGI can reject our desc changes, the game's own desc works as without Opti
-            if (FAILED(result) && memcmp(&localDesc, pDesc, sizeof(localDesc)) != 0)
-            {
-                LOG_WARN("Failed with modified desc: {:X}, retrying with game's desc", (UINT) result);
-
-                localDesc = *pDesc;
-                result = realFactory->CreateSwapChain(pDevice, &localDesc, ppSwapChain);
-
-                if (SUCCEEDED(result) && !FGHooks::IsOtherWindowThanFG(localDesc.OutputWindow))
-                {
-                    State::Instance().SCAllowTearing = (localDesc.Flags & DXGI_SWAP_CHAIN_FLAG_ALLOW_TEARING) > 0;
-                    State::Instance().SCLastFlags = localDesc.Flags;
-                    State::Instance().realExclusiveFullscreen = !localDesc.Windowed;
-                }
-            }
         }
 
         if (!_skipFGSwapChainCreation)
@@ -341,24 +367,17 @@ HRESULT DxgiFactoryWrappedCalls::CreateSwapChain(IDXGIFactory* realFactory, Wrap
             State::Instance().skipDxgiLoadChecks = false;
         }
 
-        if (SUCCEEDED(result) && ppSwapChain != nullptr && *ppSwapChain != nullptr)
+        if (result == S_OK)
         {
-            // Another window's swapchain must not replace the FG swapchain's state
-            const bool otherWindow = FGHooks::IsOtherWindowThanFG(localDesc.OutputWindow);
+            State::Instance().currentSwapchainDesc = localDesc;
+            State::Instance().swapchainInteropApi = SwapchainInteropApi::None;
 
-            if (!otherWindow)
-            {
-                State::Instance().currentSwapchainDesc = localDesc;
-                State::Instance().swapchainInteropApi = SwapchainInteropApi::None;
-            }
-
-            // Check for SL proxy
+                                 
             IDXGISwapChain* realSC = nullptr;
             if (!Util::CheckForRealObject(__FUNCTION__, *ppSwapChain, (IUnknown**) &realSC))
                 realSC = *ppSwapChain;
 
-            if (!otherWindow)
-                State::Instance().currentRealSwapchain = realSC;
+            State::Instance().currentRealSwapchain = realSC;
 
             IUnknown* realDevice = nullptr;
             if (!Util::CheckForRealObject(__FUNCTION__, pDevice, (IUnknown**) &realDevice))
@@ -376,17 +395,14 @@ HRESULT DxgiFactoryWrappedCalls::CreateSwapChain(IDXGIFactory* realFactory, Wrap
             WrappedIDXGISwapChain4* wrapped;
             if ((*ppSwapChain)->QueryInterface(IID_PPV_ARGS(&wrapped)) != S_OK)
             {
-                *ppSwapChain = new WrappedIDXGISwapChain4(realSC, realDevice, localDesc.OutputWindow, localDesc.Flags,
-                                                          false, *ppSwapChain);
+                *ppSwapChain =
+                    new WrappedIDXGISwapChain4(realSC, realDevice, localDesc.OutputWindow, localDesc.Flags, false);
 
-                if (!otherWindow)
-                {
-                    // Set as currentSwapchain is FG is disabled
-                    if (!_skipFGSwapChainCreation)
-                        State::Instance().currentSwapchain = *ppSwapChain;
+                                                            
+                if (!_skipFGSwapChainCreation)
+                    State::Instance().currentSwapchain = *ppSwapChain;
 
-                    State::Instance().currentWrappedSwapchain = *ppSwapChain;
-                }
+                State::Instance().currentWrappedSwapchain = *ppSwapChain;
 
                 LOG_DEBUG("Created new WrappedIDXGISwapChain4: {:X}, pDevice: {:X}", (size_t) *ppSwapChain,
                           (size_t) pDevice);
@@ -401,10 +417,6 @@ HRESULT DxgiFactoryWrappedCalls::CreateSwapChain(IDXGIFactory* realFactory, Wrap
     {
         LOG_ERROR("CreateSwapChain failed: {:X}", (UINT) result);
     }
-
-    // The game can release a failed swapchain's queue
-    if (FAILED(result))
-        State::Instance().currentCommandQueue = prevCommandQueue;
 
     return result;
 }
@@ -466,7 +478,7 @@ HRESULT DxgiFactoryWrappedCalls::CreateSwapChainForHwnd(IDXGIFactory2* realFacto
         return result;
     }
 
-    if (Util::IsOverlaySwapchain(hWnd, pDesc->Width, pDesc->Height))
+    if (pDesc->Height < 100 || pDesc->Width < 100)
     {
         LOG_WARN("Overlay call!");
         HRESULT result;
@@ -488,37 +500,36 @@ HRESULT DxgiFactoryWrappedCalls::CreateSwapChainForHwnd(IDXGIFactory2* realFacto
               localDesc.Width, localDesc.Height, (UINT) localDesc.Format, localDesc.BufferCount, localDesc.Flags,
               (size_t) hWnd, _skipFGSwapChainCreation);
 
+    if (pFullscreenDesc != nullptr)
+        State::Instance().realExclusiveFullscreen = !pFullscreenDesc->Windowed;
+
     DXGI_SWAP_CHAIN_FULLSCREEN_DESC localFullscreenDesc {};
 
     if (pFullscreenDesc != nullptr)
         memcpy(&localFullscreenDesc, pFullscreenDesc, sizeof(DXGI_SWAP_CHAIN_FULLSCREEN_DESC));
 
-    if (!_skipFGSwapChainCreation)
-        FGHooks::ReleaseUnusableFGSwapchain(hWnd, pDevice);
-
     if (State::Instance().activeFgOutput == FGOutput::XeFG &&
         Config::Instance()->FGXeFGForceBorderless.value_or_default())
     {
-        // Nested call from the FG library is windowed, keep the outer request
-        if (!_skipFGSwapChainCreation && !FGHooks::IsOtherWindowThanFG(hWnd))
-            State::Instance().SCExclusiveFullscreenRequested =
-                pFullscreenDesc != nullptr && !localFullscreenDesc.Windowed;
-        localFullscreenDesc.Windowed = true;
+        if (pFullscreenDesc != nullptr && !localFullscreenDesc.Windowed)
+        {
+
+            State::Instance().SCExclusiveFullscreen = true;
+            localFullscreenDesc.Windowed = true;
+        }
 
         localDesc.Flags &= ~DXGI_SWAP_CHAIN_FLAG_ALLOW_MODE_SWITCH;
         localDesc.Scaling = DXGI_SCALING_STRETCH;
     }
 
-    // For vsync override
-    if (pFullscreenDesc != nullptr && !localFullscreenDesc.Windowed && !FGHooks::IsOtherWindowThanFG(hWnd))
+                         
+    if (pFullscreenDesc != nullptr && !localFullscreenDesc.Windowed)
     {
         LOG_INFO("Game is creating fullscreen swapchain, disabled V-Sync overrides");
         Config::Instance()->OverrideVsync.set_volatile_value(false);
     }
 
-    // Flip model doesn't support MSAA or sRGB buffers
-    if (Config::Instance()->OverrideVsync.value_or_default() && localDesc.SampleDesc.Count <= 1 &&
-        localDesc.Format != DXGI_FORMAT_R8G8B8A8_UNORM_SRGB && localDesc.Format != DXGI_FORMAT_B8G8R8A8_UNORM_SRGB)
+    if (Config::Instance()->OverrideVsync.value_or_default())
     {
         localDesc.SwapEffect = DXGI_SWAP_EFFECT_FLIP_DISCARD;
         localDesc.Flags |= DXGI_SWAP_CHAIN_FLAG_ALLOW_TEARING;
@@ -527,12 +538,9 @@ HRESULT DxgiFactoryWrappedCalls::CreateSwapChainForHwnd(IDXGIFactory2* realFacto
             localDesc.BufferCount = 2;
     }
 
-    if (!FGHooks::IsOtherWindowThanFG(hWnd))
-    {
-        State::Instance().SCAllowTearing = (localDesc.Flags & DXGI_SWAP_CHAIN_FLAG_ALLOW_TEARING) > 0;
-        State::Instance().SCLastFlags = localDesc.Flags;
-        State::Instance().realExclusiveFullscreen = pFullscreenDesc != nullptr && !localFullscreenDesc.Windowed;
-    }
+    State::Instance().SCAllowTearing = (localDesc.Flags & DXGI_SWAP_CHAIN_FLAG_ALLOW_TEARING) > 0;
+    State::Instance().SCLastFlags = localDesc.Flags;
+    State::Instance().realExclusiveFullscreen = pFullscreenDesc != nullptr && !localFullscreenDesc.Windowed;
 
 #ifdef VER_PRE_RELEASE
     LOG_TRACE("localDesc.AlphaMode : {}", magic_enum::enum_name(localDesc.AlphaMode));
@@ -557,24 +565,36 @@ HRESULT DxgiFactoryWrappedCalls::CreateSwapChainForHwnd(IDXGIFactory2* realFacto
     }
 #endif
 
-    // Check for SL proxy, get real queue
-    auto prevCommandQueue = State::Instance().currentCommandQueue;
+                                         
     ID3D12CommandQueue* cq = nullptr;
     IUnknown* real = nullptr;
     HRESULT FGSCResult = E_NOTIMPL;
 
     if (pDevice->QueryInterface(IID_PPV_ARGS(&cq)) == S_OK)
     {
-        cq->Release();
+        if (State::Instance().currentD3D12Device == nullptr)
+        {
+            ID3D12Device* device = nullptr;
+            if (cq->GetDevice(IID_PPV_ARGS(&device)) == S_OK)
+            {
+                if (device != nullptr)
+                {
+                                                  
+                    if (State::Instance().currentD3D12Device != device)
+                    {
+                        State::Instance().currentD3D12Device = device;
+                    }
+
+                    LOG_INFO("Captured D3D12 device from command queue: {:X}", (UINT64) device);
+                    D3D12Hooks::HookDevice(State::Instance().currentD3D12Device);
+                }
+            }
+        }
 
         if (!Util::CheckForRealObject(__FUNCTION__, cq, &real))
             real = cq;
 
-        if (!FGHooks::IsOtherWindowThanFG(hWnd))
-        {
-            State::Instance().currentCommandQueue = (ID3D12CommandQueue*) real;
-            D3D12Hooks::CaptureDevice((ID3D12CommandQueue*) real);
-        }
+        State::Instance().currentCommandQueue = (ID3D12CommandQueue*) real;
 
         if (State::Instance().currentD3D12Device != nullptr)
         {
@@ -582,7 +602,7 @@ HRESULT DxgiFactoryWrappedCalls::CreateSwapChainForHwnd(IDXGIFactory2* realFacto
                                       D3D12_COMMAND_LIST_TYPE_DIRECT);
         }
 
-        // Create FG SwapChain
+                              
         if (!_skipFGSwapChainCreation)
         {
             ScopedSkipFGSCCreation skipFGSCCreation {};
@@ -590,7 +610,7 @@ HRESULT DxgiFactoryWrappedCalls::CreateSwapChainForHwnd(IDXGIFactory2* realFacto
                                                          pFullscreenDesc != nullptr ? &localFullscreenDesc : nullptr,
                                                          pRestrictToOutput, ppSwapChain);
 
-            if (SUCCEEDED(FGSCResult))
+            if (FGSCResult == S_OK)
             {
                 ((IDXGISwapChain*) *ppSwapChain)->GetDesc(&State::Instance().currentSwapchainDesc);
                 return FGSCResult;
@@ -608,7 +628,7 @@ HRESULT DxgiFactoryWrappedCalls::CreateSwapChainForHwnd(IDXGIFactory2* realFacto
             D3D11Hooks::HookToDevice(device);
             State::Instance().currentD3D11Device = device;
 
-            if (!_skipFGSwapChainCreation && ShouldCreateDx11wDx12Swapchain() && !FGHooks::IsOtherWindowThanFG(hWnd))
+            if (!_skipFGSwapChainCreation && ShouldCreateDx11wDx12Swapchain())
             {
                 auto hiddenHwnd = CreateHiddenSwapchainWindow();
 
@@ -624,7 +644,6 @@ HRESULT DxgiFactoryWrappedCalls::CreateSwapChainForHwnd(IDXGIFactory2* realFacto
                 if (hiddenHwnd != nullptr && dx12Device != nullptr && dx12Queue != nullptr)
                 {
                     DXGI_SWAP_CHAIN_DESC1 realDesc = localDesc;
-                    DxgiFactoryHooks::ResolveInteropSize(hWnd, realDesc.Width, realDesc.Height);
                     IDXGISwapChain1* realDx11SwapChain1 = nullptr;
                     HRESULT realScResult = E_FAIL;
                     {
@@ -639,8 +658,7 @@ HRESULT DxgiFactoryWrappedCalls::CreateSwapChainForHwnd(IDXGIFactory2* realFacto
                     IDXGISwapChain4* fgSwapChain4 = nullptr;
                     bool fgSwapChainIsRealFG = false;
 
-                    if (SUCCEEDED(realScResult) && DxgiFactoryHooks::PrepareDx12InteropDesc1(
-                                                       fgDesc, DxgiFactoryHooks::IsTearingSupported(realFactory)))
+                    if (SUCCEEDED(realScResult) && PrepareDx12InteropDesc1(fgDesc))
                     {
                         {
                             ScopedSkipFGSCCreation skipFGSCCreation {};
@@ -710,9 +728,9 @@ HRESULT DxgiFactoryWrappedCalls::CreateSwapChainForHwnd(IDXGIFactory2* realFacto
                 }
             }
 
-            // Legacy DX11 FG path intentionally removed.
-            // DX11 FG must now go through Dx11wDx12SC; if interop creation failed, fall back to the normal wrapper
-            // path below.
+                                                         
+                                                                                                                   
+                          
 
             device->Release();
         }
@@ -720,12 +738,12 @@ HRESULT DxgiFactoryWrappedCalls::CreateSwapChainForHwnd(IDXGIFactory2* realFacto
 
     HRESULT result = E_FAIL;
 
-    // If FG is disabled or call is coming from FG library
-    // Create the DXGI SwapChain and wrap it
-    if (_skipFGSwapChainCreation || FAILED(FGSCResult))
+                                                          
+                                            
+    if (_skipFGSwapChainCreation || FGSCResult != S_OK)
     {
 
-        // !_skipFGSwapChainCreation for preventing early enablement flags
+                                                                          
         if (!_skipFGSwapChainCreation)
         {
             State::Instance().skipDxgiLoadChecks = true;
@@ -739,30 +757,6 @@ HRESULT DxgiFactoryWrappedCalls::CreateSwapChainForHwnd(IDXGIFactory2* realFacto
             result = realFactory->CreateSwapChainForHwnd(pDevice, hWnd, &localDesc,
                                                          pFullscreenDesc != nullptr ? &localFullscreenDesc : nullptr,
                                                          pRestrictToOutput, ppSwapChain);
-
-            // DXGI can reject our desc changes, the game's own desc works as without Opti
-            if (FAILED(result) && (memcmp(&localDesc, pDesc, sizeof(localDesc)) != 0 ||
-                                   (pFullscreenDesc != nullptr &&
-                                    memcmp(&localFullscreenDesc, pFullscreenDesc, sizeof(localFullscreenDesc)) != 0)))
-            {
-                LOG_WARN("Failed with modified desc: {:X}, retrying with game's desc", (UINT) result);
-
-                localDesc = *pDesc;
-
-                if (pFullscreenDesc != nullptr)
-                    localFullscreenDesc = *pFullscreenDesc;
-
-                result = realFactory->CreateSwapChainForHwnd(pDevice, hWnd, pDesc, pFullscreenDesc, pRestrictToOutput,
-                                                             ppSwapChain);
-
-                if (SUCCEEDED(result) && !FGHooks::IsOtherWindowThanFG(hWnd))
-                {
-                    State::Instance().SCAllowTearing = (localDesc.Flags & DXGI_SWAP_CHAIN_FLAG_ALLOW_TEARING) > 0;
-                    State::Instance().SCLastFlags = localDesc.Flags;
-                    State::Instance().realExclusiveFullscreen =
-                        pFullscreenDesc != nullptr && !localFullscreenDesc.Windowed;
-                }
-            }
         }
 
         if (!_skipFGSwapChainCreation)
@@ -773,21 +767,16 @@ HRESULT DxgiFactoryWrappedCalls::CreateSwapChainForHwnd(IDXGIFactory2* realFacto
             State::Instance().skipDxgiLoadChecks = false;
         }
 
-        if (SUCCEEDED(result) && ppSwapChain != nullptr && *ppSwapChain != nullptr)
+        if (result == S_OK)
         {
-            // Another window's swapchain must not replace the FG swapchain's state
-            const bool otherWindow = FGHooks::IsOtherWindowThanFG(hWnd);
+            State::Instance().swapchainInteropApi = SwapchainInteropApi::None;
 
-            if (!otherWindow)
-                State::Instance().swapchainInteropApi = SwapchainInteropApi::None;
-
-            // check for SL proxy
+                                 
             IDXGISwapChain1* realSC = nullptr;
             if (!Util::CheckForRealObject(__FUNCTION__, *ppSwapChain, (IUnknown**) &realSC))
                 realSC = *ppSwapChain;
 
-            if (!otherWindow)
-                State::Instance().currentRealSwapchain = realSC;
+            State::Instance().currentRealSwapchain = realSC;
 
             IUnknown* readDevice = nullptr;
             if (!Util::CheckForRealObject(__FUNCTION__, pDevice, (IUnknown**) &readDevice))
@@ -799,27 +788,22 @@ HRESULT DxgiFactoryWrappedCalls::CreateSwapChainForHwnd(IDXGIFactory2* realFacto
                 State::Instance().screenHeight = static_cast<float>(localDesc.Height);
             }
 
-            if (!otherWindow)
-                realSC->GetDesc(&State::Instance().currentSwapchainDesc);
+            realSC->GetDesc(&State::Instance().currentSwapchainDesc);
 
             LOG_DEBUG("Created new swapchain: {0:X}, hWnd: {1:X}", (uintptr_t) *ppSwapChain, (uintptr_t) hWnd);
 
             WrappedIDXGISwapChain4* wrapped;
             if ((*ppSwapChain)->QueryInterface(IID_PPV_ARGS(&wrapped)) != S_OK)
             {
-                *ppSwapChain =
-                    new WrappedIDXGISwapChain4(realSC, readDevice, hWnd, localDesc.Flags, false, *ppSwapChain);
+                *ppSwapChain = new WrappedIDXGISwapChain4(realSC, readDevice, hWnd, localDesc.Flags, false);
 
                 LOG_DEBUG("Created new WrappedIDXGISwapChain4: {0:X}, pDevice: {1:X}", (uintptr_t) *ppSwapChain,
                           (uintptr_t) pDevice);
 
-                if (!otherWindow)
-                {
-                    if (!_skipFGSwapChainCreation)
-                        State::Instance().currentSwapchain = *ppSwapChain;
+                if (!_skipFGSwapChainCreation)
+                    State::Instance().currentSwapchain = *ppSwapChain;
 
-                    State::Instance().currentWrappedSwapchain = *ppSwapChain;
-                }
+                State::Instance().currentWrappedSwapchain = *ppSwapChain;
             }
             else
             {
@@ -838,10 +822,6 @@ HRESULT DxgiFactoryWrappedCalls::CreateSwapChainForHwnd(IDXGIFactory2* realFacto
         _skipFGSwapChainCreation = false;
         firstCall = false;
     }
-
-    // The game can release a failed swapchain's queue
-    if (FAILED(result))
-        State::Instance().currentCommandQueue = prevCommandQueue;
 
     return result;
 }
@@ -870,7 +850,7 @@ HRESULT DxgiFactoryWrappedCalls::CreateSwapChainForCoreWindow(IDXGIFactory2* rea
         return realFactory->CreateSwapChainForCoreWindow(pDevice, pWindow, pDesc, pRestrictToOutput, ppSwapChain);
     }
 
-    if (Util::IsOverlaySwapchain(nullptr, pDesc->Width, pDesc->Height))
+    if (pDesc->Height < 100 || pDesc->Width < 100)
     {
         LOG_WARN("Overlay call!");
         ScopedSkipDxgiLoadChecks skipDxgiLoadChecks {};
@@ -883,9 +863,8 @@ HRESULT DxgiFactoryWrappedCalls::CreateSwapChainForCoreWindow(IDXGIFactory2* rea
     DXGI_SWAP_CHAIN_DESC1 localDesc {};
     memcpy(&localDesc, pDesc, sizeof(DXGI_SWAP_CHAIN_DESC1));
 
-    // For vsync override, flip model doesn't support MSAA or sRGB buffers
-    if (Config::Instance()->OverrideVsync.value_or_default() && localDesc.SampleDesc.Count <= 1 &&
-        localDesc.Format != DXGI_FORMAT_R8G8B8A8_UNORM_SRGB && localDesc.Format != DXGI_FORMAT_B8G8R8A8_UNORM_SRGB)
+                         
+    if (Config::Instance()->OverrideVsync.value_or_default())
     {
         localDesc.SwapEffect = DXGI_SWAP_EFFECT_FLIP_DISCARD;
         localDesc.Flags |= DXGI_SWAP_CHAIN_FLAG_ALLOW_TEARING;
@@ -894,123 +873,54 @@ HRESULT DxgiFactoryWrappedCalls::CreateSwapChainForCoreWindow(IDXGIFactory2* rea
             localDesc.BufferCount = 2;
     }
 
-    // No FG swapchain for CoreWindow, so this is another window if one exists
-    if (!_skipFGSwapChainCreation)
-        FGHooks::ReleaseUnusableFGSwapchain((HWND) pWindow, pDevice);
+    State::Instance().SCAllowTearing = (localDesc.Flags & DXGI_SWAP_CHAIN_FLAG_ALLOW_TEARING) > 0;
+    State::Instance().SCLastFlags = localDesc.Flags;
+    State::Instance().realExclusiveFullscreen = false;
 
-    const bool otherWindow = FGHooks::IsOtherWindowThanFG((HWND) pWindow);
+    ID3D12CommandQueue* realQ = nullptr;
+    if (!Util::CheckForRealObject(__FUNCTION__, pDevice, (IUnknown**) &realQ))
+        realQ = (ID3D12CommandQueue*) pDevice;
 
-    if (!otherWindow)
+    State::Instance().currentCommandQueue = realQ;
+
+    State::Instance().skipDxgiLoadChecks = true;
+    auto result =
+        realFactory->CreateSwapChainForCoreWindow(pDevice, pWindow, &localDesc, pRestrictToOutput, ppSwapChain);
+    State::Instance().skipDxgiLoadChecks = false;
+
+    if (result == S_OK)
     {
-        State::Instance().SCAllowTearing = (localDesc.Flags & DXGI_SWAP_CHAIN_FLAG_ALLOW_TEARING) > 0;
-        State::Instance().SCLastFlags = localDesc.Flags;
-        State::Instance().realExclusiveFullscreen = false;
-    }
-
-    auto prevCommandQueue = State::Instance().currentCommandQueue;
-    ID3D12CommandQueue* cq = nullptr;
-    if (pDevice->QueryInterface(IID_PPV_ARGS(&cq)) == S_OK)
-    {
-        cq->Release();
-
-        ID3D12CommandQueue* realQ = nullptr;
-        if (!Util::CheckForRealObject(__FUNCTION__, cq, (IUnknown**) &realQ))
-            realQ = cq;
-
-        if (!otherWindow)
-        {
-            State::Instance().currentCommandQueue = realQ;
-            D3D12Hooks::CaptureDevice(realQ);
-        }
-
-        if (State::Instance().currentD3D12Device != nullptr)
-            WithDx12::SetD3D12Objects(State::Instance().currentD3D12Device, State::Instance().currentCommandQueue,
-                                      D3D12_COMMAND_LIST_TYPE_DIRECT);
-    }
-
-    HRESULT result = E_FAIL;
-    {
-        ScopedSkipDxgiLoadChecks skipDxgiLoadChecks {};
-        result =
-            realFactory->CreateSwapChainForCoreWindow(pDevice, pWindow, &localDesc, pRestrictToOutput, ppSwapChain);
-
-        // DXGI can reject our desc changes, the game's own desc works as without Opti
-        if (FAILED(result) && memcmp(&localDesc, pDesc, sizeof(localDesc)) != 0)
-        {
-            LOG_WARN("Failed with modified desc: {:X}, retrying with game's desc", (UINT) result);
-
-            localDesc = *pDesc;
-            result =
-                realFactory->CreateSwapChainForCoreWindow(pDevice, pWindow, &localDesc, pRestrictToOutput, ppSwapChain);
-
-            if (SUCCEEDED(result) && !otherWindow)
-            {
-                State::Instance().SCAllowTearing = (localDesc.Flags & DXGI_SWAP_CHAIN_FLAG_ALLOW_TEARING) > 0;
-                State::Instance().SCLastFlags = localDesc.Flags;
-            }
-        }
-    }
-
-    if (SUCCEEDED(result) && ppSwapChain != nullptr && *ppSwapChain != nullptr)
-    {
-        // check for SL proxy
+                             
         IDXGISwapChain* realSC = nullptr;
         if (!Util::CheckForRealObject(__FUNCTION__, *ppSwapChain, (IUnknown**) &realSC))
             realSC = *ppSwapChain;
 
-        if (!otherWindow)
-        {
-            State::Instance().currentRealSwapchain = realSC;
-            realSC->GetDesc(&State::Instance().currentSwapchainDesc);
-        }
+        State::Instance().currentRealSwapchain = realSC;
+        realSC->GetDesc(&State::Instance().currentSwapchainDesc);
 
         IUnknown* readDevice = nullptr;
         if (!Util::CheckForRealObject(__FUNCTION__, pDevice, (IUnknown**) &readDevice))
             readDevice = pDevice;
 
-        if (!otherWindow)
-        {
-            State::Instance().screenWidth = static_cast<float>(localDesc.Width);
-            State::Instance().screenHeight = static_cast<float>(localDesc.Height);
-        }
+        State::Instance().screenWidth = static_cast<float>(localDesc.Width);
+        State::Instance().screenHeight = static_cast<float>(localDesc.Height);
 
         LOG_DEBUG("Created new swapchain: {0:X}, hWnd: {1:X}", (UINT64) *ppSwapChain, (UINT64) pWindow);
+        *ppSwapChain = new WrappedIDXGISwapChain4(realSC, readDevice, (HWND) pWindow, localDesc.Flags, true);
 
-        WrappedIDXGISwapChain4* wrapped;
-        if ((*ppSwapChain)->QueryInterface(IID_PPV_ARGS(&wrapped)) != S_OK)
-        {
-            *ppSwapChain =
-                new WrappedIDXGISwapChain4(realSC, readDevice, (HWND) pWindow, localDesc.Flags, true, *ppSwapChain);
+        if (!_skipFGSwapChainCreation)
+            State::Instance().currentSwapchain = *ppSwapChain;
 
-            if (!otherWindow)
-            {
-                if (!_skipFGSwapChainCreation)
-                    State::Instance().currentSwapchain = *ppSwapChain;
+        State::Instance().currentWrappedSwapchain = *ppSwapChain;
 
-                State::Instance().currentWrappedSwapchain = *ppSwapChain;
-            }
-
-            LOG_DEBUG("Created new WrappedIDXGISwapChain4: {0:X}, pDevice: {1:X}", (UINT64) *ppSwapChain,
-                      (UINT64) pDevice);
-        }
-        else
-        {
-            wrapped->Release();
-        }
+        LOG_DEBUG("Created new WrappedIDXGISwapChain4: {0:X}, pDevice: {1:X}", (UINT64) *ppSwapChain, (UINT64) pDevice);
     }
-
-    // The game can release a failed swapchain's queue
-    if (FAILED(result))
-        State::Instance().currentCommandQueue = prevCommandQueue;
 
     return result;
 }
 
 HRESULT DxgiFactoryWrappedCalls::EnumAdapters(IDXGIFactory* realFactory, UINT Adapter, IDXGIAdapter** ppAdapter)
 {
-    if (State::Instance().skipDxgiLoadChecks)
-        return realFactory->EnumAdapters(Adapter, ppAdapter);
-
     HRESULT result = S_FALSE;
 
     if (Config::Instance()->PreferFirstDedicatedGpu.value_or_default() && Adapter > 0)
@@ -1031,17 +941,6 @@ HRESULT DxgiFactoryWrappedCalls::EnumAdapters(IDXGIFactory* realFactory, UINT Ad
 
             ScopedSkipDxgiLoadChecks skipDxgiLoadChecks {};
             result = factory6->EnumAdapterByLuid(gpuLuid, IID_PPV_ARGS(ppAdapter));
-        }
-        // Empty while GPUs are being detected, other mods can enumerate from inside the detection
-        else if (allGpus.empty())
-        {
-            auto preference = Config::Instance()->PreferDedicatedGpu.value_or_default()
-                                  ? DXGI_GPU_PREFERENCE_HIGH_PERFORMANCE
-                                  : DXGI_GPU_PREFERENCE_UNSPECIFIED;
-
-            ScopedSkipDxgiLoadChecks skipDxgiLoadChecks {};
-            result =
-                factory6->EnumAdapterByGpuPreference(Adapter, preference, __uuidof(IDXGIAdapter), (void**) ppAdapter);
         }
         else
             result = DXGI_ERROR_NOT_FOUND;
@@ -1067,9 +966,6 @@ HRESULT DxgiFactoryWrappedCalls::EnumAdapters(IDXGIFactory* realFactory, UINT Ad
 
 HRESULT DxgiFactoryWrappedCalls::EnumAdapters1(IDXGIFactory1* realFactory, UINT Adapter, IDXGIAdapter1** ppAdapter)
 {
-    if (State::Instance().skipDxgiLoadChecks)
-        return realFactory->EnumAdapters1(Adapter, ppAdapter);
-
     HRESULT result = S_FALSE;
 
     if (Config::Instance()->PreferFirstDedicatedGpu.value_or_default() && Adapter > 0)
@@ -1090,17 +986,6 @@ HRESULT DxgiFactoryWrappedCalls::EnumAdapters1(IDXGIFactory1* realFactory, UINT 
 
             ScopedSkipDxgiLoadChecks skipDxgiLoadChecks {};
             result = factory6->EnumAdapterByLuid(gpuLuid, IID_PPV_ARGS(ppAdapter));
-        }
-        // Empty while GPUs are being detected, other mods can enumerate from inside the detection
-        else if (allGpus.empty())
-        {
-            auto preference = Config::Instance()->PreferDedicatedGpu.value_or_default()
-                                  ? DXGI_GPU_PREFERENCE_HIGH_PERFORMANCE
-                                  : DXGI_GPU_PREFERENCE_UNSPECIFIED;
-
-            ScopedSkipDxgiLoadChecks skipDxgiLoadChecks {};
-            result =
-                factory6->EnumAdapterByGpuPreference(Adapter, preference, __uuidof(IDXGIAdapter1), (void**) ppAdapter);
         }
         else
             result = DXGI_ERROR_NOT_FOUND;

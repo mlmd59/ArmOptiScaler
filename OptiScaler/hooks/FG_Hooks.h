@@ -15,20 +15,14 @@ class FGHooks
                                           DXGI_SWAP_CHAIN_FULLSCREEN_DESC* pFullscreenDesc,
                                           IDXGIOutput* pRestrictToOutput, IDXGISwapChain1** ppSwapChain);
 
-    // Registers a real FG swapchain created through FGHooks::CreateSwapChain*().
+                                                                                 
     static void SetFGSwapchain(IDXGISwapChain* pSwapChain, HWND hWnd);
 
-    // Registers a plain/external DX12 presenting swapchain used by DX11->DX12 interop fallback.
-    // This must not mark State::currentFGSwapchain and must not install FG present hooks.
+                                                                                                
+                                                                                          
     static void SetDx12InteropPresentSC(IDXGISwapChain* pSwapChain, HWND hWnd);
     static void ClearDx12InteropPresentSC(IUnknown* pSwapChain);
     static bool IsDx12InteropPresentSC(IUnknown* pSwapChain);
-
-    // True while FG runs on another window, this window gets no FG and leaves the current swapchain state alone
-    static bool IsOtherWindowThanFG(HWND hwnd);
-
-    // Releases a kept FG swapchain the game dropped, when a swapchain is created for another window or queue
-    static void ReleaseUnusableFGSwapchain(HWND hwnd, IUnknown* pDevice);
 
   private:
     using PFN_Present = rewrite_signature<decltype(&IDXGISwapChain::Present)>::type;
@@ -62,20 +56,9 @@ class FGHooks
     inline static bool _skipPresent1 = false;
     inline static UINT _lastPresentFlags = 0;
     inline static double _lastFGFrameTime = -1.0;
-    inline static bool _skipReleaseChecks = false;
-    inline static bool _borderlessPending = false;
-    inline static bool _windowSaved = false;
-    inline static LONG_PTR _savedStyle = 0;
-    inline static LONG_PTR _savedExStyle = 0;
-    inline static RECT _savedRect {};
-    inline static IUnknown* _releasedFGSwapchain = nullptr;
-    inline static ULONG _fgSwapchainBaseRefs = 0;
+    inline static std::shared_mutex _resizeMutex;
 
     static void HookFGSwapchain(IDXGISwapChain* pSwapChain);
-    static bool UseBorderless();
-    static void ApplyBorderless(IDXGIOutput* target);
-    static void RestoreWindow(UINT width, UINT height);
-    static void ReleaseFGSwapchain(IUnknown* swapchain, bool releaseReferences);
 
     static HRESULT hkSetFullscreenState(IDXGISwapChain* This, BOOL Fullscreen, IDXGIOutput* pTarget);
     static HRESULT hkGetFullscreenDesc(IDXGISwapChain1* This, DXGI_SWAP_CHAIN_FULLSCREEN_DESC* pDesc);

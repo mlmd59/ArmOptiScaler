@@ -79,7 +79,7 @@ class FSR31Feature : public virtual IFeature
             return;
 
         default:
-            return; // Already typed or unknown
+            return;                            
         }
     }
 

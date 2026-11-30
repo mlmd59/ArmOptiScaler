@@ -17,7 +17,7 @@ public:
 
     explicit flag_set(const T& val) { flags.set(static_cast<u_type>(val)); }
 
-    // Binary operations.
+                         
 
     flag_set& operator&=(const T& val) noexcept
     {
@@ -45,7 +45,7 @@ public:
         return *this;
     }
 
-    // The resulting bitset can contain at most 1 bit.
+                                                      
     flag_set operator&(const T& val) const
     {
         flag_set ret(*this);
@@ -63,7 +63,7 @@ public:
         return ret;
     }
 
-    // The resulting bitset contains at least 1 bit.
+                                                    
     flag_set operator|(const T& val) const
     {
         flag_set ret(*this);
@@ -89,10 +89,10 @@ public:
         return cp;
     }
 
-    // The bitset evaluates to true if any bit is set.
+                                                      
     explicit operator bool() const { return flags.any(); }
 
-    // Methods from std::bitset.
+                                
 
     bool operator==(const flag_set& o) const { return flags == o.flags; }
 
@@ -140,7 +140,7 @@ public:
 
     std::string to_string() const { return flags.to_string(); }
 
-    // Operator for outputting to std::ostream.
+                                               
     friend std::ostream& operator<<(std::ostream& stream, const flag_set& self)
     {
         return stream << self.flags;
@@ -149,7 +149,7 @@ public:
 private:
     using u_type = std::underlying_type_t<T>;
 
-    // _ is last value sentinel and must be present in enum T.
+                                                              
     std::bitset<static_cast<u_type>(T::_)> flags;
 };
 
@@ -163,8 +163,8 @@ struct is_enum_that_contains_sentinel<T, decltype(static_cast<void>(T::_))> : st
 {
 };
 
-// Operator that combines two enumeration values into a flag_set only if the
-// enumeration contains the sentinel `_`.
+                                                                            
+                                         
 template <typename T>
 std::enable_if_t<is_enum_that_contains_sentinel<T>::value, flag_set<T>> operator|(const T& lhs,
                                                                                   const T& rhs)

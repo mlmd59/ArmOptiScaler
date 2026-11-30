@@ -29,13 +29,13 @@ class LatencyFlex : public LowLatencyTech
   public:
     LatencyFlex() : LowLatencyTech() {}
 
-    // From LowLatencyTech
+                          
     bool init(IUnknown* pDevice) override;
     void deinit() override;
 
     LowLatencyMode get_mode() override { return LowLatencyMode::LatencyFlex; };
     void* get_tech_context() override;
-    void set_fg_type(bool interpolated, uint64_t frame_id) override {}; // Not used by LFX
+    void set_fg_type(bool interpolated, uint64_t frame_id) override {};                   
     void set_low_latency_override(ForceReflex low_latency_override) override
     {
         this->low_latency_override = low_latency_override;
@@ -52,5 +52,5 @@ class LatencyFlex : public LowLatencyTech
     void set_sleep_mode(SleepMode* sleep_mode) override;
     void sleep(std::optional<uint32_t> frame_id) override;
     void set_marker(IUnknown* pDevice, const MarkerParams& marker_params) override;
-    void set_async_marker(IUnknown* pCommandQueue, const MarkerParams& marker_params) override {}; // Not used by LFX
+    void set_async_marker(IUnknown* pCommandQueue, const MarkerParams& marker_params) override {};                   
 };

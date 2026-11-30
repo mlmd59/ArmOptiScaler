@@ -9,7 +9,7 @@ enum HasDefaultValue
 {
     WithDefault,
     NoDefault,
-    SoftDefault // Change always gets saved to the config
+    SoftDefault                                          
 };
 
 template <class T, HasDefaultValue defaultState = WithDefault> class CustomOptional : public std::optional<T>
@@ -32,11 +32,11 @@ template <class T, HasDefaultValue defaultState = WithDefault> class CustomOptio
     {
     }
 
-    // Prevents a change from being saved to ini
+                                                
     constexpr void set_volatile_value(const T& value)
     {
         if (!_volatile)
-        { // make sure the previously set value is saved
+        {                                               
             if (this->has_value())
                 _configIni = this->value();
             else
@@ -46,21 +46,7 @@ template <class T, HasDefaultValue defaultState = WithDefault> class CustomOptio
         std::optional<T>::operator=(value);
     }
 
-    // Prevents the reset from being saved to ini
-    constexpr void reset_volatile()
-    {
-        if (!_volatile)
-        {
-            if (this->has_value())
-                _configIni = this->value();
-            else
-                _configIni = std::nullopt;
-        }
-        _volatile = true;
-        std::optional<T>::reset();
-    }
-
-    // Use this when first setting a CustomOptional
+                                                   
     constexpr void set_from_config(const std::optional<T>& opt)
     {
         if (!this->has_value())
@@ -98,7 +84,7 @@ template <class T, HasDefaultValue defaultState = WithDefault> class CustomOptio
         return *this;
     }
 
-    // Needed for string literals for some reason
+                                                 
     constexpr CustomOptional& operator=(const char* value)
         requires std::same_as<T, std::string>
     {
@@ -170,7 +156,7 @@ enum FpsOverlayPos : uint32_t
     FpsOverlayPos_BottomRight,
     FpsOverlayPos_TopCenter,
     FpsOverlayPos_BottomCenter,
-    FpsOverlayPos_Custom, // FpsOverlayPosX/Y
+    FpsOverlayPos_Custom,                    
     FpsOverlayPos_COUNT,
 };
 
@@ -191,20 +177,20 @@ enum FpsOverlay : uint32_t
     FpsOverlay_Full,
     FpsOverlay_FullGraph,
     FpsOverlay_LowLatencyTimings,
-    FpsOverlay_Custom, // FpsOverlayRows and FpsOverlayFpsRow
+    FpsOverlay_Custom,                                       
     FpsOverlay_COUNT,
 };
 
-// What the FPS row shows with the FPS
+                                      
 enum FpsOverlayFpsRow : uint32_t
 {
-    FpsOverlayFpsRow_JustFps,   // Only the number
-    FpsOverlayFpsRow_FrameTime, // The API, frame time, frame generation and upscaler
-    FpsOverlayFpsRow_Average,   // The API, average FPS, frame generation and upscaler
+    FpsOverlayFpsRow_JustFps,                     
+    FpsOverlayFpsRow_FrameTime,                                                      
+    FpsOverlayFpsRow_Average,                                                         
     FpsOverlayFpsRow_COUNT,
 };
 
-// Output scaling downscaler
+                            
 enum class Scaler : uint32_t
 {
     FSR1 = 0,
@@ -242,7 +228,7 @@ enum class LowLatencyInput : uint32_t
     Reflex,
     XeLL,
     UeLowLatency,
-    OptiScaler, // OptiScaler's own Streamline (DLSSG output) when the game has no low latency of its own
+    OptiScaler,                                                                                          
     _
 };
 
@@ -286,7 +272,7 @@ class Config
   public:
     Config();
 
-    // Init flags
+                 
     CustomOptional<bool, NoDefault> DepthInverted;
     CustomOptional<bool, NoDefault> AutoExposure;
     CustomOptional<bool, NoDefault> HDR;
@@ -296,26 +282,74 @@ class Config
     CustomOptional<bool, NoDefault> DisableReactiveMask;
     CustomOptional<float> DlssReactiveMaskBias { 0.45f };
 
-    // Logging
+              
     CustomOptional<bool> LogToFile { false };
     CustomOptional<bool> LogToConsole { false };
     CustomOptional<bool> LogToDebug { false };
     CustomOptional<bool> LogToNGX { false };
     CustomOptional<bool> OpenConsole { false };
-    CustomOptional<bool> DebugWait { false }; // not in ini
+    CustomOptional<bool> DebugWait { false };              
     CustomOptional<int> LogLevel { 0 };
     CustomOptional<std::wstring> LogFileName { L"OptiScaler.log" };
     CustomOptional<bool> LogSingleFile { true };
     CustomOptional<bool> LogAsync { false };
     CustomOptional<int> LogAsyncThreads { 4 };
-    CustomOptional<bool> CreateDumps { false };
 
-    // XeSS
+           
     CustomOptional<bool> BuildPipelines { true };
     CustomOptional<int32_t> NetworkModel { 0 };
+
+                                                                                                                          
+    CustomOptional<int32_t> NssBackend { 0 };
+                                                                                                      
+    CustomOptional<bool> NssProfile { false };
+                                                                                                                  
+                                                                                         
+                                                                       
+    CustomOptional<int32_t> NfruBackend { 0 };
+                                                                                                       
+                                                                                                                
+    CustomOptional<int32_t> NfruEngine { 1 };
+                                                                                                                 
+                                                                                                                    
+                                            
+    CustomOptional<bool> NfruBothFail { false };
+                                                                             
+    CustomOptional<bool> NfruAsync { false };
+    CustomOptional<int32_t> NfruMultiplier { 2 };
+    CustomOptional<float> NfruRealFrameLimit { 0.0f };
+    CustomOptional<bool> NfruSeparateHud { true };
+                                                                                                   
+    CustomOptional<bool> NfruOriginalOf { false };
+    CustomOptional<int32_t> NfruMvCoverage { 0 };
+    CustomOptional<int32_t> NfruOfMode { 1 };
+    CustomOptional<int32_t> NfruOfRadius { 2 };
+    CustomOptional<bool> NfruOfExitCamera { false };                                                                         
+    CustomOptional<bool> NfruDynamicRelative { false };                                                                      
+    CustomOptional<int> NfruDebugView { 0 };                                                            
+    CustomOptional<bool> NfruSplatStretch { true };                                                                            
+    CustomOptional<bool> NfruAngular { true };                                                           
+    CustomOptional<bool> NfruDisocclusion { true };                                                                                   
+    CustomOptional<bool> NfruOfAdaptive { false };                                                                          
+    CustomOptional<bool> NssJitterFlipX { true };
+    CustomOptional<bool> NssJitterFlipY { true };
+
+    // Arm ASR
+    CustomOptional<int32_t> AsrShaderQuality { 1 }; // 1 Quality, 2 Balanced, 3 Performance, 4 Ultra Performance
+
+    // Snapdragon GSR
+    CustomOptional<bool> Sgsr1EdgeDirection { true };
     CustomOptional<bool> CreateHeaps { true };
 
-    // DLSS
+                                    
+    CustomOptional<bool> OfgEnabled { false };
+    CustomOptional<bool> OfgHalf { true };
+    CustomOptional<int32_t> OfgLkIters { 2 };
+    CustomOptional<float> OfgRuleMargin { 0.02f };
+    CustomOptional<bool> OfgNoL4 { false };
+    CustomOptional<int32_t> OfgDebugView { 0 };
+
+           
     CustomOptional<bool> DLSSEnabled { true };
     CustomOptional<bool> RenderPresetOverride { false };
     CustomOptional<uint32_t> RenderPresetForAll { 0 };
@@ -326,7 +360,7 @@ class Config
     CustomOptional<uint32_t> RenderPresetPerformance { 0 };
     CustomOptional<uint32_t> RenderPresetUltraPerformance { 0 };
 
-    // DLSSD
+            
     CustomOptional<bool> DLSSDRenderPresetOverride { false };
     CustomOptional<uint32_t> DLSSDRenderPresetForAll { 0 };
     CustomOptional<uint32_t> DLSSDRenderPresetDLAA { 0 };
@@ -336,10 +370,10 @@ class Config
     CustomOptional<uint32_t> DLSSDRenderPresetPerformance { 0 };
     CustomOptional<uint32_t> DLSSDRenderPresetUltraPerformance { 0 };
 
-    // Nukems
+             
     CustomOptional<bool> NvngxFGMakeDepthCopy { false };
 
-    // Libraries
+                
     CustomOptional<std::wstring, NoDefault> MainDllPath;
     CustomOptional<std::wstring, NoDefault> FfxDx12Path;
     CustomOptional<std::wstring, NoDefault> FfxDx12SRPath;
@@ -358,60 +392,50 @@ class Config
     CustomOptional<std::wstring, NoDefault> DLSSFeaturePath;
     CustomOptional<std::wstring, NoDefault> NvapiDllPath;
 
-    // Sharpness
+                
     CustomOptional<SharpenShader> SharpnessShader { SharpenShader::RCAS };
     CustomOptional<bool> OverrideSharpness { false };
     CustomOptional<float> Sharpness { 0.4f };
 
-    // RCAS
+           
     CustomOptional<bool> RcasEnabled { false };
     CustomOptional<bool> ContrastEnabled { false };
-    CustomOptional<float> Contrast { 0.0f };
+    CustomOptional<float> Contrast { -0.3f };
 
-    // DA Sharpening
+                    
     CustomOptional<float, NoDefault> DADepthScale;
     CustomOptional<float, NoDefault> DADepthBias;
     CustomOptional<bool, NoDefault> DAClampOutput;
 
-    // BaBa Neural Sharpening
-    CustomOptional<int> BabaNeuralModel { 0 };             // 0 = Model A (standard), 1 = Model B (edge-enhanced)
-    CustomOptional<float> BabaNeuralEdgeResponse { 0.0f }; // -1 smooth edges, +1 enhance edges
-    CustomOptional<int> BabaNeuralDebugView { 0 };         // 0 = normal, 1 = sharpening map, 2 = residual map
-
-    // OptiSharpen
-    // 0 / 1 = Natural / Crisp D10, 2 / 3 the same in fp16 packed (own pipeline)
-    CustomOptional<int> OptiSharpenModel { 3 };
-    CustomOptional<int> OptiSharpenDebugView { 0 }; // 0 = normal, 1 = sharpening map, 2 = change magnitude
-
-    // MAS
+          
     CustomOptional<bool> MotionSharpnessEnabled { false };
     CustomOptional<bool> MotionSharpnessDebug { false };
     CustomOptional<float> MotionSharpness { 0.2f };
     CustomOptional<float> MotionThreshold { 0.0f };
     CustomOptional<float> MotionScaleLimit { 10.0f };
 
-    // Magnifier
+                
     CustomOptional<bool> MagnifierEnabled { false };
-    CustomOptional<float> MagnifierSize { 15.f }; // % of screen Height
+    CustomOptional<float> MagnifierSize { 15.f };                      
     CustomOptional<int> MagnifierZoomFactor { 4 };
-    CustomOptional<float> MagnifierBorderSize { 0.3f };   // % of screen Height
-    CustomOptional<float> MagnifierCursorOffsetX { 0.f }; // Pixels
-    CustomOptional<float> MagnifierCursorOffsetY { 0.f }; // Pixels
-    CustomOptional<float, NoDefault> MagnifierStaticPosX; // % of screen Width, static pos enabled if both are defined
-    CustomOptional<float, NoDefault> MagnifierStaticPosY; // % of screen Height
+    CustomOptional<float> MagnifierBorderSize { 0.3f };                        
+    CustomOptional<float> MagnifierCursorOffsetX { 0.f };          
+    CustomOptional<float> MagnifierCursorOffsetY { 0.f };          
+    CustomOptional<float, NoDefault> MagnifierStaticPosX;                                                             
+    CustomOptional<float, NoDefault> MagnifierStaticPosY;                      
 
-    // Menu
+           
     CustomOptional<float, NoDefault> MenuScale;
-    CustomOptional<float, NoDefault> MenuHeight; // Unscaled, no value means default height
+    CustomOptional<float, NoDefault> MenuHeight;                                           
     CustomOptional<bool, SoftDefault> OverlayMenu { true };
     CustomOptional<int> ShortcutKey { VK_INSERT };
     CustomOptional<bool> ExtendedLimits { false };
     CustomOptional<bool> ShowFps { false };
-    /// 0 Top Left, 1 Top Right, 2 Bottom Left, 3 Bottom Right
+                                                              
     CustomOptional<FpsOverlayPos> FpsOverlayPosition { FpsOverlayPos_TopLeft };
-    /// 0 Only FPS, 1 +Avg FPS & Upscaler info 2 +Frame Time,
-    /// 3 +Upscaler Time, 4 +Frame Time Graph, 5 +Upscaler Time Graph
-    /// 6 +Low latency timings, 7 Custom rows
+                                                             
+                                                                     
+                                             
     CustomOptional<FpsOverlay> FpsOverlayType { FpsOverlay_FullGraph };
     CustomOptional<int> FpsShortcutKey { VK_PRIOR };
     CustomOptional<int> FpsCycleShortcutKey { VK_NEXT };
@@ -419,27 +443,27 @@ class Config
     CustomOptional<bool> FpsOverlayShowRatio { false };
     CustomOptional<bool> FpsOverlayCompactLabels { false };
     CustomOptional<bool> FpsOverlayHideAverages { false };
-    // Rows of the Custom overlay type in their order, comma separated keys, hidden ones start with -.
-    // No value means the default overlay type's rows
+                                                                                                      
+                                                     
     CustomOptional<std::string, NoDefault> FpsOverlayRows;
-    CustomOptional<FpsOverlayFpsRow> FpsOverlayFpsRowType { FpsOverlayFpsRow_Average }; // Of the Custom type
-    CustomOptional<float, NoDefault> FpsOverlayRowSpacing; // No value means the default spacing
-    // Milliseconds the values that change every frame are kept, 0 updates them every frame
+    CustomOptional<FpsOverlayFpsRow> FpsOverlayFpsRowType { FpsOverlayFpsRow_Average };                      
+    CustomOptional<float, NoDefault> FpsOverlayRowSpacing;                                      
+                                                                                           
     CustomOptional<float> FpsOverlayUpdateInterval { 0.0f };
     CustomOptional<float> FpsOverlayAlpha { 0.45f };
-    CustomOptional<float, NoDefault> FpsScale; // No value means same as MenuScale
+    CustomOptional<float, NoDefault> FpsScale;                                    
     CustomOptional<float> FpsOverlayGraphHeight { 1.0f };
-    // Position for FpsOverlayPos_Custom, 0.0 left/top to 1.0 right/bottom
+                                                                          
     CustomOptional<float> FpsOverlayPosX { 0.0f };
     CustomOptional<float> FpsOverlayPosY { 0.0f };
-    // Font file in the Windows fonts folder or a full path, no value means the menu font
+                                                                                         
     CustomOptional<std::string, NoDefault> FpsOverlayFont;
-    CustomOptional<float, NoDefault> FpsOverlayFontSize; // No value means the menu font size
+    CustomOptional<float, NoDefault> FpsOverlayFontSize;                                     
     CustomOptional<float> FpsOverlayLetterSpacing { 0.0f };
-    // Labels are the names like FPS:, values their numbers
+                                                           
     CustomOptional<float> FpsOverlayLabelScale { 1.0f };
     CustomOptional<float> FpsOverlayValueScale { 1.0f };
-    // 0xRRGGBB, used when the overlays don't use the theme colors
+                                                                  
     CustomOptional<uint32_t> FpsOverlayLabelColor { 0xEAEAEA };
     CustomOptional<uint32_t> FpsOverlayValueColor { 0xFFFFFF };
     CustomOptional<uint32_t> FpsOverlayGraphColor { 0x00FF00 };
@@ -466,25 +490,24 @@ class Config
     CustomOptional<bool> MenuBlur { true };
     CustomOptional<float> MenuBlurStrength { 1.0f };
     CustomOptional<bool> CustomTabEnabled { true };
-    CustomOptional<std::string> CustomTabCards {
-        "upscaler,sharpness,fg_selection,fg_fsrfg,fg_xefg,fg_dlssg,fg_flipmeter,"
-        "fg_reprojection,fg_optifg,fg_nvngx,fg_fsrfg_inputs,fg_sl_inputs,framerate"
-    }; // Comma separated ids of the boxes
+    CustomOptional<std::string> CustomTabCards { "upscaler,sharpness,fg_selection,fg_fsrfg,fg_xefg,fg_dlssg,fg_"
+                                                 "reprojection,fg_optifg,fg_nvngx,fg_fsrfg_inputs,fg_sl_"
+                                                 "inputs,framerate" };                                    
 
-    // Hooks
+            
     CustomOptional<bool> HookOriginalNvngxOnly { false };
     CustomOptional<bool> EarlyHooking { false };
     CustomOptional<bool, SoftDefault> UseNtdllHooks { true };
 
-    // Upscale Ratio Override
+                             
     CustomOptional<bool> UpscaleRatioOverrideEnabled { false };
     CustomOptional<float> UpscaleRatioOverrideValue { 1.3f };
 
-    // DRS
+          
     CustomOptional<bool> DrsMinOverrideEnabled { false };
     CustomOptional<bool> DrsMaxOverrideEnabled { false };
 
-    // Quality Overrides
+                        
     CustomOptional<bool> QualityRatioOverrideEnabled { false };
     CustomOptional<float> QualityRatio_DLAA { 1.0f };
     CustomOptional<float> QualityRatio_UltraQuality { 1.3f };
@@ -493,7 +516,7 @@ class Config
     CustomOptional<float> QualityRatio_Performance { 2.0f };
     CustomOptional<float> QualityRatio_UltraPerformance { 3.0f };
 
-    // ProcessFilter
+                    
     CustomOptional<std::wstring, NoDefault> TargetProcess;
     CustomOptional<std::wstring> ProcessExclusionList = {
         L"crashpad_handler.exe|crashreport.exe|crashreporter.exe|crs-handler.exe|crs-uploader.exe|crs-video.exe|"
@@ -504,26 +527,26 @@ class Config
         L"exe|edcefcrashpadprocess.exe|edcefrenderprocess.exe|unicrashreporter.exe"
     };
 
-    // Hotfixes
+               
     CustomOptional<bool> CheckForUpdate { true };
     CustomOptional<bool, SoftDefault> DisableOverlays { false };
 
     CustomOptional<bool> SimulateWaitableObject { false };
 
-    CustomOptional<float, NoDefault> MipmapBiasOverride; // disabled by default
+    CustomOptional<float, NoDefault> MipmapBiasOverride;                       
     CustomOptional<bool> MipmapBiasFixedOverride { false };
     CustomOptional<bool> MipmapBiasScaleOverride { false };
     CustomOptional<bool> MipmapBiasOverrideAll { false };
 
-    CustomOptional<int, NoDefault> AnisotropyOverride; // disabled by default
+    CustomOptional<int, NoDefault> AnisotropyOverride;                       
     CustomOptional<bool> OverrideShaderSampler { true };
     CustomOptional<bool> AnisotropyModifyComp { true };
     CustomOptional<bool> AnisotropyModifyMinMax { true };
     CustomOptional<bool> AnisotropySkipPointFilter { true };
 
-    CustomOptional<int, NoDefault> RoundInternalResolution; // disabled by default
+    CustomOptional<int, NoDefault> RoundInternalResolution;                       
 
-    CustomOptional<int, NoDefault> SkipFirstFrames; // disabled by default
+    CustomOptional<int, NoDefault> SkipFirstFrames;                       
     CustomOptional<bool, SoftDefault> RestoreComputeSignature { false };
     CustomOptional<bool, SoftDefault> RestoreGraphicSignature { false };
     CustomOptional<bool, SoftDefault> ExtendedStateRestore { false };
@@ -534,47 +557,40 @@ class Config
     CustomOptional<bool> PreferDedicatedGpu { true };
     CustomOptional<bool> PreferFirstDedicatedGpu { false };
 
-    CustomOptional<int32_t, NoDefault> ColorResourceBarrier;    // disabled by default
-    CustomOptional<int32_t, NoDefault> MVResourceBarrier;       // disabled by default
-    CustomOptional<int32_t, NoDefault> DepthResourceBarrier;    // disabled by default
-    CustomOptional<int32_t, NoDefault> ExposureResourceBarrier; // disabled by default
-    CustomOptional<int32_t, NoDefault> MaskResourceBarrier;     // disabled by default
-    CustomOptional<int32_t, NoDefault> OutputResourceBarrier;   // disabled by default
+    CustomOptional<int32_t, NoDefault> ColorResourceBarrier;                          
+    CustomOptional<int32_t, NoDefault> MVResourceBarrier;                             
+    CustomOptional<int32_t, NoDefault> DepthResourceBarrier;                          
+    CustomOptional<int32_t, NoDefault> ExposureResourceBarrier;                       
+    CustomOptional<int32_t, NoDefault> MaskResourceBarrier;                           
+    CustomOptional<int32_t, NoDefault> OutputResourceBarrier;                         
 
     CustomOptional<bool, SoftDefault> CreateD3D12DeviceForLuma { false };
 
-    // Upscalers
+                
     CustomOptional<Upscaler, SoftDefault> Dx11Upscaler { Upscaler::FSR22 };
     CustomOptional<Upscaler, SoftDefault> Dx12Upscaler { Upscaler::XeSS };
     CustomOptional<Upscaler, SoftDefault> VulkanUpscaler { Upscaler::FSR22 };
 
-    // Output Scaling
+                     
     CustomOptional<bool> OutputScalingEnabled { false };
     CustomOptional<float> OutputScalingMultiplier { 1.5f };
     CustomOptional<Scaler> OutputScalingDownscaler { Scaler::FSR1 };
 
-    // FSR
+          
     CustomOptional<bool> FsrDebugView { false };
     CustomOptional<int> FfxUpscalerIndex { 0 };
-    // Custom upscaler name (misc/CustomProviders.h) of each API, stored in the API's upscaler setting in place of
-    // the upscaler it runs as, empty for the regular upscalers
-    CustomOptional<std::string, NoDefault> CustomUpscalerDx11;
+                                                                                                         
     CustomOptional<std::string, NoDefault> CustomUpscaler;
+                                                                                                          
     CustomOptional<std::string, NoDefault> CustomUpscalerVk;
-    // Folder in custom with a dlssd for the game's ray reconstruction, RRUpscaler in the ini, empty for auto
-    CustomOptional<std::string, NoDefault> CustomRRUpscaler;
-    // Regular upscaler running the game's ray reconstruction without denoising, RRUpscaler in the ini, empty for DLSSD
-    CustomOptional<Upscaler, NoDefault> RRRegularUpscaler;
-    // Regular upscalers can be picked for ray reconstruction, which is then offered to the game without a DLSSD
-    CustomOptional<bool> RRAllowRegularUpscalers { false };
 
-    // UpscalerIndex of [FSR] for the regular FFX upscaler, of [<name>] for a custom one
+                                                                                        
     CustomOptional<int>& FfxUpscalerIndexFor(const std::string& custom)
     {
         if (custom.empty())
             return FfxUpscalerIndex;
 
-        // Entries never move, the reference stays valid outside the lock
+                                                                         
         std::scoped_lock lock(_customIndexMutex);
         return _ffxCustomUpscalerIndex.try_emplace(custom, 0).first->second;
     }
@@ -585,59 +601,49 @@ class Config
     CustomOptional<bool> FsrNonLinearPQ { false };
     CustomOptional<bool> FsrAgilitySDKUpgrade { false };
 
-    // Stability preset values
-    CustomOptional<float> FsrVelocity { 0.5f };
-    CustomOptional<float> FsrReactiveScale { 0.333f };
-    CustomOptional<float> FsrShadingScale { 0.5f };
+                                                                                           
+    CustomOptional<float> FsrVelocity { 1.0f };
+    CustomOptional<float> FsrReactiveScale { 1.0f };
+    CustomOptional<float> FsrShadingScale { 1.0f };
     CustomOptional<float> FsrAccAddPerFrame { 0.333f };
-    CustomOptional<float> FsrMinDisOccAcc { 0.0f };
+    CustomOptional<float> FsrMinDisOccAcc { -0.333f };
 
-    // FSR4
-    // Overrides the FSR 4 support detected for the GPU
+           
+                                                       
     CustomOptional<FSR4Support> Fsr4GpuSupport { FSR4Support::None };
     CustomOptional<uint32_t, NoDefault> Fsr4Preset;
     CustomOptional<FSR4Model, NoDefault> Fsr4Model;
     CustomOptional<bool> Fsr4EnableWatermark { false };
     CustomOptional<bool, SoftDefault> Fsr4DoNotLoadAmdxc64 { false };
 
-    // FSR Common
+                 
     CustomOptional<float> FsrVerticalFov { 60.0f };
-    CustomOptional<float> FsrHorizontalFov { 0.0f }; // off by default
+    CustomOptional<float> FsrHorizontalFov { 0.0f };                  
     CustomOptional<float> FsrCameraNear { 0.1f };
     CustomOptional<float> FsrCameraFar { 100000.0f };
     CustomOptional<bool, SoftDefault> FsrUseFsrInputValues { true };
 
-    // Arm ASR
-    CustomOptional<int32_t> AsrShaderQuality { 1 }; // 1 Quality, 2 Balanced, 3 Performance, 4 Ultra Performance
-
-    // Snapdragon GSR
-    CustomOptional<bool> Sgsr1EdgeDirection { true };
-
-    // Arm NSS
-    CustomOptional<bool> NssJitterFlipX { true };
-    CustomOptional<bool> NssJitterFlipY { true };
-
-    // dx11wdx12
+                
     CustomOptional<bool> Dx11DelayedInit { false };
     CustomOptional<bool, SoftDefault> DontUseNTShared { true };
 
-    // vulkanwdx12
+                  
     CustomOptional<bool> VulkanUseCopyForInputs { false };
     CustomOptional<bool> VulkanUseCopyForOutput { false };
 
-    // NVAPI Override
+                     
     CustomOptional<bool> DisableFlipMetering { false };
     CustomOptional<bool> DisableOTA { false };
 
-    // Spoofing
+               
     CustomOptional<bool, SoftDefault> DxgiSpoofing { true };
     CustomOptional<bool> DxgiFactoryWrapping { false };
     CustomOptional<bool, SoftDefault> StreamlineSpoofing { true };
-    CustomOptional<std::string, NoDefault> DxgiBlacklist; // disabled by default
-    CustomOptional<int, NoDefault> DxgiVRAM;              // disabled by default
+    CustomOptional<std::string, NoDefault> DxgiBlacklist;                       
+    CustomOptional<int, NoDefault> DxgiVRAM;                                    
     CustomOptional<bool, SoftDefault> VulkanSpoofing { false };
     CustomOptional<bool, SoftDefault> VulkanExtensionSpoofing { false };
-    CustomOptional<int, NoDefault> VulkanVRAM; // disabled by default
+    CustomOptional<int, NoDefault> VulkanVRAM;                       
     CustomOptional<bool> SpoofHAGS { false };
     CustomOptional<bool> SpoofFeatureLevel { false };
     CustomOptional<uint32_t> SpoofedVendorId { VendorId::Nvidia };
@@ -650,7 +656,7 @@ class Config
     CustomOptional<bool> SpoofUser32 { false };
     CustomOptional<std::wstring> SpoofedDriver { L"32.0.15.9155" };
 
-    // Plugins
+              
     CustomOptional<std::wstring, NoDefault> PluginPath;
     CustomOptional<bool> LoadSpecialK { false };
     CustomOptional<bool> LoadReShade { false };
@@ -658,7 +664,7 @@ class Config
     CustomOptional<bool> LoadAsiPlugins { false };
     CustomOptional<int> LateAsiPluginsDelay { 30 };
 
-    // Frame Generation
+                       
     CustomOptional<FGInput> FGInput { FGInput::NoFG };
     CustomOptional<FGOutput> FGOutput { FGOutput::NoFG };
     CustomOptional<FGNvngxReplacement> FGNvngxReplacement { FGNvngxReplacement::Nukems };
@@ -678,17 +684,16 @@ class Config
     CustomOptional<bool> FGModifySCIndex { false };
     CustomOptional<float> FGHudCutoff { 0.0f };
     CustomOptional<FrameTimeSource> FTInput { FrameTimeSource::Input };
-    CustomOptional<bool> FGReprojectionEnabled { false }; // WIP Not saved or loaded
+    CustomOptional<bool> FGReprojectionEnabled { false };                           
 
-    // OptiFG
-    // Unset (auto) follows the game's DLSSG state when FG Input is DLSSG, use IsFGEnabled() to read
+             
+                                                                                                    
     CustomOptional<bool, SoftDefault> FGEnabled { false };
     CustomOptional<bool> FGUseMutexForSwapchain { true };
     CustomOptional<bool> FGMakeMVCopy { true };
     CustomOptional<bool> FGMakeDepthCopy { true };
     CustomOptional<bool> FGResourceFlip { false };
     CustomOptional<bool> FGResourceFlipOffset { false };
-    CustomOptional<bool> FGHudlessFlip { false };
     CustomOptional<bool, SoftDefault> FGAlwaysCaptureFSRFGSwapchain { false };
 
     CustomOptional<int, NoDefault> FGRectLeft;
@@ -696,7 +701,7 @@ class Config
     CustomOptional<int, NoDefault> FGRectWidth;
     CustomOptional<int, NoDefault> FGRectHeight;
 
-    // OptiFG - Hudfix
+                      
     CustomOptional<bool, SoftDefault> FGDisableHUDFix { false };
     CustomOptional<bool> FGHUDFix { false };
     CustomOptional<int> FGHUDLimit { 1 };
@@ -717,16 +722,18 @@ class Config
     CustomOptional<bool> FGHudfixDisableSCR { true };
     CustomOptional<bool> FGHudfixDisableSGR { true };
 
-    // OptiFG - Resource Tracking
+                                 
     CustomOptional<bool> FGAlwaysTrackHeaps { false };
     CustomOptional<bool> FGResourceBlocking { false };
     CustomOptional<bool> FGUseShards { false };
 
-    // OptiFG - DLSS-D Depth scale
+                                  
     CustomOptional<bool> FGEnableDepthScale { false };
     CustomOptional<float> FGDepthScaleMax { 10000.0f };
 
-    // FSR-FG
+             
+                                                                  
+                                                            
     CustomOptional<bool> FGDebugView { false };
     CustomOptional<bool> FGDebugResetLines { false };
     CustomOptional<bool> FGDebugTearLines { false };
@@ -743,18 +750,16 @@ class Config
     CustomOptional<bool> FSRFGSkipConfigForHudless { false };
     CustomOptional<bool> FSRFGSkipDispatchForHudless { false };
     CustomOptional<bool> FSRFGEnableWatermark { false };
-    // Custom FFX FG name (misc/CustomProviders.h) used by FSR FG, empty for the regular one
-    CustomOptional<std::string, NoDefault> FSRFGProvider;
 
-    // XeFG
+           
     CustomOptional<bool> FGXeFGIgnoreInitChecks { false };
     CustomOptional<int> FGXeFGInterpolationCount { 1 };
-    CustomOptional<bool> FGXeFGDynamicMFG { false };          // Count picked up to FGXeFGInterpolationCount
-    CustomOptional<float> FGXeFGFramerateTargetDMFG { 0.0f }; // 0 = the FPS limit, else just under the refresh rate
-    CustomOptional<int> FGXeFGRoundingDMFG { 1 };             // 0 at most, 1 around, 2 at least the target
-    CustomOptional<bool> FGXeFGDynamicAllow1X { true };       // Dynamic MFG may turn frame generation off (1X)
-    CustomOptional<bool> FGXeFGTargetAsCapDMFG { false };     // The Dynamic MFG target is also the FPS limit
-    CustomOptional<int, NoDefault> FGXeFGOverrideInterpolationCount; // Game's own XeFG (XeFG input), 0 = off
+    CustomOptional<bool> FGXeFGDynamicMFG { false };                                                        
+    CustomOptional<float> FGXeFGFramerateTargetDMFG { 0.0f };                                                       
+    CustomOptional<int> FGXeFGRoundingDMFG { 1 };                                                          
+    CustomOptional<bool> FGXeFGDynamicAllow1X { true };                                                        
+    CustomOptional<bool> FGXeFGTargetAsCapDMFG { false };                                                    
+    CustomOptional<int, NoDefault> FGXeFGOverrideInterpolationCount;                                         
     CustomOptional<bool> FGXeFGUIComposition { false };
     CustomOptional<bool> FGXeFGDepthInverted { true };
     CustomOptional<bool> FGXeFGJitteredMV { false };
@@ -762,34 +767,33 @@ class Config
     CustomOptional<bool> FGXeFGDebugView { false };
     CustomOptional<bool, SoftDefault> FGXeFGForceBorderless { false };
 
-    // DLSSG
-    CustomOptional<int> FGDLSSGInterpolationCount { 1 }; // For Opti's own SL instance
+            
+    CustomOptional<int> FGDLSSGInterpolationCount { 1 };                              
     CustomOptional<bool> FGDLSSGUseGamesReflexMarkers { true };
     CustomOptional<int, NoDefault>
-        FGDLSSGOverrideInterpolationCount; // For overriding game's value sent to SL, could be Nvngx FG, could be noFG
-                                           // but someone just uses real DLSSG
-    CustomOptional<bool> FGDLSSGOverrideForceDMFG { false };   // Overrides game's DLSSG mode to Dynamic
-    CustomOptional<bool> FGDLSSGForceDMFG { false };           // Overrides Opti's DLSSG mode to Dynamic
-    CustomOptional<float> FGDLSSGFramerateTargetDMFG { 0.0f }; // 0.0 means auto-detects the display refresh rate
+        FGDLSSGOverrideInterpolationCount;                                                                            
+                                                                              
+    CustomOptional<bool> FGDLSSGOverrideForceDMFG { false };                                            
+    CustomOptional<bool> FGDLSSGForceDMFG { false };                                                    
+    CustomOptional<float> FGDLSSGFramerateTargetDMFG { 0.0f };                                                   
 
-    // Flip Meter
-    CustomOptional<int> FGFlipMeterInterpolationCount { 1 };
-    // Reprojection
+                   
     CustomOptional<ReprojectionFill> ReprojectionFillMode { ReprojectionFill::Dithering };
     CustomOptional<float> ReprojectionDepthCutoff { 0.1f };
     CustomOptional<uint32_t> ReprojectionCutoffExpand { 1 };
     CustomOptional<bool> ReprojectionLateLatch { true };
     CustomOptional<bool> ReprojectionDirectionCache { true };
-    CustomOptional<bool> ReprojectionParallaxAuto { true };   // estimated from the motion vectors
-    CustomOptional<float> ReprojectionParallaxScale { 0.0f }; // when not auto, 0 = rotation only
+    CustomOptional<bool> ReprojectionParallaxAuto { true };                                       
+    CustomOptional<float> ReprojectionParallaxScale { 0.0f };                                    
     CustomOptional<bool> ReprojectionThirdPersonDetection { true };
 
-    // As per
-    // https://github.com/artur-graniszewski/dlss-enabler-main/blob/a92464d468eb0d91ae17befa66c6bf6229f20b9f/Utils/DlssgProxy.cpp#L1033
-    CustomOptional<uint32_t> NvngxFGDispatchFlags { 0x10000000 }; // IGNORE_UI_TEXTURE
+             
+                                                                                                                                       
+    CustomOptional<uint32_t> NvngxFGDispatchFlags { 0x10000000 };                     
     CustomOptional<bool> NvngxFGShowDebug { false };
+    CustomOptional<bool> NvngxFGDisableHudless { false };
 
-    // fakenvapi
+                
     CustomOptional<bool, SoftDefault> UseFakenvapi { true };
     CustomOptional<bool> ForceXeLL { false };
     CustomOptional<bool> FN_ForceLatencyFlex { false };
@@ -798,7 +802,7 @@ class Config
     CustomOptional<LowLatencyInput> LowLatencyInput { LowLatencyInput::Auto };
     CustomOptional<LowLatencyMode> LowLatencyOutput { LowLatencyMode::Auto };
 
-    // Inputs
+             
     CustomOptional<bool> EnableDlssInputs { true };
     CustomOptional<bool> EnableXeSSInputs { true };
     CustomOptional<bool, SoftDefault> UseFsr2Inputs { true };
@@ -813,36 +817,29 @@ class Config
     CustomOptional<bool, SoftDefault> EnableFsr3Inputs { true };
     CustomOptional<bool, SoftDefault> EnableFfxInputs { true };
 
-    // Framerate
+                
     CustomOptional<float> FramerateLimit { 0.0f };
 
-    // HDR
+          
     CustomOptional<bool> ForceHDR { false };
     CustomOptional<bool> UseHDR10 { false };
     CustomOptional<bool> SkipColorSpace { false };
 
-    // V-Sync
+             
     CustomOptional<bool, SoftDefault> OverrideVsync { false };
     CustomOptional<bool, NoDefault> ForceVsync;
     CustomOptional<UINT> VsyncInterval { 0 };
-    CustomOptional<int, NoDefault> VulkanPresentMode; // VkPresentModeKHR
 
-    // Old configs for compat reasons
+                                     
     CustomOptional<bool, NoDefault> _DONTUSE_Fsr4ForceEnableInt8;
 
     bool LoadFromPath(const wchar_t* InPath);
     bool SaveIni();
     bool SaveXeFG();
 
-    // Keys that aren't OptiScaler options (plugin settings), kept in the ini as they are
-    std::optional<std::string> GetRawValue(const char* section, const char* key);
-    void SetRawValue(const char* section, const char* key, const char* value);
-    void DeleteRawValue(const char* section, const char* key);
-    bool SaveRawValues();
-
     void CheckUpscalerFiles();
 
-    // FG on/off and interpolation count, following the game's DLSSG state when FGEnabled is unset
+                                                                                                  
     static bool FGCanFollowGame();
     bool FGFollowsGame() const;
     bool IsFGEnabled() const;
@@ -850,13 +847,13 @@ class Config
 
     std::vector<std::string> GetConfigLog();
 
-    // The FPS overlay's settings that differ from the defaults as a code, to keep them outside the ini and share
-    // them without a file
+                                                                                                                 
+                          
     std::string ExportOverlaySettings();
     bool ImportOverlaySettings(std::string_view code);
 
-    // A code's settings as text, also a preset: Key=Value separated by ';', keys without the FpsOverlay prefix.
-    // What it doesn't list goes back to the default.
+                                                                                                                
+                                                     
     bool ApplyOverlaySettings(std::string_view text);
 
     static Config* Instance();
@@ -868,7 +865,7 @@ class Config
     std::filesystem::path absoluteFileName;
     std::wstring fileName = L"OptiScaler.ini";
 
-    // Ini sections aren't case sensitive, the folder names neither
+                                                                   
     struct NoCaseLess
     {
         bool operator()(const std::string& a, const std::string& b) const { return _stricmp(a.c_str(), b.c_str()) < 0; }
@@ -879,7 +876,7 @@ class Config
 
     bool Reload(std::filesystem::path iniPath);
 
-    // The FPS overlay's keys of the Menu section: read when loading the ini, or assigned for a pasted code
+                                                                                                           
     void ReadOverlaySettings(bool assign);
     void WriteOverlaySettings();
 

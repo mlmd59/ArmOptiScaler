@@ -135,7 +135,7 @@ bool isSignedByNVIDIA(const wchar_t* pathToFile)
 {
     bool valid = false;
 
-    // Now let's make sure this is actually signed by NVIDIA
+                                                            
 
     DWORD dwEncoding, dwContentType, dwFormatType;
     HCERTSTORE hStore = NULL;
@@ -145,7 +145,7 @@ bool isSignedByNVIDIA(const wchar_t* pathToFile)
     
     if (!pfnCertOpenStore)
     {
-        // We only support Win10+ so we can search for module in system32 directly
+                                                                                  
         auto hModCrypt32 = LoadLibraryExW(L"crypt32.dll", NULL, LOAD_LIBRARY_SEARCH_SYSTEM32);
         if (!hModCrypt32 ||
             !GetProc(hModCrypt32, "CryptMsgClose", pfnCryptMsgClose) ||
@@ -163,7 +163,7 @@ bool isSignedByNVIDIA(const wchar_t* pathToFile)
         }
     }
 
-    // Get message handle and store handle from the signed file.
+                                                                
     auto bResult = pfnCryptQueryObject(CERT_QUERY_OBJECT_FILE,
         pathToFile,
         CERT_QUERY_CONTENT_FLAG_PKCS7_SIGNED_EMBED,
@@ -180,7 +180,7 @@ bool isSignedByNVIDIA(const wchar_t* pathToFile)
         return false;
     }
 
-    // Get signer information size.
+                                   
     bResult = pfnCryptMsgGetParam(hMsg,
         CMSG_SIGNER_INFO_PARAM,
         0,
@@ -191,14 +191,14 @@ bool isSignedByNVIDIA(const wchar_t* pathToFile)
         return false;
     }
 
-    // Allocate memory for signer information.
+                                              
     pSignerInfo = (PCMSG_SIGNER_INFO)LocalAlloc(LPTR, dwSignerInfo);
     if (!pSignerInfo)
     {
         return false;
     }
 
-    // Get Signer Information.
+                              
     bResult = pfnCryptMsgGetParam(hMsg,
         CMSG_SIGNER_INFO_PARAM,
         0,
@@ -210,7 +210,7 @@ bool isSignedByNVIDIA(const wchar_t* pathToFile)
         return false;
     }
 
-    // Look for nested signature
+                                
     constexpr const char* kOID_NESTED_SIGNATURE = "1.3.6.1.4.1.311.2.4.1";
     for (DWORD i = 0; i < pSignerInfo->UnauthAttrs.cAttr; i++)
     {
@@ -244,7 +244,7 @@ bool isSignedByNVIDIA(const wchar_t* pathToFile)
                                 CERT_INFO CertInfo{};
                                 PCCERT_CONTEXT pCertContext = NULL;
 
-                                // Search for the signer certificate in the temporary certificate store.
+                                                                                                        
                                 CertInfo.Issuer = pSignerInfo2->Issuer;
                                 CertInfo.SerialNumber = pSignerInfo2->SerialNumber;
                                 pCertContext = pfnCertFindCertificateInStore(hStore2,
@@ -325,16 +325,16 @@ bool isSignedByNVIDIA(const wchar_t* pathToFile)
     return valid;
 }
 
-//! See https://docs.microsoft.com/en-us/windows/win32/seccrypto/example-c-program--verifying-the-signature-of-a-pe-file
-//! 
-//! IMPORTANT: Always pass in the FULL PATH to the file, relative paths are NOT allowed!
+                                                                                                                        
+    
+                                                                                        
 bool verifyEmbeddedSignature(const wchar_t* pathToFile)
 {
     bool valid = true;
 
     LONG lStatus = {};
 
-    // Initialize the WINTRUST_FILE_INFO structure.
+                                                   
 
     WINTRUST_FILE_INFO FileData;
     memset(&FileData, 0, sizeof(FileData));
@@ -345,7 +345,7 @@ bool verifyEmbeddedSignature(const wchar_t* pathToFile)
 
     if (!pfnWinVerifyTrust)
     {
-        // We only support Win10+ so we can search for module in system32 directly
+                                                                                  
         auto hModWintrust = LoadLibraryExW(L"wintrust.dll", NULL, LOAD_LIBRARY_SEARCH_SYSTEM32);
         if (!hModWintrust || !GetProc(hModWintrust, "WinVerifyTrust", pfnWinVerifyTrust))
         {
@@ -353,60 +353,60 @@ bool verifyEmbeddedSignature(const wchar_t* pathToFile)
         }
     }
 
-    /*
-    WVTPolicyGUID specifies the policy to apply on the file
-    WINTRUST_ACTION_GENERIC_VERIFY_V2 policy checks:
+      
+                                                           
+                                                    
 
-    1) The certificate used to sign the file chains up to a root
-    certificate located in the trusted root certificate store. This
-    implies that the identity of the publisher has been verified by
-    a certification authority.
+                                                                
+                                                                   
+                                                                   
+                              
 
-    2) In cases where user interface is displayed (which this example
-    does not do), WinVerifyTrust will check for whether the
-    end entity certificate is stored in the trusted publisher store,
-    implying that the user trusts content from this publisher.
+                                                                     
+                                                           
+                                                                    
+                                                              
 
-    3) The end entity certificate has sufficient permission to sign
-    code, as indicated by the presence of a code signing EKU or no
-    EKU.
-    */
+                                                                   
+                                                                  
+        
+      
 
     GUID WVTPolicyGUID = WINTRUST_ACTION_GENERIC_VERIFY_V2;
     WINTRUST_DATA WinTrustData;
 
-    // Initialize the WinVerifyTrust input data structure.
+                                                          
 
-    // Default all fields to 0.
+                               
     memset(&WinTrustData, 0, sizeof(WinTrustData));
 
     WinTrustData.cbStruct = sizeof(WinTrustData);
-    // Use default code signing EKU.
+                                    
     WinTrustData.pPolicyCallbackData = NULL;
-    // No data to pass to SIP.
+                              
     WinTrustData.pSIPClientData = NULL;
-    // Disable WVT UI.
+                      
     WinTrustData.dwUIChoice = WTD_UI_NONE;
-    // No revocation checking.
+                              
     WinTrustData.fdwRevocationChecks = WTD_REVOKE_NONE;
-    // Verify an embedded signature on a file.
+                                              
     WinTrustData.dwUnionChoice = WTD_CHOICE_FILE;
-    // Verify action.
+                     
     WinTrustData.dwStateAction = WTD_STATEACTION_VERIFY;
-    // Verification sets this value.
+                                    
     WinTrustData.hWVTStateData = NULL;
-    // Not used.
+                
     WinTrustData.pwszURLReference = NULL;
-    // This is not applicable if there is no UI because it changes 
-    // the UI to accommodate running applications instead of 
-    // installing applications.
+                                                                   
+                                                             
+                               
     WinTrustData.dwUIContext = 0;
-    // Set pFile.
+                 
     WinTrustData.pFile = &FileData;
 
-    // First verify the primary signature (index 0) to determine how many secondary signatures
-    // are present. We use WSS_VERIFY_SPECIFIC and dwIndex to do this, also setting 
-    // WSS_GET_SECONDARY_SIG_COUNT to have the number of secondary signatures returned.
+                                                                                              
+                                                                                    
+                                                                                       
     WINTRUST_SIGNATURE_SETTINGS SignatureSettings = {};
     CERT_STRONG_SIGN_PARA StrongSigPolicy = {};
     SignatureSettings.cbStruct = sizeof(WINTRUST_SIGNATURE_SETTINGS);
@@ -419,10 +419,10 @@ bool verifyEmbeddedSignature(const wchar_t* pathToFile)
     StrongSigPolicy.pszOID = (LPSTR)szOID_CERT_STRONG_SIGN_OS_CURRENT;
     WinTrustData.pSignatureSettings->pCryptoPolicy = &StrongSigPolicy;
 
-    // WinVerifyTrust verifies signatures as specified by the GUID  and Wintrust_Data.
+                                                                                      
     lStatus = pfnWinVerifyTrust(NULL, &WVTPolicyGUID, &WinTrustData);
     
-    // First signature must be validated by the OS
+                                                  
     valid = lStatus == ERROR_SUCCESS;
     if (!valid)
     {
@@ -430,7 +430,7 @@ bool verifyEmbeddedSignature(const wchar_t* pathToFile)
     }
     else
     {
-        // Now there has to be a secondary one
+                                              
         valid &= WinTrustData.pSignatureSettings->cSecondarySigs == 1;
         if (!valid)
         {
@@ -438,7 +438,7 @@ bool verifyEmbeddedSignature(const wchar_t* pathToFile)
         }
         else
         {
-            // The secondary signature must be from NVIDIA
+                                                          
             valid &= isSignedByNVIDIA(pathToFile);
             if (valid)
             {
@@ -451,7 +451,7 @@ bool verifyEmbeddedSignature(const wchar_t* pathToFile)
         }
     }
 
-    // Any hWVTStateData must be released by a call with close.
+                                                               
     WinTrustData.dwStateAction = WTD_STATEACTION_CLOSE;
     lStatus = pfnWinVerifyTrust(NULL, &WVTPolicyGUID, &WinTrustData);
 

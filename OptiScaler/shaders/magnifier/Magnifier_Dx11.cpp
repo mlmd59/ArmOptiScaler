@@ -54,7 +54,7 @@ bool Magnifier_Dx11::Dispatch(ID3D11Device* InDevice, ID3D11DeviceContext* InCon
     memcpy(mappedResource.pData, &constants, sizeof(constants));
     InContext->Unmap(_constantBuffer, 0);
 
-    // Set the compute shader and resources
+                                           
     InContext->CSSetShader(_computeShader, nullptr, 0);
     InContext->CSSetConstantBuffers(0, 1, &_constantBuffer);
     InContext->CSSetShaderResources(0, 1, &_srvInput);
@@ -71,7 +71,7 @@ bool Magnifier_Dx11::Dispatch(ID3D11Device* InDevice, ID3D11DeviceContext* InCon
 
     InContext->Dispatch(dispatchWidth, dispatchHeight, 1);
 
-    // Unbind resources
+                       
     ID3D11UnorderedAccessView* nullUAV = nullptr;
     InContext->CSSetUnorderedAccessViews(0, 1, &nullUAV, nullptr);
     ID3D11ShaderResourceView* nullSRV = nullptr;
@@ -99,7 +99,7 @@ Magnifier_Dx11::Magnifier_Dx11(std::string InName, ID3D11Device* InDevice) : Sha
         return;
     }
 
-    // CBV
+          
     D3D11_BUFFER_DESC cbDesc = {};
     cbDesc.Usage = D3D11_USAGE_DYNAMIC;
     cbDesc.ByteWidth = sizeof(InternalMagnifierParams);

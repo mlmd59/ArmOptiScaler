@@ -29,28 +29,28 @@ static_assert(std::numeric_limits<std::underlying_type_t<HwGeneration>>::max() >
                   static_cast<std::underlying_type_t<HwGeneration>>(HwGeneration::kTotalHwGenerations),
               "HwGeneration exceeds range of underlying type");
 
-// If this happens we need to consider changing the underlying type of AsicType to a larger integer type
-// Or removing older ASIC types from the enum if they are no longer relevant.
+                                                                                                        
+                                                                             
 static_assert(std::numeric_limits<std::underlying_type_t<AsicType>>::max() >=
                   static_cast<std::underlying_type_t<AsicType>>(AsicType::kTotalAsics),
               "AsicType exceeds range of underlying type");
 
-/// Check if the hardware generation is an AMD generation.
-///
-/// @param [in] gen Hardware generation
-///
-/// @return True if the hardware generation is an AMD generation
+                                                          
+   
+                                       
+   
+                                                                
 [[nodiscard]] constexpr bool IsAmdGeneration(const HwGeneration gen) noexcept
 {
     return gen >= HwGeneration::kFirstAmd && gen < HwGeneration::kTotalHwGenerations;
 }
 
-/// Sorting function for CardInfo, sorts by device ID first, then by revision ID.
-///
-/// @param [in] a First CardInfo to compare.
-/// @param [in] b Second CardInfo to compare.
-///
-/// @return True if a should come before b in sorted order, false otherwise.
+                                                                                 
+   
+                                            
+                                             
+   
+                                                                            
 [[nodiscard]] constexpr bool SortCardInfo(const CardInfo& a, const CardInfo& b) noexcept
 {
     if (a.device_id != b.device_id)
@@ -60,8 +60,8 @@ static_assert(std::numeric_limits<std::underlying_type_t<AsicType>>::max() >=
     return a.revision_id < b.revision_id;
 }
 
-// The card info table is sorted by device ID for faster lookup.
-// Sorting is handled at compile time, so it doesn't affect runtime performance and makes adding new devices easier.
+                                                                
+                                                                                                                    
 static constexpr auto kAmdCardInfo = []() consteval
 {
     using enum AsicType;
@@ -797,8 +797,7 @@ static constexpr auto kAmdCardInfo = []() consteval
           "AMD Radeon(TM) Navi Graphics Custom Made for Magic Leap" },
         { kGfx10_3_3, 0x163F, 0xE1, kGfx10_3, true, "gfx1033",
           "AMD Radeon(TM) Navi Graphics Custom Made for Magic Leap" },
-        { kGfx10_3_3, 0x163F, 0xAF, kGfx10_3, true, "gfx1033", "AMD Custom GPU 0405" },
-        { kGfx10_3_3, 0x1435, 0xAE, kGfx10_3, true, "gfx1033", "AMD Custom GPU 0932" },
+        { kGfx10_3_3, 0x163F, 0xAF, kGfx10_3, true, "gfx1033", "AMD Radeon(TM) Graphics" },
 
         { kGfx10_3_4, 0x7420, 0x00, kGfx10_3, false, "gfx1034", "AMD Radeon(TM) Graphics" },
         { kGfx10_3_4, 0x7422, 0x00, kGfx10_3, false, "gfx1034", "AMD Radeon PRO W6400" },
@@ -1215,17 +1214,6 @@ static constexpr auto kAmdCardInfo = []() consteval
         { kGfx11_5_1, 0x1586, 0xE2, kGfx11_5, true, "gfx1151", "AMD Radeon(TM) 8050S Graphics" },
         { kGfx11_5_1, 0x1586, 0xE3, kGfx11_5, true, "gfx1151", "AMD Radeon(TM) 8050S Graphics" },
 
-        {kGfx11_5_1, 0x1586, 0xCA, kGfx11_5, true, "gfx1151", "AMD Radeon(TM) 8065S Graphics"},
-        {kGfx11_5_1, 0x1586, 0xCB, kGfx11_5, true, "gfx1151", "AMD Radeon(TM) 8060S Graphics"},
-        {kGfx11_5_1, 0x1586, 0xCC, kGfx11_5, true, "gfx1151", "AMD Radeon(TM) 8050S Graphics"},
-        {kGfx11_5_1, 0x1586, 0xCD, kGfx11_5, true, "gfx1151", "AMD Radeon(TM) 8060S Graphics"},
-        {kGfx11_5_1, 0x1586, 0xCE, kGfx11_5, true, "gfx1151", "AMD Radeon(TM) 8050S Graphics"},
-        {kGfx11_5_1, 0x1586, 0xCF, kGfx11_5, true, "gfx1151", "AMD Radeon(TM) 8040S Graphics"},
-        {kGfx11_5_1, 0x1586, 0xDA, kGfx11_5, true, "gfx1151", "AMD Radeon(TM) 8065S Graphics"},
-        {kGfx11_5_1, 0x1586, 0xDB, kGfx11_5, true, "gfx1151", "AMD Radeon(TM) 8050S Graphics"},
-        {kGfx11_5_1, 0x1586, 0xDC, kGfx11_5, true, "gfx1151", "AMD Radeon(TM) 8050S Graphics"},
-        {kGfx11_5_1, 0x1586, 0xDD, kGfx11_5, true, "gfx1151", "AMD Radeon(TM) 8040S Graphics"},
-
         { kGfx11_5_2, 0x1114, 0x00, kGfx11_5, true, "gfx1152", "AMD Radeon(TM) Graphics" },
         { kGfx11_5_2, 0x1114, 0xC1, kGfx11_5, true, "gfx1152", "AMD Radeon(TM) Graphics" },
         { kGfx11_5_2, 0x1114, 0xC2, kGfx11_5, true, "gfx1152", "AMD Radeon(TM) 860M Graphics" },
@@ -1295,7 +1283,7 @@ static constexpr auto kAmdCardInfo = []() consteval
 
     });
 
-    // Sort devices based on device ID, then based on revision ID.
+                                                                  
     std::ranges::sort(devices, SortCardInfo);
 
     return devices;
@@ -1306,9 +1294,9 @@ static constexpr auto kAmdCardInfo = []() consteval
     using device_info::kAmdVendorId;
     using device_info::kRevisionIdAny;
 
-    // Currently everything in device_info is AMD, so if the vendor ID doesn't match AMD's vendor ID, we won't find the
-    // device in our table and can just return std::nullopt right away. If we ever add non-AMD devices to device_info,
-    // we can revisit whether this early check is still appropriate.
+                                                                                                                       
+                                                                                                                      
+                                                                    
     if (desc.vendor_id != kAmdVendorId)
     {
         return std::nullopt;
@@ -1325,8 +1313,8 @@ static constexpr auto kAmdCardInfo = []() consteval
     static_assert([]() consteval { return std::ranges::is_sorted(kAmdCardInfo, SortCardInfo); }(),
                   "kAmdCardInfo is not sorted by device / revision ID!");
 
-    // This static assert depends on the fact that kAmdCardInfo is sorted by device ID then revision ID,
-    // so that duplicate device/revision ID pairs would be adjacent to each other.
+                                                                                                        
+                                                                                  
     constexpr auto kFirstDuplicateIndex = []() consteval -> size_t
     {
         for (size_t i = 1; i < kAmdCardInfo.size(); ++i)
@@ -1337,15 +1325,15 @@ static constexpr auto kAmdCardInfo = []() consteval
                 return i;
             }
         }
-        return 0; // 0 means no duplicate found.
+        return 0;                               
     }();
 
-    // If this fails, check kDuplicateDeviceId and kDuplicateRevisionId in compiler output.
+                                                                                           
     static_assert(kFirstDuplicateIndex == 0, "kAmdCardInfo contains duplicate device ID and revision ID pairs! "
                                              "Inspect kDuplicateDeviceId and kDuplicateRevisionId constexpr variables "
                                              "in the compiler error output to identify the duplicate entry.");
 
-    // Hover over or inspect these values to find the offending entry.
+                                                                      
     constexpr std::optional<uint32_t> kDuplicateDeviceId =
         kFirstDuplicateIndex != 0 ? std::optional<uint32_t> { kAmdCardInfo[kFirstDuplicateIndex].device_id }
                                   : std::nullopt;
@@ -1369,7 +1357,7 @@ static constexpr auto kAmdCardInfo = []() consteval
         { return std::ranges::none_of(kAmdCardInfo, [](const CardInfo& card) { return card.device_id == 0; }); }(),
         "Device ID 0 is reserved for unknown devices and cannot be used in kAmdCardInfo!");
 
-    // Binary search by device_id (kAmdCardInfo is sorted by device_id).
+                                                                        
     const auto device_id_range =
         std::ranges::equal_range(kAmdCardInfo, desc.device_id, std::less {}, &CardInfo::device_id);
     if (device_id_range.begin() == device_id_range.end())
@@ -1377,14 +1365,14 @@ static constexpr auto kAmdCardInfo = []() consteval
         return std::nullopt;
     }
 
-    // If revision is "any" then return the first entry for that device_id.
+                                                                           
     if (desc.revision_id == kRevisionIdAny)
     {
         return *device_id_range.begin();
     }
 
-    // Binary search by revision_id within the device_id range (kAmdCardInfo is sorted by revision_id within each
-    // device_id).
+                                                                                                                 
+                  
     const auto revision_id_range =
         std::ranges::equal_range(device_id_range, desc.revision_id, std::less {}, &CardInfo::revision_id);
     if (revision_id_range.begin() == revision_id_range.end())
@@ -1395,95 +1383,95 @@ static constexpr auto kAmdCardInfo = []() consteval
     return *revision_id_range.begin();
 }
 
-// C++23 allows static constexpr locals inside constexpr functions.
-// When the project moves to C++23, kUnknownVgprsPerSIMD and kDeviceInfo can
-// move back inside GetDeviceInfoForAsicType to reduce their scope, since they are only used by that function.
+                                                                   
+                                                                            
+                                                                                                              
 #if __cplusplus >= 202302L
 #warning "C++23 detected: move kDeviceInfo and kUnknownVgprsPerSIMD inside GetDeviceInfoForAsicType"
 #endif
 
-// GPUs older than GFX10 have an unknown number of VGPRs per SIMD.
+                                                                  
 constexpr uint16_t kUnknownVgprsPerSIMD = 0;
 
-/// Device info for AMD GPUs, indexed by AsicType enum values.
+                                                              
 static constexpr auto kDeviceInfo = std::to_array<DeviceInfo>({
-    { 2, 10, 1, 8, 2, 64, 2, 28, 4, kUnknownVgprsPerSIMD },  // kTahitiPro
-    { 2, 10, 1, 8, 2, 64, 2, 32, 4, kUnknownVgprsPerSIMD },  // kTahitiXt
-    { 2, 10, 1, 8, 2, 64, 2, 16, 4, kUnknownVgprsPerSIMD },  // kPitcairnPro
-    { 2, 10, 1, 8, 2, 64, 2, 20, 4, kUnknownVgprsPerSIMD },  // kPitcairnXt
-    { 1, 10, 1, 8, 1, 64, 2, 8, 4, kUnknownVgprsPerSIMD },   // kCapeVerdePro
-    { 1, 10, 1, 8, 1, 64, 2, 10, 4, kUnknownVgprsPerSIMD },  // kCapeVerdeXt
-    { 1, 10, 1, 8, 1, 64, 1, 6, 4, kUnknownVgprsPerSIMD },   // kOland
-    { 1, 10, 1, 8, 1, 64, 1, 5, 4, kUnknownVgprsPerSIMD },   // kHainan
-    { 2, 10, 1, 8, 2, 64, 1, 14, 4, kUnknownVgprsPerSIMD },  // kBonaire
-    { 4, 10, 1, 8, 4, 64, 1, 44, 4, kUnknownVgprsPerSIMD },  // kHawaii
-    { 1, 10, 1, 8, 1, 64, 1, 2, 4, kUnknownVgprsPerSIMD },   // kKalindi
-    { 1, 10, 1, 8, 1, 64, 1, 8, 4, kUnknownVgprsPerSIMD },   // kSpectre
-    { 1, 10, 1, 8, 1, 64, 1, 4, 4, kUnknownVgprsPerSIMD },   // kSpectreSl
-    { 1, 10, 1, 8, 1, 64, 1, 6, 4, kUnknownVgprsPerSIMD },   // kSpectreLite
-    { 1, 10, 1, 8, 1, 64, 1, 3, 4, kUnknownVgprsPerSIMD },   // kSpooky
-    { 1, 10, 1, 8, 1, 64, 1, 6, 4, kUnknownVgprsPerSIMD },   // kIceland
-    { 4, 10, 1, 8, 4, 64, 1, 32, 4, kUnknownVgprsPerSIMD },  // kTonga
-    { 1, 10, 1, 8, 1, 64, 1, 8, 4, kUnknownVgprsPerSIMD },   // kCarrizo
-    { 1, 10, 1, 8, 1, 64, 1, 3, 4, kUnknownVgprsPerSIMD },   // kCarrizo_EM
-    { 4, 10, 1, 8, 4, 64, 1, 64, 4, kUnknownVgprsPerSIMD },  // kFiji
-    { 1, 10, 1, 8, 1, 64, 1, 3, 4, kUnknownVgprsPerSIMD },   // kStoney
-    { 4, 8, 1, 8, 4, 64, 1, 36, 4, kUnknownVgprsPerSIMD },   // kEllesmere
-    { 2, 8, 1, 8, 2, 64, 1, 16, 4, kUnknownVgprsPerSIMD },   // kBaffin
-    { 2, 8, 1, 8, 2, 64, 1, 10, 4, kUnknownVgprsPerSIMD },   // kGfx8_0_4
-    { 4, 8, 1, 8, 4, 64, 1, 24, 4, kUnknownVgprsPerSIMD },   // kVegaM1
-    { 4, 8, 1, 8, 4, 64, 1, 20, 4, kUnknownVgprsPerSIMD },   // kVegaM2
-    { 4, 10, 1, 8, 4, 64, 1, 64, 4, kUnknownVgprsPerSIMD },  // kGfx9_0_0
-    { 1, 10, 1, 8, 1, 64, 1, 11, 4, kUnknownVgprsPerSIMD },  // kGfx9_0_2
-    { 4, 10, 1, 8, 4, 64, 1, 20, 4, kUnknownVgprsPerSIMD },  // kGfx9_0_4
-    { 4, 10, 1, 8, 4, 64, 1, 64, 4, kUnknownVgprsPerSIMD },  // kGfx9_0_6
-    { 1, 10, 1, 8, 1, 64, 1, 8, 4, kUnknownVgprsPerSIMD },   // kGfx9_0_9
-    { 8, 10, 1, 8, 0, 64, 1, 112, 4, kUnknownVgprsPerSIMD }, // kGfx9_0_A
-    { 1, 10, 1, 8, 1, 64, 1, 8, 4, kUnknownVgprsPerSIMD },   // kGfx9_0_C
-    { 4, 10, 1, 8, 0, 64, 1, 40, 4, kUnknownVgprsPerSIMD },  // kGfx9_4_2
-    { 4, 10, 1, 8, 0, 64, 1, 36, 4, kUnknownVgprsPerSIMD },  // kGfx9_5_0
-    { 2, 20, 1, 16, 4, 64, 2, 40, 2, 1024 },                 // kGfx10_1_0
-    { 2, 20, 1, 16, 4, 64, 2, 36, 2, 1024 },                 // kGfx10_1_0Xl
-    { 1, 20, 1, 16, 4, 64, 2, 20, 2, 1024 },                 // kGfx10_1_2
-    { 1, 20, 1, 16, 4, 64, 2, 22, 2, 1024 },                 // kGfx10_1_2X
-    { 1, 20, 1, 16, 4, 64, 2, 24, 2, 1024 },                 // kGfx10_1_2Xt
-    { 2, 20, 1, 16, 4, 64, 2, 40, 2, 1024 },                 // kGfx10_1_1
-    { 3, 16, 1, 16, 4, 64, 2, 60, 2, 1024 },                 // kGfx10_3_0
-    { 4, 16, 1, 16, 4, 64, 2, 72, 2, 1024 },                 // kGfx10_3_0Xt
-    { 4, 16, 1, 16, 4, 64, 2, 80, 2, 1024 },                 // kGfx10_3_0Xtx
-    { 2, 16, 1, 16, 2, 64, 2, 40, 2, 1024 },                 // kGfx10_3_1
-    { 2, 16, 1, 16, 2, 64, 2, 28, 2, 1024 },                 // kGfx10_3_2
-    { 2, 16, 1, 16, 2, 64, 2, 32, 2, 1024 },                 // kGfx10_3_2Xt
-    { 1, 16, 1, 16, 4, 32, 1, 8, 2, 1024 },                  // kGfx10_3_3
-    { 1, 16, 1, 16, 2, 64, 2, 16, 2, 1024 },                 // kGfx10_3_4
-    { 1, 16, 1, 16, 1, 64, 2, 12, 2, 1024 },                 // kGfx10_3_5
-    { 1, 16, 1, 16, 1, 64, 1, 2, 2, 1024 },                  // kGfx10_3_6
-    { 6, 16, 1, 8, 12, 64, 2, 96, 2, 1536 },                 // kGfx11_0_0
-    { 6, 16, 1, 8, 12, 64, 2, 84, 2, 1536 },                 // kGfx11_0_0Xt
-    { 6, 16, 1, 8, 12, 64, 2, 80, 2, 1536 },                 // kGfx11_0_0Gre
-    { 6, 16, 1, 8, 12, 64, 2, 72, 2, 1536 },                 // kGfx11_0_0M
-    { 3, 16, 1, 8, 6, 64, 2, 54, 2, 1536 },                  // kGfx11_0_1
-    { 3, 16, 1, 8, 6, 64, 2, 60, 2, 1536 },                  // kGfx11_0_1Xt
-    { 2, 16, 1, 8, 4, 64, 2, 28, 2, 1024 },                  // kGfx11_0_2
-    { 2, 16, 1, 8, 4, 64, 2, 32, 2, 1024 },                  // kGfx11_0_2Xt
-    { 1, 16, 1, 8, 2, 64, 2, 12, 2, 1024 },                  // kGfx11_0_3
-    { 1, 16, 1, 8, 2, 64, 2, 8, 2, 1024 },                   // kGfx11_0_3A
-    { 1, 16, 1, 8, 1, 64, 1, 4, 2, 1024 },                   // kGfx11_0_3B
-    { 1, 16, 1, 8, 1, 64, 2, 16, 2, 1024 },                  // kGfx11_5_0
-    { 2, 16, 1, 8, 1, 64, 2, 40, 2, 1536 },                  // kGfx11_5_1
-    { 1, 16, 1, 8, 1, 64, 2, 8, 2, 1024 },                   // kGfx11_5_2
-    { 1, 16, 1, 8, 1, 64, 1, 4, 2, 1024 },                   // kGfx11_5_3
-    { 1, 16, 1, 8, 1, 64, 1, 2, 2, 1024 },                   // kGfx11_5_3A
-    { 2, 16, 1, 8, 1, 64, 2, 28, 2, 1536 },                  // kGfx12_0_0
-    { 2, 16, 1, 8, 1, 64, 2, 32, 2, 1536 },                  // kGfx12_0_0Xt
-    { 3, 16, 1, 8, 1, 64, 2, 48, 2, 1536 },                  // kGfx12_0_1Gre
-    { 4, 16, 1, 8, 1, 64, 2, 56, 2, 1536 },                  // kGfx12_0_1
-    { 4, 16, 1, 8, 1, 64, 2, 64, 2, 1536 },                  // kGfx12_0_1Xt
+    { 2, 10, 1, 8, 2, 64, 2, 28, 4, kUnknownVgprsPerSIMD },               
+    { 2, 10, 1, 8, 2, 64, 2, 32, 4, kUnknownVgprsPerSIMD },              
+    { 2, 10, 1, 8, 2, 64, 2, 16, 4, kUnknownVgprsPerSIMD },                 
+    { 2, 10, 1, 8, 2, 64, 2, 20, 4, kUnknownVgprsPerSIMD },                
+    { 1, 10, 1, 8, 1, 64, 2, 8, 4, kUnknownVgprsPerSIMD },                   
+    { 1, 10, 1, 8, 1, 64, 2, 10, 4, kUnknownVgprsPerSIMD },                 
+    { 1, 10, 1, 8, 1, 64, 1, 6, 4, kUnknownVgprsPerSIMD },            
+    { 1, 10, 1, 8, 1, 64, 1, 5, 4, kUnknownVgprsPerSIMD },             
+    { 2, 10, 1, 8, 2, 64, 1, 14, 4, kUnknownVgprsPerSIMD },             
+    { 4, 10, 1, 8, 4, 64, 1, 44, 4, kUnknownVgprsPerSIMD },            
+    { 1, 10, 1, 8, 1, 64, 1, 2, 4, kUnknownVgprsPerSIMD },              
+    { 1, 10, 1, 8, 1, 64, 1, 8, 4, kUnknownVgprsPerSIMD },              
+    { 1, 10, 1, 8, 1, 64, 1, 4, 4, kUnknownVgprsPerSIMD },                
+    { 1, 10, 1, 8, 1, 64, 1, 6, 4, kUnknownVgprsPerSIMD },                  
+    { 1, 10, 1, 8, 1, 64, 1, 3, 4, kUnknownVgprsPerSIMD },             
+    { 1, 10, 1, 8, 1, 64, 1, 6, 4, kUnknownVgprsPerSIMD },              
+    { 4, 10, 1, 8, 4, 64, 1, 32, 4, kUnknownVgprsPerSIMD },           
+    { 1, 10, 1, 8, 1, 64, 1, 8, 4, kUnknownVgprsPerSIMD },              
+    { 1, 10, 1, 8, 1, 64, 1, 3, 4, kUnknownVgprsPerSIMD },                 
+    { 4, 10, 1, 8, 4, 64, 1, 64, 4, kUnknownVgprsPerSIMD },          
+    { 1, 10, 1, 8, 1, 64, 1, 3, 4, kUnknownVgprsPerSIMD },             
+    { 4, 8, 1, 8, 4, 64, 1, 36, 4, kUnknownVgprsPerSIMD },                
+    { 2, 8, 1, 8, 2, 64, 1, 16, 4, kUnknownVgprsPerSIMD },             
+    { 2, 8, 1, 8, 2, 64, 1, 10, 4, kUnknownVgprsPerSIMD },               
+    { 4, 8, 1, 8, 4, 64, 1, 24, 4, kUnknownVgprsPerSIMD },             
+    { 4, 8, 1, 8, 4, 64, 1, 20, 4, kUnknownVgprsPerSIMD },             
+    { 4, 10, 1, 8, 4, 64, 1, 64, 4, kUnknownVgprsPerSIMD },              
+    { 1, 10, 1, 8, 1, 64, 1, 11, 4, kUnknownVgprsPerSIMD },              
+    { 4, 10, 1, 8, 4, 64, 1, 20, 4, kUnknownVgprsPerSIMD },              
+    { 4, 10, 1, 8, 4, 64, 1, 64, 4, kUnknownVgprsPerSIMD },              
+    { 1, 10, 1, 8, 1, 64, 1, 8, 4, kUnknownVgprsPerSIMD },               
+    { 8, 10, 1, 8, 0, 64, 1, 112, 4, kUnknownVgprsPerSIMD },             
+    { 1, 10, 1, 8, 1, 64, 1, 8, 4, kUnknownVgprsPerSIMD },               
+    { 4, 10, 1, 8, 0, 64, 1, 40, 4, kUnknownVgprsPerSIMD },              
+    { 4, 10, 1, 8, 0, 64, 1, 36, 4, kUnknownVgprsPerSIMD },              
+    { 2, 20, 1, 16, 4, 64, 2, 40, 2, 1024 },                              
+    { 2, 20, 1, 16, 4, 64, 2, 36, 2, 1024 },                                
+    { 1, 20, 1, 16, 4, 64, 2, 20, 2, 1024 },                              
+    { 1, 20, 1, 16, 4, 64, 2, 22, 2, 1024 },                               
+    { 1, 20, 1, 16, 4, 64, 2, 24, 2, 1024 },                                
+    { 2, 20, 1, 16, 4, 64, 2, 40, 2, 1024 },                              
+    { 3, 16, 1, 16, 4, 64, 2, 60, 2, 1024 },                              
+    { 4, 16, 1, 16, 4, 64, 2, 72, 2, 1024 },                                
+    { 4, 16, 1, 16, 4, 64, 2, 80, 2, 1024 },                                 
+    { 2, 16, 1, 16, 2, 64, 2, 40, 2, 1024 },                              
+    { 2, 16, 1, 16, 2, 64, 2, 28, 2, 1024 },                              
+    { 2, 16, 1, 16, 2, 64, 2, 32, 2, 1024 },                                
+    { 1, 16, 1, 16, 4, 32, 1, 8, 2, 1024 },                               
+    { 1, 16, 1, 16, 2, 64, 2, 16, 2, 1024 },                              
+    { 1, 16, 1, 16, 1, 64, 2, 12, 2, 1024 },                              
+    { 1, 16, 1, 16, 1, 64, 1, 2, 2, 1024 },                               
+    { 6, 16, 1, 8, 12, 64, 2, 96, 2, 1536 },                              
+    { 6, 16, 1, 8, 12, 64, 2, 84, 2, 1536 },                                
+    { 6, 16, 1, 8, 12, 64, 2, 80, 2, 1536 },                                 
+    { 6, 16, 1, 8, 12, 64, 2, 72, 2, 1536 },                               
+    { 3, 16, 1, 8, 6, 64, 2, 54, 2, 1536 },                               
+    { 3, 16, 1, 8, 6, 64, 2, 60, 2, 1536 },                                 
+    { 2, 16, 1, 8, 4, 64, 2, 28, 2, 1024 },                               
+    { 2, 16, 1, 8, 4, 64, 2, 32, 2, 1024 },                                 
+    { 1, 16, 1, 8, 2, 64, 2, 12, 2, 1024 },                               
+    { 1, 16, 1, 8, 2, 64, 2, 8, 2, 1024 },                                 
+    { 1, 16, 1, 8, 1, 64, 1, 4, 2, 1024 },                                 
+    { 1, 16, 1, 8, 1, 64, 2, 16, 2, 1024 },                               
+    { 2, 16, 1, 8, 1, 64, 2, 40, 2, 1536 },                               
+    { 1, 16, 1, 8, 1, 64, 2, 8, 2, 1024 },                                
+    { 1, 16, 1, 8, 1, 64, 1, 4, 2, 1024 },                                
+    { 1, 16, 1, 8, 1, 64, 1, 2, 2, 1024 },                                 
+    { 2, 16, 1, 8, 1, 64, 2, 28, 2, 1536 },                               
+    { 2, 16, 1, 8, 1, 64, 2, 32, 2, 1536 },                                 
+    { 3, 16, 1, 8, 1, 64, 2, 48, 2, 1536 },                                  
+    { 4, 16, 1, 8, 1, 64, 2, 56, 2, 1536 },                               
+    { 4, 16, 1, 8, 1, 64, 2, 64, 2, 1536 },                                 
 });
 
 [[nodiscard]] constexpr std::optional<DeviceInfo> GetDeviceInfoForAsicType(const AsicType asic_type) noexcept
 {
-    // Ensure array indexing is correct.
+                                        
     using enum AsicType;
     static_assert(static_cast<std::underlying_type_t<AsicType>>(kTahitiPro) == 0);
     static_assert(kDeviceInfo.size() == static_cast<size_t>(kTotalAsics),
@@ -1497,62 +1485,33 @@ static constexpr auto kDeviceInfo = std::to_array<DeviceInfo>({
     return std::nullopt;
 }
 
-static_assert(
-        []() constexpr noexcept {
-            constexpr uint32_t kRevisions[] = {0xCA, 0xCB, 0xCC, 0xCD, 0xCE, 0xCF, 0xDA, 0xDB, 0xDC, 0xDD};
-            for (const uint32_t revision_id : kRevisions)
-            {
-                const auto card_info = GetCardInfoForDevice({device_info::kAmdVendorId, 0x1586, revision_id});
-                if (!card_info.has_value() || card_info->asic_type != device_info::AsicType::kGfx11_5_1 || card_info->generation != kGfx11_5 ||
-                    !card_info->is_apu)
-                {
-                    return false;
-                }
-
-                const auto device_info = GetDeviceInfoForAsicType(card_info->asic_type);
-                if (!device_info.has_value() || device_info->num_cus != 40)
-                {
-                    return false;
-                }
-            }
-            return true;
-        }(),
-        "Device ID 0x1586 (revisions 0xCA-0xCF and 0xDA-0xDD) is not properly supported by GetCardInfoForDevice.");
-
-    [[nodiscard]] constexpr std::optional<uint32_t> GetTotalLdsSizeInBytesImpl(const HwGeneration gen, const uint8_t num_cus) noexcept
+[[nodiscard]] constexpr std::optional<uint32_t> GetTotalLdsSizeInBytesImpl(const HwGeneration gen,
+                                                                           const uint8_t num_cus) noexcept
+{
+                                                
+    if (gen < kGfx9) [[unlikely]]
     {
-        constexpr uint32_t kKiB             = 1024;
-        uint32_t           lds_bytes_per_cu = 0;
-        switch (gen)
-        {
-        case kGfx9:
-        case kGfx10:
-        case kGfx10_3:
-        case kGfx11:
-        case kGfx11_5:
-        case kGfx12:
-        case kCdna:
-        case kCdna2:
-        case kCdna3:
-            lds_bytes_per_cu = 64 * kKiB;
-            break;
-        case kCdna4:
-            lds_bytes_per_cu = 160 * kKiB;
-            break;
-        case kUndefinedGeneration:
-        case kNvidia:
-        case kIntel:
-        case kSouthernIsland:
-        case kSeaIsland:
-        case kVolcanicIsland:
-            [[fallthrough]];
-        [[unlikely]] default:
-            return std::nullopt;
-        }
-        return num_cus * lds_bytes_per_cu;
+        return std::nullopt;
     }
 
-// Compile-time tests — one per HW generation, with an arbitrary CU count of 4.
+    static_assert(kCdna4 < kGfx11_5, "Update this check!");
+    if (gen == kCdna4)
+    {
+        constexpr uint32_t kLdsBytesPerCu = 160 * 1024;
+        return num_cus * kLdsBytesPerCu;
+    }
+
+    static_assert(kGfx11_5 > kGfx12, "Update this check!");
+    if (gen <= kGfx11_5)
+    {
+        constexpr uint32_t kLdsBytesPerCu = 64 * 1024;
+        return num_cus * kLdsBytesPerCu;
+    }
+
+    return std::nullopt;
+}
+
+                                                                               
 static_assert(!GetTotalLdsSizeInBytesImpl(kUndefinedGeneration, 4).has_value());
 static_assert(!GetTotalLdsSizeInBytesImpl(kNvidia, 4).has_value());
 static_assert(!GetTotalLdsSizeInBytesImpl(kIntel, 4).has_value());
@@ -1560,32 +1519,32 @@ static_assert(!GetTotalLdsSizeInBytesImpl(kSouthernIsland, 4).has_value());
 static_assert(!GetTotalLdsSizeInBytesImpl(kSeaIsland, 4).has_value());
 static_assert(!GetTotalLdsSizeInBytesImpl(kVolcanicIsland, 4).has_value());
 
-// GFX9 and CDNA generations: 64 KiB/CU.
+                                        
 static_assert(GetTotalLdsSizeInBytesImpl(kGfx9, 4) == 4U * 64 * 1024);
 static_assert(GetTotalLdsSizeInBytesImpl(kCdna, 4) == 4U * 64 * 1024);
 static_assert(GetTotalLdsSizeInBytesImpl(kCdna2, 4) == 4U * 64 * 1024);
 static_assert(GetTotalLdsSizeInBytesImpl(kCdna3, 4) == 4U * 64 * 1024);
 
-// GFX10 generations: 64 KiB/CU.
+                                
 static_assert(GetTotalLdsSizeInBytesImpl(kGfx10, 4) == 4U * 64 * 1024);
 static_assert(GetTotalLdsSizeInBytesImpl(kGfx10_3, 4) == 4U * 64 * 1024);
 
-// GFX11 and GFX11.5 generations: 64 KiB/CU.
+                                            
 static_assert(GetTotalLdsSizeInBytesImpl(kGfx11, 4) == 4U * 64 * 1024);
 static_assert(GetTotalLdsSizeInBytesImpl(kGfx11_5, 4) == 4U * 64 * 1024);
 
-// GFX12: 64 KiB/CU (kGfx12 < kGfx11_5 numerically, so it falls into the <= kGfx11_5 branch).
+                                                                                             
 static_assert(GetTotalLdsSizeInBytesImpl(kGfx12, 4) == 4U * 64 * 1024);
 
-// CDNA4: 160 KiB/CU.
+                     
 static_assert(GetTotalLdsSizeInBytesImpl(kCdna4, 4) == 4U * 160 * 1024);
 
 static_assert(static_cast<uint8_t>(kTotalHwGenerations) == 16, "Add test for new HW gen!");
 
-} // namespace
+}             
 
-// In C++26 we could return std::optional references here to avoid unnecessary copying of CardInfo and DeviceInfo
-// structs.
+                                                                                                                 
+           
 #if __cplusplus > 202302L
 #warning "C++26 detected: consider returning std::optional<const CardInfo&> / std::optional<const DeviceInfo&>"
 #endif
@@ -1603,4 +1562,4 @@ std::optional<uint32_t> GetTotalLdsSizeInBytes(const HwGeneration gen, const Dev
 {
     return GetTotalLdsSizeInBytesImpl(gen, info.num_cus);
 }
-} // namespace device_info
+}                         

@@ -228,7 +228,7 @@ void STDMETHODCALLTYPE hkDispatchIndirect(ID3D11DeviceContext* This, ID3D11Buffe
     o_DispatchIndirect(This, pBufferForArgs, AlignedByteOffsetForArgs);
     ResTrack_Dx11::ProcessCandidates(This, Dx11CaptureInfo::Dispatch);
 }
-} // namespace
+}             
 
 bool ResTrack_Dx11::IsHudFixActive(ID3D11DeviceContext* context)
 {
@@ -238,8 +238,7 @@ bool ResTrack_Dx11::IsHudFixActive(ID3D11DeviceContext* context)
     if (context != _immediateContext)
     {
         auto& state = State::Instance();
-        if (!_deferredContextWarning.load(std::memory_order_relaxed) &&
-            Config::Instance()->FGHUDFix.value_or_default() &&
+        if (Config::Instance()->FGHUDFix.value_or_default() &&
             state.swapchainInteropApi == SwapchainInteropApi::Dx11wDx12 &&
             context->GetType() == D3D11_DEVICE_CONTEXT_DEFERRED && !_deferredContextWarning.exchange(true))
         {
@@ -378,7 +377,10 @@ void ResTrack_Dx11::NoteOMRenderTargets(ID3D11DeviceContext* context, UINT numVi
                                         ID3D11RenderTargetView* const* views)
 {
     if (context == _immediateContext && !InternalCallActive())
-        _omRtvCount.store(std::min<UINT>(numViews, D3D11_SIMULTANEOUS_RENDER_TARGET_COUNT), std::memory_order_relaxed);
+    {
+        std::lock_guard<std::mutex> lock(_stateMutex);
+        _omRtvCount = std::min<UINT>(numViews, D3D11_SIMULTANEOUS_RENDER_TARGET_COUNT);
+    }
 
     if (!IsHudFixActive(context) || Config::Instance()->FGHudfixDisableOM.value_or_default() ||
         Config::Instance()->FGHudfixDisableRTV.value_or_default() ||
@@ -399,7 +401,10 @@ void ResTrack_Dx11::NoteOMRenderTargetsAndUAVs(ID3D11DeviceContext* context, UIN
                                                ID3D11UnorderedAccessView* const* uavs)
 {
     if (context == _immediateContext && !InternalCallActive() && numRTVs != D3D11_KEEP_RENDER_TARGETS_AND_DEPTH_STENCIL)
-        _omRtvCount.store(std::min<UINT>(numRTVs, D3D11_SIMULTANEOUS_RENDER_TARGET_COUNT), std::memory_order_relaxed);
+    {
+        std::lock_guard<std::mutex> lock(_stateMutex);
+        _omRtvCount = std::min<UINT>(numRTVs, D3D11_SIMULTANEOUS_RENDER_TARGET_COUNT);
+    }
 
     if (!IsHudFixActive(context) || Config::Instance()->FGHudfixDisableOM.value_or_default() ||
         !Config::Instance()->FGImmediateCapture.value_or_default())
@@ -560,8 +565,12 @@ void ResTrack_Dx11::ProcessCandidates(ID3D11DeviceContext* context, UINT dispatc
     if (config.FGHudfixDisableOM.value_or_default())
         return;
 
-    // try OM UAVs, then RTVs
-    const UINT omRtvCount = _omRtvCount.load(std::memory_order_relaxed);
+                             
+    UINT omRtvCount = 0;
+    {
+        std::lock_guard<std::mutex> lock(_stateMutex);
+        omRtvCount = _omRtvCount;
+    }
 
     if (!config.FGHudfixDisableUAV.value_or_default() && omRtvCount < _uavSlotCount)
     {
@@ -675,7 +684,7 @@ void ResTrack_Dx11::HookDevice(ID3D11Device* device)
         slots.reserve(32);
     _csSrvSlots.reserve(32);
 
-    // ID3D11DeviceContext
+                          
     o_PSSetShaderResources = (PFN_SetShaderResources) vtable[8];
     o_DrawIndexed = (PFN_DrawIndexed) vtable[12];
     o_Draw = (PFN_Draw) vtable[13];

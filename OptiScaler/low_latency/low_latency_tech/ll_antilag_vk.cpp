@@ -2,14 +2,14 @@
 #include "ll_antilag_vk.h"
 #include <hooks/Vulkan_Hooks.h>
 
-// fakenvapi starts it without a device, its markers bring one
+                                                              
 bool AntiLagVk::init(IUnknown* pDevice)
 {
     device = (VkDevice) pDevice;
     return VulkanHooks::o_vkAntiLagUpdateAMD != nullptr;
 }
 
-void* AntiLagVk::get_tech_context() { return device; }
+void* AntiLagVk::get_tech_context() { return nullptr; }
 
 void AntiLagVk::update(VkAntiLagStageAMD stage, std::optional<uint64_t> frame_id)
 {
@@ -26,7 +26,7 @@ void AntiLagVk::update(VkAntiLagStageAMD stage, std::optional<uint64_t> frame_id
     antiLagData.mode = is_enabled() ? VK_ANTI_LAG_MODE_ON_AMD : VK_ANTI_LAG_MODE_OFF_AMD;
     antiLagData.maxFPS = max_fps;
 
-    // Without a frame id it's only the delay, as AntiLag 2's update
+                                                                    
     antiLagData.pPresentationInfo = frame_id.has_value() ? &presentationInfo : nullptr;
 
     LOG_TRACE_LOWLATENCY("AntiLag {}: {}, status: {}", stage == VK_ANTI_LAG_STAGE_INPUT_AMD ? "Input" : "Present",
@@ -44,9 +44,9 @@ void AntiLagVk::get_sleep_status(SleepParams* sleep_params)
 
 void AntiLagVk::set_sleep_mode(SleepMode* sleep_mode)
 {
-    // UNUSED:
-    // low_latency_boost
-    // use_markers_to_optimize
+              
+                        
+                              
 
     low_latency_enabled = sleep_mode->low_latency_enabled;
     max_fps =
@@ -55,7 +55,7 @@ void AntiLagVk::set_sleep_mode(SleepMode* sleep_mode)
 
 void AntiLagVk::sleep(std::optional<uint32_t> frame_id)
 {
-    // Inputs that sleep with the frame id (AntiLag Vk) also send its simulation start
+                                                                                      
     if (frame_id.has_value())
     {
         if (!last_input_frame_id.has_value() || (uint32_t) *last_input_frame_id != *frame_id)
@@ -67,7 +67,7 @@ void AntiLagVk::sleep(std::optional<uint32_t> frame_id)
         return;
     }
 
-    // The simulation start markers with frame ids are better
+                                                             
     if (++sleeps_since_id_marker > 20)
         update(VK_ANTI_LAG_STAGE_INPUT_AMD, std::nullopt);
 }
@@ -88,7 +88,7 @@ void AntiLagVk::set_marker(IUnknown* pDevice, const MarkerParams& marker_params)
     if (using_oob_present && call_count - last_oob_present > 10)
         using_oob_present = false;
 
-    // Frame id 0 is what inputs without frame ids send, their sleep calls are the input stage
+                                                                                              
     if (marker_params.frame_id == 0)
         return;
 

@@ -3,7 +3,6 @@
 #include "DLSSG_Common.h"
 
 #include <hooks/Reflex_Hooks.h>
-#include <framegen/nvngx/Nvngx_FG.h>
 
 #include <magic_enum.hpp>
 
@@ -25,14 +24,6 @@ void DLSSG_Common::Activate()
 
     if (!_isActive)
     {
-        // Present markers sent while Reflex is off are dropped, the first dispatch comes after the present start
-        sl::ReflexOptions reflexConst = {};
-        reflexConst.mode = sl::ReflexMode::eLowLatency;
-        ScopedOptiScalerReflex optiScalerCall {};
-
-        if (StreamlineProxy::ReflexSetOptions() != nullptr)
-            StreamlineProxy::ReflexSetOptions()(reflexConst);
-
         UpdateTarget();
         _isActive = true;
     }
@@ -49,7 +40,7 @@ void DLSSG_Common::Deactivate()
         options.queueParallelismMode = sl::DLSSGQueueParallelismMode::eBlockPresentingClientQueue;
 
         if (StreamlineProxy::DLSSGSetOptions() != nullptr)
-            StreamlineProxy::DLSSGSetOptions()(_viewport, options); // Potential crash point on exit
+            StreamlineProxy::DLSSGSetOptions()(_viewport, options);                                 
 
         sl::ReflexOptions reflexConst = {};
         reflexConst.mode = sl::ReflexMode::eOff;
@@ -76,11 +67,9 @@ void DLSSG_Common::QueryState()
     sl::DLSSGOptions dlssgOptions {};
     if (StreamlineProxy::DLSSGGetState()(_viewport, dlssgState, &dlssgOptions) == sl::Result::eOk)
     {
-        _streamlineMaxInterpolationCount = dlssgState.numFramesToGenerateMax;
-        _maxInterpolationCount = Nvngx_FG::limitToProvider(dlssgState.numFramesToGenerateMax);
-        State::Instance().dlssgMfgMax = _maxInterpolationCount;
-        LOG_INFO("Max supported interpolations: {} (Streamline's: {})", _maxInterpolationCount,
-                 dlssgState.numFramesToGenerateMax);
+        State::Instance().dlssgMfgMax = dlssgState.numFramesToGenerateMax;
+        _maxInterpolationCount = dlssgState.numFramesToGenerateMax;
+        LOG_INFO("Max supported interpolations: {}", dlssgState.numFramesToGenerateMax);
 
         _supportsDMFG = dlssgState.bIsDynamicMFGSupported == sl::Boolean::eTrue;
     }
@@ -139,7 +128,7 @@ bool DLSSG_Common::SetConstants(int fIndex, uint32_t frameId, uint32_t mvWidth, 
 {
     sl::Constants constData = {};
 
-    // Streamline wants near < far, the upscaler input has them swapped for inverted depth like FFX wants
+                                                                                                         
     float cameraNear = std::min(_cameraNear[fIndex], _cameraFar[fIndex]);
     float cameraFar = std::max(_cameraNear[fIndex], _cameraFar[fIndex]);
 
@@ -187,15 +176,15 @@ bool DLSSG_Common::SetConstants(int fIndex, uint32_t frameId, uint32_t mvWidth, 
 
         float vFov = _cameraVFov[fIndex];
 
-        // XMMatrixPerspectiveFovRH will fail if input values are incorrect
+                                                                           
         if (cameraNear > 0.f && std::isfinite(cameraFar) && !XMScalarNearEqual(vFov, 0.0f, 0.00001f) &&
             !XMScalarNearEqual(_cameraAspectRatio[fIndex], 0.0f, 0.00001f))
         {
             if (XMScalarNearEqual(cameraNear, cameraFar, 0.00001f))
                 cameraFar++;
 
-            // A reverse-Z projection for inverted depth, like the game's. DLSSG replacements like Nukem's read near
-            // and far back out of it, a regular one loses the far plane to float precision.
+                                                                                                                    
+                                                                                            
             auto projectionNear = IsInvertedDepth() ? cameraFar : cameraNear;
             auto projectionFar = IsInvertedDepth() ? cameraNear : cameraFar;
 
@@ -208,7 +197,7 @@ bool DLSSG_Common::SetConstants(int fIndex, uint32_t frameId, uint32_t mvWidth, 
             LOG_WARN("Can't calculate projectionMatrix");
         }
 
-        // Convert to sl::float4x4 for Streamline
+                                                 
         XMFLOAT4X4 temp;
         XMStoreFloat4x4(&temp, cameraViewToClip);
         memcpy(&constData.cameraViewToClip, &temp, sizeof(sl::float4x4));

@@ -23,14 +23,6 @@ VkFormat IFGFeature_Vk::WithoutSrgb(VkFormat format)
     }
 }
 
-static VkFormat VelocityFormat(VkFormat format)
-{
-    if (format == VK_FORMAT_R16G16_SNORM || format == VK_FORMAT_R16G16_UNORM)
-        return VK_FORMAT_R16G16_SFLOAT;
-
-    return format;
-}
-
 static VkImageAspectFlags AspectMask(VkFormat format)
 {
     switch (format)
@@ -54,7 +46,7 @@ static VkImageAspectFlags AspectMask(VkFormat format)
 }
 
 void IFGFeature_Vk::ImageBarrier(VkCommandBuffer cmdBuffer, VkImage image, VkFormat format, VkImageLayout oldLayout,
-                                 VkImageLayout newLayout, bool firstSubresourceOnly)
+                                 VkImageLayout newLayout)
 {
     VkImageMemoryBarrier barrier { VK_STRUCTURE_TYPE_IMAGE_MEMORY_BARRIER };
     barrier.srcAccessMask = VK_ACCESS_MEMORY_WRITE_BIT;
@@ -64,8 +56,7 @@ void IFGFeature_Vk::ImageBarrier(VkCommandBuffer cmdBuffer, VkImage image, VkFor
     barrier.srcQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED;
     barrier.dstQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED;
     barrier.image = image;
-    barrier.subresourceRange = { AspectMask(format), 0, firstSubresourceOnly ? 1u : VK_REMAINING_MIP_LEVELS, 0,
-                                 firstSubresourceOnly ? 1u : VK_REMAINING_ARRAY_LAYERS };
+    barrier.subresourceRange = { AspectMask(format), 0, VK_REMAINING_MIP_LEVELS, 0, VK_REMAINING_ARRAY_LAYERS };
 
     vkCmdPipelineBarrier(cmdBuffer, VK_PIPELINE_STAGE_ALL_COMMANDS_BIT, VK_PIPELINE_STAGE_ALL_COMMANDS_BIT, 0, 0,
                          nullptr, 0, nullptr, 1, &barrier);
@@ -92,7 +83,7 @@ void IFGFeature_Vk::PrepareDevice(VkPhysicalDevice physicalDevice, VkDeviceCreat
 
         used[info.queueFamilyIndex] += info.queueCount;
 
-        // Games present from their graphics queue
+                                                  
         if (_gameQueueFamily == UINT32_MAX && info.flags == 0 &&
             (families[info.queueFamilyIndex].queueFlags & VK_QUEUE_GRAPHICS_BIT))
         {
@@ -100,7 +91,7 @@ void IFGFeature_Vk::PrepareDevice(VkPhysicalDevice physicalDevice, VkDeviceCreat
         }
     }
 
-    // Graphics and compute queues can always transfer
+                                                      
     auto caps = [](VkQueueFlags flags)
     {
         if (flags & (VK_QUEUE_GRAPHICS_BIT | VK_QUEUE_COMPUTE_BIT))
@@ -112,17 +103,17 @@ void IFGFeature_Vk::PrepareDevice(VkPhysicalDevice physicalDevice, VkDeviceCreat
     _queueCreateInfos.assign(createInfo.pQueueCreateInfos,
                              createInfo.pQueueCreateInfos + createInfo.queueCreateInfoCount);
 
-    // A family with enough free queues and the fewest capabilities beyond the needed ones
-    auto pickFamily = [&](const ExtraQueue& queue, uint32_t needed)
+    for (auto& queue : _extraQueues)
     {
-        uint32_t picked = UINT32_MAX;
+                                                                                        
+        queue.family = UINT32_MAX;
         int fewestExtra = INT_MAX;
 
         for (uint32_t family = 0; family < familyCount; family++)
         {
             auto familyCaps = caps(families[family].queueFlags);
 
-            if ((familyCaps & queue.flags) != queue.flags || used[family] + needed > families[family].queueCount)
+            if ((familyCaps & queue.flags) != queue.flags || used[family] >= families[family].queueCount)
                 continue;
 
             if (queue.present && !vkGetPhysicalDeviceWin32PresentationSupportKHR(physicalDevice, family))
@@ -131,36 +122,9 @@ void IFGFeature_Vk::PrepareDevice(VkPhysicalDevice physicalDevice, VkDeviceCreat
             if (int extra = std::popcount(familyCaps & ~queue.flags); extra < fewestExtra)
             {
                 fewestExtra = extra;
-                picked = family;
+                queue.family = family;
             }
         }
-
-        return picked;
-    };
-
-    // Consecutive queues of the same kind go to one family when one has room for all of them, Streamline uses its
-    // queues of a kind as consecutive ones of one family
-    uint32_t groupFamily = UINT32_MAX;
-    size_t groupEnd = 0;
-
-    for (size_t q = 0; q < _extraQueues.size(); q++)
-    {
-        auto& queue = _extraQueues[q];
-
-        if (q >= groupEnd)
-        {
-            groupEnd = q + 1;
-
-            while (groupEnd < _extraQueues.size() && _extraQueues[groupEnd].flags == queue.flags &&
-                   _extraQueues[groupEnd].present == queue.present)
-            {
-                groupEnd++;
-            }
-
-            groupFamily = pickFamily(queue, (uint32_t) (groupEnd - q));
-        }
-
-        queue.family = groupFamily != UINT32_MAX ? groupFamily : pickFamily(queue, 1);
 
         if (queue.family == UINT32_MAX)
         {
@@ -170,7 +134,7 @@ void IFGFeature_Vk::PrepareDevice(VkPhysicalDevice physicalDevice, VkDeviceCreat
 
         used[queue.family]++;
 
-        // Only one create info per family with the same flags
+                                                              
         auto it = std::ranges::find_if(_queueCreateInfos, [&](const VkDeviceQueueCreateInfo& info)
                                        { return info.queueFamilyIndex == queue.family && info.flags == 0; });
 
@@ -184,7 +148,7 @@ void IFGFeature_Vk::PrepareDevice(VkPhysicalDevice physicalDevice, VkDeviceCreat
         LOG_INFO("Reserved queue family: {}, index: {}", queue.family, queue.index);
     }
 
-    // Game's priorities, ours at the end
+                                         
     _queuePriorities.resize(_queueCreateInfos.size());
 
     for (size_t i = 0; i < _queueCreateInfos.size(); i++)
@@ -311,7 +275,7 @@ bool IFGFeature_Vk::CreateCopy(ImageCopy& copy, FG_ResourceType type, VkFormat f
         return false;
     }
 
-    // Shaders sample only the depth of depth/stencil images
+                                                            
     auto viewAspect = AspectMask(format);
     if (viewAspect & VK_IMAGE_ASPECT_DEPTH_BIT)
         viewAspect = VK_IMAGE_ASPECT_DEPTH_BIT;
@@ -349,12 +313,10 @@ bool IFGFeature_Vk::CopyImage(VkCommandBuffer cmdBuffer, VkFGResource& resource,
 
     auto aspect = AspectMask(resource.format);
 
-    // The copy reads mip 0 of layer 0, the resource's layout is the one of that view
-    ImageBarrier(cmdBuffer, resource.image, resource.format, resource.layout, VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL,
-                 true);
+    ImageBarrier(cmdBuffer, resource.image, resource.format, resource.layout, VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL);
     ImageBarrier(cmdBuffer, copy.image, copy.format, VK_IMAGE_LAYOUT_UNDEFINED, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL);
 
-    // A blit would decode/encode sRGB, a copy keeps the stored values as they are
+                                                                                  
     if (WithoutSrgb(format) == WithoutSrgb(resource.format))
     {
         VkImageCopy region {};
@@ -366,7 +328,7 @@ bool IFGFeature_Vk::CopyImage(VkCommandBuffer cmdBuffer, VkFGResource& resource,
     }
     else
     {
-        // Converts between color formats
+                                         
         VkImageBlit region {};
         region.srcSubresource = { aspect, 0, 0, 1 };
         region.dstSubresource = { aspect, 0, 0, 1 };
@@ -376,8 +338,7 @@ bool IFGFeature_Vk::CopyImage(VkCommandBuffer cmdBuffer, VkFGResource& resource,
                        VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, 1, &region, VK_FILTER_NEAREST);
     }
 
-    ImageBarrier(cmdBuffer, resource.image, resource.format, VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL, resource.layout,
-                 true);
+    ImageBarrier(cmdBuffer, resource.image, resource.format, VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL, resource.layout);
 
     resource.image = copy.image;
     resource.view = copy.view;
@@ -392,18 +353,16 @@ bool IFGFeature_Vk::FlipResource(VkCommandBuffer cmdBuffer, VkFGResource& resour
     auto type = resource.type;
     auto velocity = type == FG_ResourceType::Velocity;
 
-    // Depth formats can't be storage images
+                                            
     auto format = VK_FORMAT_R32_SFLOAT;
 
     if (velocity)
     {
-        auto velocityFormat = VelocityFormat(resource.format);
-
         VkFormatProperties properties {};
-        vkGetPhysicalDeviceFormatProperties(_physicalDevice, velocityFormat, &properties);
+        vkGetPhysicalDeviceFormatProperties(_physicalDevice, resource.format, &properties);
 
         format = (properties.optimalTilingFeatures & VK_FORMAT_FEATURE_STORAGE_IMAGE_BIT)
-                     ? velocityFormat
+                     ? resource.format
                      : VK_FORMAT_R16G16B16A16_SFLOAT;
     }
 
@@ -423,7 +382,7 @@ bool IFGFeature_Vk::FlipResource(VkCommandBuffer cmdBuffer, VkFGResource& resour
     if (!flip->IsInit())
         return false;
 
-    // Can be the game's image, its layout is restored after the flip
+                                                                     
     const auto sourceLayout = resource.layout;
     ImageBarrier(cmdBuffer, resource.image, resource.format, sourceLayout, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL);
 
@@ -458,7 +417,7 @@ bool IFGFeature_Vk::SetResource(VkFGResource* inputResource)
     if (inputResource == nullptr || inputResource->image == VK_NULL_HANDLE || !IsActive() || IsPaused())
         return false;
 
-    // Late sent resources come with their frame's index
+                                                        
     auto fIndex = inputResource->frameIndex >= 0 ? inputResource->frameIndex : GetIndex();
     auto type = inputResource->type;
     auto config = Config::Instance();
@@ -486,35 +445,7 @@ bool IFGFeature_Vk::SetResource(VkFGResource* inputResource)
     auto willFlip = State::Instance().activeFgInput == FGInput::Upscaler && config->FGResourceFlip.value_or_default() &&
                     (type == FG_ResourceType::Depth || type == FG_ResourceType::Velocity);
 
-    auto copyFormat = resource.format;
-
-    if (type == FG_ResourceType::Velocity)
-    {
-        auto velocityFormat = VelocityFormat(resource.format);
-
-        if (velocityFormat != resource.format)
-        {
-            // Converting copy is a blit
-            VkFormatProperties srcProperties {};
-            VkFormatProperties dstProperties {};
-            vkGetPhysicalDeviceFormatProperties(_physicalDevice, resource.format, &srcProperties);
-            vkGetPhysicalDeviceFormatProperties(_physicalDevice, velocityFormat, &dstProperties);
-
-            if ((srcProperties.optimalTilingFeatures & VK_FORMAT_FEATURE_BLIT_SRC_BIT) &&
-                (dstProperties.optimalTilingFeatures & VK_FORMAT_FEATURE_BLIT_DST_BIT))
-            {
-                copyFormat = velocityFormat;
-            }
-            else if (static bool warned = false; !willFlip && !warned)
-            {
-                warned = true;
-                LOG_WARN("Can't blit Velocity from format {} to {}, keeping it", (UINT) resource.format,
-                         (UINT) velocityFormat);
-            }
-        }
-    }
-
-    if (resource.validity == FG_ResourceValidity::ValidNow || willFlip || copyFormat != resource.format)
+    if (resource.validity == FG_ResourceValidity::ValidNow || willFlip)
     {
         if (resource.cmdBuffer == VK_NULL_HANDLE)
         {
@@ -522,14 +453,14 @@ bool IFGFeature_Vk::SetResource(VkFGResource* inputResource)
             return false;
         }
 
-        // The flipped image is our own copy already, flipping straight from the source saves one.
-        // Without a view the shader can't read the source, it gets copied first.
+                                                                                                  
+                                                                                 
         const bool flipped =
             willFlip && resource.view != VK_NULL_HANDLE && FlipResource(resource.cmdBuffer, resource, fIndex);
 
         if (!flipped)
         {
-            if (!CopyImage(resource.cmdBuffer, resource, _copies[fIndex][type], copyFormat))
+            if (!CopyImage(resource.cmdBuffer, resource, _copies[fIndex][type], resource.format))
                 return false;
 
             if (willFlip)
@@ -552,36 +483,19 @@ bool IFGFeature_Vk::SetResource(VkFGResource* inputResource)
     return true;
 }
 
-void IFGFeature_Vk::RequestUiUnblend(int fIndex, bool premultiplied)
+void IFGFeature_Vk::RemoveUiFromHudless(VkCommandBuffer cmdBuffer, bool premultiplied)
 {
-    if (fIndex >= 0 && fIndex < BUFFER_COUNT)
-        _uiUnblendPending[fIndex].store(premultiplied ? 2 : 1, std::memory_order_release);
-}
-
-void IFGFeature_Vk::UiUnblendSubmitted(int fIndex, uint8_t recorded)
-{
-    // A newer request of the frame stays
-    if (recorded != 0)
-        _uiUnblendPending[fIndex].compare_exchange_strong(recorded, 0, std::memory_order_acq_rel);
-}
-
-uint8_t IFGFeature_Vk::UnblendUi(VkCommandBuffer cmdBuffer, int fIndex)
-{
-    const auto pending = _uiUnblendPending[fIndex].load(std::memory_order_acquire);
-    if (pending == 0)
-        return 0;
-
-    auto hudless = GetResource(FG_ResourceType::HudlessColor, fIndex);
-    auto ui = GetResource(FG_ResourceType::UIColor, fIndex);
+    auto hudless = GetResource(FG_ResourceType::HudlessColor);
+    auto ui = GetResource(FG_ResourceType::UIColor);
 
     if (!hudless || !ui || hudless->view == VK_NULL_HANDLE || ui->view == VK_NULL_HANDLE)
-        return 0;
+        return;
 
     if (_uiUnblend == nullptr)
         _uiUnblend = std::make_unique<UiUnblend_Vk>("UiUnblend", _device, _physicalDevice);
 
     if (!_uiUnblend->IsInit())
-        return 0;
+        return;
 
     auto imageInfo = [](const VkFGResource& resource) -> VkImageInfo
     {
@@ -589,15 +503,12 @@ uint8_t IFGFeature_Vk::UnblendUi(VkCommandBuffer cmdBuffer, int fIndex)
                  resource.format, resource.imageWidth, resource.imageHeight };
     };
 
-    return _uiUnblend->Dispatch(cmdBuffer, imageInfo(*ui), ui->layout, imageInfo(*hudless), hudless->layout,
-                                pending == 2)
-               ? pending
-               : 0;
+    _uiUnblend->Dispatch(cmdBuffer, imageInfo(*ui), ui->layout, imageInfo(*hudless), hudless->layout, premultiplied);
 }
 
 VkCommandBuffer IFGFeature_Vk::BeginCommandBuffer(int index)
 {
-    // Fence is created last, without it the rest might be missing too
+                                                                      
     if (_fence[index] == VK_NULL_HANDLE)
     {
         VkCommandPoolCreateInfo poolInfo { VK_STRUCTURE_TYPE_COMMAND_POOL_CREATE_INFO };
@@ -666,7 +577,7 @@ void IFGFeature_Vk::DestroyCommandBuffers()
         if (_fence[i] != VK_NULL_HANDLE)
             vkDestroyFence(_device, _fence[i], nullptr);
 
-        // Frees the command buffer too
+                                       
         if (_commandPool[i] != VK_NULL_HANDLE)
             vkDestroyCommandPool(_device, _commandPool[i], nullptr);
 
@@ -709,8 +620,6 @@ void IFGFeature_Vk::NewFrame()
     }
 
     auto fIndex = GetIndex();
-
-    _uiUnblendPending[fIndex].store(0, std::memory_order_release);
 
     std::unique_lock lock(_resourceMutex[fIndex]);
     _frameResources[fIndex].clear();

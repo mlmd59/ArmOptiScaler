@@ -7,12 +7,12 @@
 
 enum class SkipSpoofType
 {
-    // OneShot, // Applied only once, then removed
-    Thread, // Applied only to the current thread
-    Global, // Applies to every thread, not just the current one
+                                                  
+    Thread,                                      
+    Global,                                                     
 };
 
-// TODO: Unused, do we need it?
+                               
 enum class SkipSpoofApi
 {
     Dxgi,

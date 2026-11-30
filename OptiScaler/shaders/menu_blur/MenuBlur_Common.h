@@ -19,9 +19,9 @@ class MenuBlur_Common
         float Padding[2];
     };
 
-    // Downsample factor of the blurred texture, matches the shader
+                                                                   
     static constexpr uint32_t DownsampleFactor = 4;
-    // Number of horizontal + vertical blur pass pairs
+                                                      
     static constexpr uint32_t BlurIterations = 2;
 
     const std::string shaderCode = R"(

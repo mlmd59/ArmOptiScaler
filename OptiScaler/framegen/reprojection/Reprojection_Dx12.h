@@ -9,12 +9,12 @@ class Reprojection_Dx12 : public virtual IFGFeature_Dx12
     void CreateObjects(ID3D12Device* InDevice) override final;
 
   public:
-    // IFGFeature
+                 
     const char* Name() override final { return "Reprojection"; };
     feature_version Version() override final { return { 0, 0, 1 }; };
     HWND Hwnd() override final { return _hwnd; };
 
-    // IFGFeature_Dx12
+                      
     bool CreateSwapchainInternal(IDXGIFactory* factory, ID3D12CommandQueue* cmdQueue, DXGI_SWAP_CHAIN_DESC* desc,
                                  IDXGISwapChain** swapChain) override final;
     bool CreateSwapchain1Internal(IDXGIFactory* factory, ID3D12CommandQueue* cmdQueue, HWND hwnd,
@@ -45,7 +45,7 @@ class Reprojection_Dx12 : public virtual IFGFeature_Dx12
 
     ~Reprojection_Dx12() {};
 
-    // Inherited via IFGFeature_Dx12
+                                    
     bool SetInterpolatedFrameCount(UINT interpolatedFrameCount) override { return true; };
     bool HasReprojection() override final { return true; };
 };

@@ -17,7 +17,7 @@ bool AE_Dx12::CreateRootSignature(ID3D12Device* InDevice)
     ranges[0].Init(D3D12_DESCRIPTOR_RANGE_TYPE_SRV, 1, 0);
     ranges[1].Init(D3D12_DESCRIPTOR_RANGE_TYPE_UAV, 2, 0);
 
-    // Root constants, so every dispatch has its own values without a constant buffer per frame
+                                                                                               
     CD3DX12_ROOT_PARAMETER1 rootParameters[2];
     rootParameters[0].InitAsConstants(sizeof(InternalConstants) / sizeof(uint32_t), 0);
     rootParameters[1].InitAsDescriptorTable(_countof(ranges), ranges);
@@ -53,7 +53,7 @@ bool AE_Dx12::EnsureDataBuffer(uint32_t InElements)
     if (_data != nullptr && _dataElements >= InElements)
         return true;
 
-    // Previous frames can still be using it
+                                            
     DeferredRelease::Release(_data);
     _dataElements = 0;
     _historyValid = false;
@@ -111,7 +111,7 @@ bool AE_Dx12::Dispatch(ID3D12GraphicsCommandList* InCmdList, ID3D12Resource* InC
 
     SetBufferState(InCmdList, D3D12_RESOURCE_STATE_UNORDERED_ACCESS, _exposure, &_exposureState);
 
-    // Previous pass 1 may still be reading the sums
+                                                    
     auto dataBarrier = CD3DX12_RESOURCE_BARRIER::UAV(_data);
     InCmdList->ResourceBarrier(1, &dataBarrier);
 
@@ -129,17 +129,17 @@ bool AE_Dx12::Dispatch(ID3D12GraphicsCommandList* InCmdList, ID3D12Resource* InC
     constants.GroupCount = groupCount;
     constants.DeltaTime = std::clamp(InDeltaTimeSeconds, 0.0f, 1.0f);
     constants.PreExposure = InPreExposure > 0.0f ? InPreExposure : 1.0f;
-    // Without history the scene luma is taken as is instead of adapting from a stale value
+                                                                                           
     constants.Reset = (InReset || !_historyValid) ? 1 : 0;
 
-    // Per tile log luma sums
+                             
     constants.PassIndex = 0;
     InCmdList->SetComputeRoot32BitConstants(0, sizeof(constants) / sizeof(uint32_t), &constants, 0);
     InCmdList->Dispatch(groupCountX, groupCountY, 1);
 
     InCmdList->ResourceBarrier(1, &dataBarrier);
 
-    // Average, temporal adaptation and exposure
+                                                
     constants.PassIndex = 1;
     InCmdList->SetComputeRoot32BitConstants(0, sizeof(constants) / sizeof(uint32_t), &constants, 0);
     InCmdList->Dispatch(1, 1, 1);

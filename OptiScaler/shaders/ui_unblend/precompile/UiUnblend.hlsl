@@ -1,5 +1,5 @@
-// Removes a UI texture from the presented frame, leaving the frame as it was before the UI got blended on it.
-// Same bindings as HudCopy, the frame is copied, read from FrameCopy and written back to Frame.
+                                                                                                              
+                                                                                                
 
 #ifdef VK_MODE
 cbuffer Params : register(b0, space0)
@@ -34,10 +34,10 @@ void CSMain(uint3 dispatchThreadID : SV_DispatchThreadID)
     float4 ui = Ui.Load(int3(pixelCoord, 0));
     float3 frame = FrameCopy.Load(int3(pixelCoord, 0));
 
-    // frame = uiColor + scene * (1 - alpha)
+                                            
     float3 uiColor = Premultiplied != 0 ? ui.rgb : ui.rgb * ui.a;
 
-    // Opaque UI leaves nothing of the scene, black still differs from the UI so FG treats it as UI
+                                                                                                   
     float3 scene = ui.a < OpaqueAlpha ? saturate((frame - uiColor) / (1.0f - ui.a)) : 0.0f;
 
     Frame[pixelCoord] = scene;

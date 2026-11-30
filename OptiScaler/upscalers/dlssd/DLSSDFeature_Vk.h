@@ -8,7 +8,7 @@ class DLSSDFeatureVk : public DLSSDFeature, public IFeature_Vk
 {
   private:
   protected:
-    // From IFeature_Vk
+                       
     bool InitInternal(VkCommandBuffer InCmdList, NVSDK_NGX_Parameter* InParameters) override;
     bool EvaluateInternal(VkCommandBuffer InCmdBuffer, NVSDK_NGX_Parameter* InParameters) override;
 
@@ -24,6 +24,6 @@ class DLSSDFeatureVk : public DLSSDFeature, public IFeature_Vk
 
     bool IsWithDx12() override { return false; }
 
-    DLSSDFeatureVk(unsigned int InHandleId, NVSDK_NGX_Parameter* InParameters, const std::string& customRR = "");
+    DLSSDFeatureVk(unsigned int InHandleId, NVSDK_NGX_Parameter* InParameters);
     ~DLSSDFeatureVk();
 };

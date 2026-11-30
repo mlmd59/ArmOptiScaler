@@ -27,17 +27,10 @@ class Vulkan_wDx12
         uint64_t copyBackValue = 0;
         VkCommandBuffer copyBackCommandBuffer = VK_NULL_HANDLE;
         VkCommandBuffer barrierCommandBuffer = VK_NULL_HANDLE;
-
-        // D3D12 doesn't wait for it anymore, only the commands recorded after Evaluate are submitted
-        bool aborted = false;
     };
 
     static bool RegisterPendingSubmission(const PendingSubmission& submission);
     static void CancelPendingSubmission(VkCommandBuffer commandBuffer);
-    // The commands recorded after Evaluate are still submitted with the command buffer
-    static size_t AbortPendingSubmissions(ID3D12Fence* resourceCopyFence);
-    // The redirect target is about to be reused
-    static void DropPendingSubmissions(VkCommandBuffer barrierCommandBuffer);
     static bool RegisterVirtualCommandBuffer(VkCommandBuffer commandBuffer, VkCommandBuffer virtualCommandBuffer);
     static VkCommandBuffer RemoveVirtualCommandBuffer(VkCommandBuffer commandBuffer);
     static VkCommandBuffer GetVirtualCommandBuffer(VkCommandBuffer commandBuffer);
@@ -66,11 +59,9 @@ class Vulkan_wDx12
     static PFN_vkVoidFunction GetAddress(const PFN_vkVoidFunction original, const char* pName);
     static void InitializeStateTrackerFunctionTable();
     static bool TakePendingSubmission(VkCommandBuffer commandBuffer, PendingSubmission& submission);
-    static void DiscardPendingInterop(VkCommandBuffer commandBuffer);
 
     inline static std::mutex pendingSubmissionMutex;
     inline static std::unordered_map<VkCommandBuffer, PendingSubmission> pendingSubmissions;
-    inline static std::atomic<size_t> pendingSubmissionCount { 0 };
 
 #pragma region Command Buffer Hooks
 
@@ -154,7 +145,6 @@ class Vulkan_wDx12
                                         const VkBufferMemoryBarrier* pBufferMemoryBarriers,
                                         uint32_t imageMemoryBarrierCount,
                                         const VkImageMemoryBarrier* pImageMemoryBarriers);
-    static void hk_vkDestroyImage(VkDevice device, VkImage image, const VkAllocationCallbacks* pAllocator);
     static void hk_vkCmdBeginQuery(VkCommandBuffer commandBuffer, VkQueryPool queryPool, uint32_t query,
                                    VkQueryControlFlags flags);
     static void hk_vkCmdEndQuery(VkCommandBuffer commandBuffer, VkQueryPool queryPool, uint32_t query);
@@ -656,7 +646,6 @@ class Vulkan_wDx12
     VALIDATE_MEMBER_HOOK(hk_vkCmdResetEvent, PFN_vkCmdResetEvent)
     VALIDATE_MEMBER_HOOK(hk_vkCmdWaitEvents, PFN_vkCmdWaitEvents)
     VALIDATE_MEMBER_HOOK(hk_vkCmdPipelineBarrier, PFN_vkCmdPipelineBarrier)
-    VALIDATE_MEMBER_HOOK(hk_vkDestroyImage, PFN_vkDestroyImage)
     VALIDATE_MEMBER_HOOK(hk_vkCmdBeginQuery, PFN_vkCmdBeginQuery)
     VALIDATE_MEMBER_HOOK(hk_vkCmdEndQuery, PFN_vkCmdEndQuery)
     VALIDATE_MEMBER_HOOK(hk_vkCmdResetQueryPool, PFN_vkCmdResetQueryPool)
@@ -901,18 +890,19 @@ class Vulkan_wDx12
   public:
     inline static vk_state::CommandBufferStateTracker cmdBufferStateTracker;
 
-    // Command-buffer redirection and queue-submit transactions are keyed by command buffer and synchronized.
-    // This allows recording/end/submit to occur on different application threads without global single-slot state.
+                                                                                                             
+                                                                                                                   
 
     static void Hook(HMODULE vulkanModule);
     static void Unhook();
     static PFN_vkVoidFunction GetDeviceProcAddr(const PFN_vkVoidFunction original, const char* pName);
     static PFN_vkVoidFunction GetInstanceProcAddr(const PFN_vkVoidFunction original, const char* pName);
     static void EndCmdBuffer(VkCommandBuffer commandBuffer);
+    static std::optional<uint32_t> GetVerifiedQueueFamily(VkCommandBuffer commandBuffer);
 };
 
-// A single queue submit can carry the Evaluate command buffers of several upscaler instances (e.g. split screen),
-// so every pending transaction found in the call is collected and gets its own split.
+                                                                                                                  
+                                                                                      
 struct PendingInterop
 {
     uint32_t submitIndex = 0;
@@ -920,7 +910,7 @@ struct PendingInterop
     Vulkan_wDx12::PendingSubmission pending {};
 };
 
-// Storage for one split VkSubmitInfo. Kept in a deque so the pointers inside stay valid while more are appended.
+                                                                                                                 
 struct LegacySplitSubmit
 {
     std::vector<VkSemaphore> waitSemaphores;
@@ -929,8 +919,6 @@ struct LegacySplitSubmit
     std::vector<VkCommandBuffer> commandBuffers;
     std::vector<VkSemaphore> signalSemaphores;
     std::vector<uint64_t> signalValues;
-    std::vector<uint32_t> deviceMasks;
-    VkDeviceGroupSubmitInfo deviceGroup {};
     VkTimelineSemaphoreSubmitInfo timeline {};
     VkSubmitInfo submit {};
 
@@ -968,7 +956,7 @@ struct LegacySplitSubmit
     }
 };
 
-// Storage for one split VkSubmitInfo2. Kept in a deque so the pointers inside stay valid while more are appended.
+                                                                                                                  
 struct Submit2SplitSubmit
 {
     std::vector<VkSemaphoreSubmitInfo> waits;

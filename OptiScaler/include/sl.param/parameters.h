@@ -27,7 +27,7 @@
 namespace sl
 {
 
-// Parameters used to communicate across plugin borders
+                                                       
 
 namespace param
 {
@@ -105,7 +105,7 @@ namespace latency
 
 constexpr const char* kCurrentFrame = "sl.param.latency.frame";
 constexpr const char* kMarkerPresentFrame = "sl.param.latency.markerPresentFrame";
-//! DEPRECATED (reflex-pcl):
+                            
 constexpr const char* kPFunSetLatencyStatsMarker = "sl.param.latency.setLatencyStatsMarker";
 
 }
@@ -115,8 +115,8 @@ namespace pcl
 constexpr const char* kPFunSetPCLStatsMarker = "sl.param.pcl.setPCLStatsMarker";
 }
 
-//! DEPRECATED (reflex-pcl):
-//! These should only be used to bridge Reflex and PCL plugins.
+                            
+                                                               
 namespace _deprecated_reflex_pcl
 {
     constexpr const char* kSlSetData = "sl.param._deprecated_reflex_pcl.slSetData";
@@ -167,7 +167,7 @@ struct IParameters
     virtual std::vector<std::string> enumerate() const = 0;
 };
 
-// Helpers
+          
 
 template<typename T>
 inline bool getPointerParam(IParameters* parameters, const char* key, T** res, bool optional = false, uint32_t id = 0)
@@ -198,5 +198,5 @@ inline bool getParam(IParameters* parameters, const char* key, T* res, bool opti
     return true;
 };
 
-} // namespace param
-} // namespace sl
+}                   
+}                

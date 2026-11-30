@@ -17,14 +17,12 @@
 #include <vulkan/vulkan.h>
 #include <sl_helpers_vk.h>
 
-#include <wrl/client.h>
-
 #pragma comment(lib, "Version.lib")
 
 class StreamlineProxy
 {
   public:
-    // Interposer
+                 
     typedef decltype(&slInit) PFN_slInit;
     typedef decltype(&slShutdown) PFN_slShutdown;
     typedef decltype(&slIsFeatureSupported) PFN_slIsFeatureSupported;
@@ -49,21 +47,21 @@ class StreamlineProxy
     typedef HRESULT (*PFN_CreateDxgiFactory1)(REFIID riid, IDXGIFactory1** ppFactory);
     typedef HRESULT (*PFN_CreateDxgiFactory2)(UINT Flags, REFIID riid, IDXGIFactory2** ppFactory);
 
-    // Plugin
+             
     typedef void* (*PFN_slGetPluginFunction)(const char* functionName);
 
-    // DLSSG
+            
     typedef decltype(&slDLSSGSetOptions) PFN_slDLSSGSetOptions;
     typedef decltype(&slDLSSGGetState) PFN_slDLSSGGetState;
 
-    // Reflex
+             
     typedef decltype(&slReflexGetState) PFN_slReflexGetState;
     typedef decltype(&slReflexSleep) PFN_slReflexSleep;
     typedef decltype(&slReflexSetOptions) PFN_slReflexSetOptions;
     typedef decltype(&slReflexSetCameraData) PFN_slReflexSetCameraData;
     typedef decltype(&slReflexGetPredictedCameraData) PFN_slReflexGetPredictedCameraData;
 
-    // PCL
+          
     typedef decltype(&slPCLGetState) PFN_slPCLGetState;
     typedef decltype(&slPCLSetMarker) PFN_slPCLSetMarker;
     typedef decltype(&slPCLSetOptions) PFN_slPCLSetOptions;
@@ -86,7 +84,7 @@ class StreamlineProxy
         }
 
         std::filesystem::path localSlPath(Config::Instance()->MainDllPath.value());
-        localSlPath = localSlPath / L"streamline"; // Hardcoded streamline folder
+        localSlPath = localSlPath / L"streamline";                               
 
         std::filesystem::path slInterposerPath = localSlPath / L"sl.interposer.dll";
         LOG_INFO(L"Trying to load sl.interposer.dll from dll path: {}", slInterposerPath.wstring());
@@ -99,7 +97,7 @@ class StreamlineProxy
             State::Instance().optiSlInterposer = _dll;
             auto slCommonPath = localSlPath / L"sl.common.dll";
             State::Instance().optiSlCommon = NtdllProxy::LoadLibraryExW_Ldr(slCommonPath.c_str(), NULL, NULL);
-            auto dlssgPath = localSlPath / L"nvngx_dlssg.dll"; // TODO: maybe some search?
+            auto dlssgPath = localSlPath / L"nvngx_dlssg.dll";                            
             State::Instance().optiDLSSG = NtdllProxy::LoadLibraryExW_Ldr(dlssgPath.c_str(), NULL, NULL);
 
             return HookStreamline(_dll);
@@ -110,7 +108,7 @@ class StreamlineProxy
 
     static bool HookStreamline(HMODULE slModule)
     {
-        // if already hooked
+                            
         if (_dll != nullptr && _slInit != nullptr)
             return true;
 
@@ -126,7 +124,7 @@ class StreamlineProxy
 
             if (_dll != nullptr)
             {
-                // Common
+                         
                 _slInit = (PFN_slInit) KernelBaseProxy::GetProcAddress_()(_dll, "slInit");
                 _slShutdown = (PFN_slShutdown) KernelBaseProxy::GetProcAddress_()(_dll, "slShutdown");
                 _slIsFeatureSupported =
@@ -181,7 +179,7 @@ class StreamlineProxy
         localSlPath = localSlPath / L"streamline" / L"sl.dlss_g.dll";
         auto dlssg = NtdllProxy::LoadLibraryExW_Ldr(localSlPath.c_str(), NULL, NULL);
 
-        // if already hooked
+                            
         if (_slDLSSGSetOptions != nullptr)
             return dlssg;
 
@@ -190,7 +188,7 @@ class StreamlineProxy
 
             if (dlssg != nullptr)
             {
-                // Common
+                         
                 _slDLSSGGetPluginFunction =
                     (PFN_slGetPluginFunction) KernelBaseProxy::GetProcAddress_()(dlssg, "slGetPluginFunction");
 
@@ -215,7 +213,7 @@ class StreamlineProxy
         localSlPath = localSlPath / L"streamline" / L"sl.reflex.dll";
         auto reflex = NtdllProxy::LoadLibraryExW_Ldr(localSlPath.c_str(), NULL, NULL);
 
-        // if already hooked
+                            
         if (_slReflexGetState != nullptr)
             return reflex;
 
@@ -224,7 +222,7 @@ class StreamlineProxy
 
             if (reflex != nullptr)
             {
-                // Common
+                         
                 _slReflexGetPluginFunction =
                     (PFN_slGetPluginFunction) KernelBaseProxy::GetProcAddress_()(reflex, "slGetPluginFunction");
 
@@ -254,7 +252,7 @@ class StreamlineProxy
         localSlPath = localSlPath / L"streamline" / L"sl.pcl.dll";
         auto pcl = NtdllProxy::LoadLibraryExW_Ldr(localSlPath.c_str(), NULL, NULL);
 
-        // if already hooked
+                            
         if (_slPCLSetMarker != nullptr)
             return pcl;
 
@@ -263,7 +261,7 @@ class StreamlineProxy
 
             if (pcl != nullptr)
             {
-                // Common
+                         
                 _slPCLGetPluginFunction =
                     (PFN_slGetPluginFunction) KernelBaseProxy::GetProcAddress_()(pcl, "slGetPluginFunction");
 
@@ -311,24 +309,6 @@ class StreamlineProxy
         return true;
     }
 
-    // Streamline's NGX has to use the device the game gives NGX. With ReShade above Opti the game gives the real
-    // one, with ReShade loaded by Opti (or Special K) the game and Opti both get ReShade's proxy.
-    static sl::Result SetD3D12Device(void* device, bool bind)
-    {
-        Microsoft::WRL::ComPtr<IUnknown> original;
-
-        if (reshadeModule == nullptr)
-            original.Attach(Util::GetReShadeOriginal((IUnknown*) device));
-
-        if (original != nullptr)
-        {
-            LOG_INFO("Using the real device behind ReShade's proxy");
-            device = original.Get();
-        }
-
-        return bind ? SetD3DDeviceAndBind(device) : _slSetD3DDevice(device);
-    }
-
     static sl::Result SetD3DDeviceAndBind(void* device)
     {
         auto result = _slSetD3DDevice(device);
@@ -338,8 +318,8 @@ class StreamlineProxy
         return BindActiveFeatures() ? sl::Result::eOk : sl::Result::eErrorFeatureMissing;
     }
 
-    // OTA overrides may replace the bundled DLLs. Resolve only from the plugins
-    // actually initialized by this interposer, after the device has been set.
+                                                                                
+                                                                              
     static bool BindActiveFeatures()
     {
         bool ok = true;
@@ -369,7 +349,7 @@ class StreamlineProxy
         return _slReflexSetOptions(options) == sl::Result::eOk;
     }
 
-    // The part shared by D3D12 and Vulkan, before setting the device
+                                                                     
     static bool InitStreamline(sl::RenderAPI renderApi)
     {
         if (!StreamlineProxy::LoadStreamline())
@@ -398,9 +378,10 @@ class StreamlineProxy
         if (renderApi == sl::RenderAPI::eD3D12)
             pref.flags |= sl::PreferenceFlags::eUseDXGIFactoryProxy;
 
-        std::optional<std::filesystem::path> nvngxDlssPath = State::Instance().NVNGX_DLSS_Path;
-        std::optional<std::filesystem::path> nvngxDlssDPath = State::Instance().NVNGX_DLSSD_Path;
-        std::optional<std::filesystem::path> nvngxDlssGPath = State::Instance().NVNGX_DLSSG_Path;
+        auto exePath = Util::ExePath().remove_filename();
+        auto nvngxDlssPath = Util::FindFilePath(exePath, "nvngx_dlss.dll");
+        auto nvngxDlssDPath = Util::FindFilePath(exePath, "nvngx_dlssd.dll");
+        auto nvngxDlssGPath = Util::FindFilePath(exePath, "nvngx_dlssg.dll");
 
         std::vector<std::wstring> pathStorage;
 
@@ -420,7 +401,7 @@ class StreamlineProxy
         if (Config::Instance()->DLSSFeaturePath.has_value())
             pathStorage.push_back(Config::Instance()->DLSSFeaturePath.value());
 
-        // Streamline makes a copy of those
+                                           
         std::vector<const wchar_t*> paths;
         paths.reserve(pathStorage.size());
 
@@ -475,7 +456,7 @@ class StreamlineProxy
         if (_isD3D12Inited)
             return true;
 
-        // A Vulkan game's D3D12 devices, like the ones for interop, don't get it back
+                                                                                      
         if (_isVulkanRequested)
         {
             LOG_ERROR("Streamline is already initialized for Vulkan");
@@ -487,22 +468,22 @@ class StreamlineProxy
         if (!InitStreamline(sl::RenderAPI::eD3D12))
             return false;
 
-        // slSetD3DDevice moved to hkD3D12CreateDevice
+                                                      
         if (State::Instance().gameQuirks & GameQuirk::CreateSLOnThe2ndDevice)
             _isD3D12Inited = true;
         else
-            _isD3D12Inited = SetD3D12Device(device, true) == sl::Result::eOk && DisableReflex();
+            _isD3D12Inited = SetD3DDeviceAndBind(device) == sl::Result::eOk && DisableReflex();
 
         return _isD3D12Inited;
     }
 
-    // Streamline adds its queues, extensions and features to the device, so this goes before vkCreateDevice
+                                                                                                            
     static bool InitWithVulkan()
     {
         if (_isVulkanRequested)
             return true;
 
-        // Streamline can only be initialized once per process, reinitializing crashes in its plugins
+                                                                                                     
         if (_isD3D12Requested)
         {
             LOG_ERROR("Streamline is already initialized for D3D12");
@@ -571,7 +552,7 @@ class StreamlineProxy
 
     static bool IsD3D12Inited() { return _isD3D12Inited; }
 
-    // Its plugins create temporary Vulkan instances while loading
+                                                                  
     static bool IsInitializing() { return _isInitializing; }
 
     static PFN_slInit Init() { return _slInit; }
@@ -592,7 +573,7 @@ class StreamlineProxy
     static PFN_slGetFeatureFunction GetFeatureFunction() { return _slGetFeatureFunction; }
     static PFN_slGetNewFrameToken GetNewFrameToken() { return _slGetNewFrameToken; }
     static PFN_slSetD3DDevice SetD3DDevice() { return &SetD3DDeviceAndBind; }
-    // Streamline's Vulkan functions, the ones it doesn't intercept come from vulkan-1.dll
+                                                                                          
     static PFN_vkGetDeviceProcAddr VkGetDeviceProcAddr() { return _vkGetDeviceProcAddr; }
     static PFN_CreateDxgiFactory CreateDxgiFactory() { return _slCreateDxgiFactory; }
     static PFN_CreateDxgiFactory1 CreateDxgiFactory1() { return _slCreateDxgiFactory1; }
@@ -622,7 +603,7 @@ class StreamlineProxy
     inline static bool _isVulkanRequested = false;
     inline static bool _isInitializing = false;
 
-    // Interposer
+                 
     inline static PFN_slInit _slInit = nullptr;
     inline static PFN_slShutdown _slShutdown = nullptr;
     inline static PFN_slIsFeatureSupported _slIsFeatureSupported = nullptr;
@@ -647,12 +628,12 @@ class StreamlineProxy
     inline static PFN_CreateDxgiFactory1 _slCreateDxgiFactory1 = nullptr;
     inline static PFN_CreateDxgiFactory2 _slCreateDxgiFactory2 = nullptr;
 
-    // DLSSG
+            
     inline static PFN_slGetPluginFunction _slDLSSGGetPluginFunction = nullptr;
     inline static PFN_slDLSSGSetOptions _slDLSSGSetOptions = nullptr;
     inline static PFN_slDLSSGGetState _slDLSSGGetState = nullptr;
 
-    // Reflex
+             
     inline static PFN_slGetPluginFunction _slReflexGetPluginFunction = nullptr;
     inline static PFN_slReflexGetState _slReflexGetState = nullptr;
     inline static PFN_slReflexSleep _slReflexSleep = nullptr;
@@ -660,7 +641,7 @@ class StreamlineProxy
     inline static PFN_slReflexSetCameraData _slReflexSetCameraData = nullptr;
     inline static PFN_slReflexGetPredictedCameraData _slReflexGetPredictedCameraData = nullptr;
 
-    // PCL
+          
     inline static PFN_slGetPluginFunction _slPCLGetPluginFunction = nullptr;
     inline static PFN_slPCLGetState _slPCLGetState = nullptr;
     inline static PFN_slPCLSetMarker _slPCLSetMarker = nullptr;

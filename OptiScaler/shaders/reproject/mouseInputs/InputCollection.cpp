@@ -10,11 +10,11 @@ void InputCollection::writeLiveSinks()
 {
     const uint64_t packed = (uint64_t) cumulativeX | ((uint64_t) cumulativeY << 32);
 
-    // Single aligned 64-bit store, so the GPU never sees x and y from different events
+                                                                                       
     for (auto sink : liveSinks)
         *sink = packed;
 
-    // Flush the write-combining buffers so the value reaches memory right away
+                                                                               
     _mm_sfence();
 }
 

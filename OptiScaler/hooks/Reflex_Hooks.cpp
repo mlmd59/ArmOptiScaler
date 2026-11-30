@@ -13,15 +13,16 @@
 #include <misc/FrameLimit.h>
 
 static inline uint64_t _lastFrameId[20] = { 0 };
+static inline IUnknown* _lastDev[20] = { 0 };
 
-// #define LOG_REFLEX_CALLS
+                           
 
 NvAPI_Status ReflexHooks::hkNvAPI_D3D_SetSleepMode(IUnknown* pDev, NV_SET_SLEEP_MODE_PARAMS* pSetSleepModeParams)
 {
 #ifdef LOG_REFLEX_CALLS
     LOG_FUNC();
 #endif
-    // Store for later so we can adjust the fps whenever we want
+                                                                
     memcpy(&_lastSleepParams, pSetSleepModeParams, sizeof(NV_SET_SLEEP_MODE_PARAMS));
     _lastSleepDev = pDev;
 
@@ -40,9 +41,23 @@ NvAPI_Status ReflexHooks::hkNvAPI_D3D_Sleep(IUnknown* pDev)
     LOG_FUNC();
 #endif
 
-    // OptiScaler's Streamline sleep comes back here
-    if (!optiScalerCall && streamlineSleep())
-        return NVAPI_OK;
+                                             
+    static bool skip = false;
+
+    if (!skip)
+    {
+        skip = true;
+        bool slept = streamlineSleep();
+        skip = false;
+
+        if (slept)
+            return NVAPI_OK;
+    }
+    else
+    {
+        _lastSleepDev = pDev;
+        return o_NvAPI_D3D_Sleep(pDev);
+    }
 
     _lastSleepDev = pDev;
     return o_NvAPI_D3D_Sleep(pDev);
@@ -73,8 +88,8 @@ NvAPI_Status ReflexHooks::hkNvAPI_D3D_SetLatencyMarker(IUnknown* pDev,
     LOG_FUNC();
 #endif
 
-    // The game's markers are processed by the Reflex input, these come from the Reflex output and OptiScaler's own
-    // Streamline
+                                                                                                                   
+                 
     _updatesWithoutMarker = 0;
     return sendMarker(pDev, pSetLatencyMarkerParams, false);
 }
@@ -84,16 +99,16 @@ NvAPI_Status ReflexHooks::processGameMarker(IUnknown* pDev, NV_LATENCY_MARKER_PA
 {
     _updatesWithoutMarker = 0;
 
-    // LOG_DEBUG("frameID: {}, markerType: {}", pSetLatencyMarkerParams->frameID,
-    //           magic_enum::enum_name(pSetLatencyMarkerParams->markerType));
+                                                                                 
+                                                                             
 
-    // Some games just stop sending any async markers when DLSSG is disabled, so a reset is needed
+                                                                                                  
     if (_lastAsyncMarkerFrameId + 10 < pSetLatencyMarkerParams->frameID)
     {
         _FgNumFramesToGenerate = 0;
     }
 
-    // RTSS reflex markers have a frameid marker in the high bits
+                                                                 
     if (pSetLatencyMarkerParams->frameID >> 32)
     {
         if (!State::Instance().rtssReflexInjection && State::Instance().activeFgOutput == FGOutput::XeFG)
@@ -108,19 +123,18 @@ NvAPI_Status ReflexHooks::processGameMarker(IUnknown* pDev, NV_LATENCY_MARKER_PA
         State::Instance().rtssReflexInjection = true;
     }
 
-    // TODO: reflexFrameId gets constantly changed, up and down depending on the marker
+                                                                                       
     State::Instance().reflexFrameId = pSetLatencyMarkerParams->frameID;
 
-    // if (pSetLatencyMarkerParams->markerType == PRESENT_END)
-    if (pSetLatencyMarkerParams->markerType < std::size(_lastFrameId))
-        _lastFrameId[pSetLatencyMarkerParams->markerType] = pSetLatencyMarkerParams->frameID;
+                                                              
+    _lastFrameId[pSetLatencyMarkerParams->markerType] = pSetLatencyMarkerParams->frameID;
+    _lastDev[pSetLatencyMarkerParams->markerType] = pDev;
 
     if (pSetLatencyMarkerParams->markerType == SIMULATION_START)
+    {
         InputCollection::getInstance().startCollectingForFrame(pSetLatencyMarkerParams->frameID);
-
-    // Some games don't send SIMULATION_END
-    if (pSetLatencyMarkerParams->markerType == SIMULATION_START ||
-        pSetLatencyMarkerParams->markerType == SIMULATION_END)
+    }
+    else if (pSetLatencyMarkerParams->markerType == SIMULATION_END)
     {
         _lastMarkerFrame = State::Instance().fgLastFrame;
     }
@@ -223,7 +237,7 @@ NvAPI_Status ReflexHooks::processGameMarker(IUnknown* pDev, NV_LATENCY_MARKER_PA
         }
         else
         {
-            // Streamline's copy of the marker comes back here
+                                                              
             return send(pDev, pSetLatencyMarkerParams, noMarker);
         }
     }
@@ -261,7 +275,7 @@ bool ReflexHooks::streamlineSleep()
 {
     auto& state = State::Instance();
 
-    // With OptiScaler's DLSSG output the game's markers go to its Streamline, which then sleeps for the game
+                                                                                                             
     if (state.activeFgOutput != FGOutput::DLSSG ||
         !Config::Instance()->FGDLSSGUseGamesReflexMarkers.value_or_default() || state.currentFG == nullptr ||
         !state.currentFG->IsActive() || state.currentFG->IsPaused())
@@ -296,77 +310,77 @@ NvAPI_Status ReflexHooks::hkNvAPI_D3D12_SetAsyncFrameMarker(ID3D12CommandQueue* 
 
     _lastAsyncMarkerFrameId = pSetAsyncFrameMarkerParams->frameID;
 
-    // if (pSetAsyncFrameMarkerParams->markerType == OUT_OF_BAND_PRESENT_START)
-    //{
-    //     constexpr size_t history_size = 20;
-    //     static size_t counter = 0;
-    //     static NvU64 previous_frame_ids[history_size] = {};
+                                                                               
+       
+                                              
+                                     
+                                                              
 
-    //    previous_frame_ids[counter % history_size] = pSetAsyncFrameMarkerParams->frameID;
-    //    counter++;
+                                                                                           
+                    
 
-    //    size_t valid_count = (counter < history_size) ? counter : history_size;
+                                                                                 
 
-    //    size_t max_run_length = 1;
-    //    size_t current_run = 1;
+                                    
+                                 
 
-    //    for (size_t i = 1; i < valid_count; i++)
-    //    {
-    //        if (previous_frame_ids[i] == previous_frame_ids[i - 1])
-    //        {
-    //            current_run++;
-    //        }
-    //        else
-    //        {
-    //            max_run_length = std::max(max_run_length, current_run);
-    //            current_run = 1;
-    //        }
-    //    }
+                                                  
+           
+                                                                     
+               
+                                
+               
+                  
+               
+                                                                         
+                                  
+               
+           
 
-    //    max_run_length = std::max(max_run_length, current_run);
+                                                                 
 
-    //    int detected_mode = 0;
-    //    if (max_run_length >= 4)
-    //        detected_mode = 3;
-    //    else if (max_run_length == 3)
-    //        detected_mode = 2;
-    //    else if (max_run_length == 2)
-    //        detected_mode = 1;
+                                
+                                  
+                                
+                                       
+                                
+                                       
+                                
 
-    //    // --- Stability filter ---
-    //    static int candidate_mode = 0; // No FG at start
-    //    static int candidate_count = 0;
-    //    constexpr int stability_threshold = 4;
+                                     
+                                                          
+                                         
+                                                
 
-    //    if (detected_mode == candidate_mode)
-    //    {
-    //        candidate_count++;
-    //    }
-    //    else
-    //    {
-    //        candidate_mode = detected_mode;
-    //        candidate_count = 1;
-    //    }
+                                              
+           
+                                
+           
+              
+           
+                                             
+                                  
+           
 
-    //    // Redundant
-    //    // max_run_length = std::max(max_run_length, current_run);
+                      
+                                                                    
 
-    //    // Only commit after stable detection
-    //    if (candidate_count >= stability_threshold)
-    //    {
-    //        if (candidate_mode == 0 && _FgNumFramesToGenerate > 0)
-    //        {
-    //            _FgNumFramesToGenerate = 0;
-    //            LOG_DEBUG("DLSS FG no longer detected");
-    //        }
-    //        else if (_FgNumFramesToGenerate != candidate_mode)
-    //        {
-    //            _FgNumFramesToGenerate = candidate_mode;
+                                               
+                                                     
+           
+                                                                    
+               
+                                             
+                                                          
+               
+                                                                
+               
+                                                          
 
-    //            LOG_DEBUG("DLSS FG detected: {}x mode", candidate_mode + 1);
-    //        }
-    //    }
-    //}
+                                                                              
+               
+           
+       
 
     return o_NvAPI_D3D12_SetAsyncFrameMarker(pCommandQueue, pSetAsyncFrameMarkerParams);
 }
@@ -381,8 +395,8 @@ void* ReflexHooks::getHookedReflexSync(PFN_NvApi_QueryInterface& queryInterface)
 
 NvAPI_Status ReflexHooks::hkNvAPI_D3D_SetReflexSync(IUnknown* pDev, NV_SET_REFLEX_SYNC_PARAMS* pSetReflexSyncParams)
 {
-    // With the Reflex output OptiScaler's FSR-FG and XeFG report their own frame multiplier, the game's Streamline
-    // doesn't know it
+                                                                                                                   
+                      
     if (InputCommon::active_output() == LowLatencyMode::Reflex &&
         (State::Instance().activeFgOutput == FGOutput::FSRFG || State::Instance().activeFgOutput == FGOutput::XeFG))
     {
@@ -411,7 +425,7 @@ NvAPI_Status ReflexHooks::hkNvAPI_Vulkan_SetSleepMode(HANDLE vkDevice,
 #ifdef LOG_REFLEX_CALLS
     LOG_FUNC();
 #endif
-    // Store for later so we can adjust the fps whenever we want
+                                                                
     memcpy(&_lastVkSleepParams, pSetSleepModeParams, sizeof(NV_VULKAN_SET_SLEEP_MODE_PARAMS));
     _lastVkSleepDev = vkDevice;
 
@@ -500,16 +514,16 @@ void* ReflexHooks::getHookedReflex(unsigned int InterfaceId)
     return nullptr;
 }
 
-// For updating information about Reflex hooks
+                                              
 void ReflexHooks::update(bool fgActive, bool isVulkan)
 {
-    // We can still use just the markers to limit the fps with Reflex disabled
-    // But need to fallback in case a game stops sending them for some reason
+                                                                              
+                                                                             
     _updatesWithoutMarker++;
 
     State::Instance().reflexShowWarning = false;
 
-    // The game's D3D Reflex only reaches the driver through the Reflex output
+                                                                              
     bool reflexOutput = InputCommon::active_output() == LowLatencyMode::Reflex;
 
     if (_updatesWithoutMarker > 20 || !_inited)
@@ -520,17 +534,17 @@ void ReflexHooks::update(bool fgActive, bool isVulkan)
 
     if (isVulkan && _lastVkSleepDev)
     {
-        // fgActive doesn't matter for vulkan
+                                             
         State::Instance().reflexLimitsFps = _lastVkSleepParams.bLowLatencyMode;
     }
     else if (!reflexOutput)
     {
-        // The low latency inputs limit through the other outputs themselves
+                                                                            
         State::Instance().reflexLimitsFps = false;
     }
     else if (_lastSleepDev)
     {
-        // Don't use when: Real Reflex markers + FSR FG + Reflex disabled, causes huge input latency
+                                                                                                    
         State::Instance().reflexLimitsFps = !fgActive || _lastSleepParams.bLowLatencyMode;
         State::Instance().reflexShowWarning =
             State::Instance().activeFgOutput == FGOutput::FSRFG && fgActive && _lastSleepParams.bLowLatencyMode;
@@ -543,7 +557,7 @@ void ReflexHooks::update(bool fgActive, bool isVulkan)
     static float lastFps = 0;
     static bool lastReflexLimitsFps = State::Instance().reflexLimitsFps;
 
-    // Reset required when toggling Reflex
+                                          
     if (State::Instance().reflexLimitsFps != lastReflexLimitsFps)
     {
         lastReflexLimitsFps = State::Instance().reflexLimitsFps;
@@ -554,16 +568,14 @@ void ReflexHooks::update(bool fgActive, bool isVulkan)
     if (!State::Instance().reflexLimitsFps)
         return;
 
-    // The FPS limit, or XeFG's Dynamic MFG target while it runs as a cap
+                                                                         
     float currentFps = FrameLimit::targetFps();
     static uint8_t lastFgNumFramesToGenerate = 0;
 
     if (lastFgNumFramesToGenerate != _FgNumFramesToGenerate)
     {
         lastFgNumFramesToGenerate = _FgNumFramesToGenerate;
-
-        // Applied below, after the FSR-FG halving
-        lastFps = 0;
+        setFPSLimit(currentFps);
 
         if (_FgNumFramesToGenerate == 0)
             LOG_DEBUG("DLSS FG no longer detected");
@@ -571,11 +583,11 @@ void ReflexHooks::update(bool fgActive, bool isVulkan)
             LOG_DEBUG("DLSS FG detected, mode: {}x", _FgNumFramesToGenerate + 1);
     }
 
-    // TODO: replace fgActive with _FgNumFramesToGenerate
-    // _FgNumFramesToGenerate needs to be correctly updated
+                                                         
+                                                           
     if (fgActive && State::Instance().activeFgOutput == FGOutput::FSRFG)
     {
-        // The Reflex output reports FSR-FG's frame multiplier (Reflex Sync), the driver limits the output frames
+                                                                                                                 
         bool driverCountsFg = reflexOutput && InputCommon::output_reports_fg_multiplier();
 
         if (!driverCountsFg)
@@ -589,45 +601,31 @@ void ReflexHooks::update(bool fgActive, bool isVulkan)
     }
 }
 
-// 0 - disables the fps cap
+                           
 void ReflexHooks::setFPSLimit(float fps)
 {
     LOG_INFO("Set FPS Limit to: {}", fps);
-    if (fps <= 0.0)
+    if (fps == 0.0)
         _minimumIntervalUs = 0;
     else
         _minimumIntervalUs = static_cast<uint32_t>(std::round(1'000'000 / fps));
 
-    if (auto device = _lastSleepDev.load(); device != nullptr)
+    if (_lastSleepDev != nullptr)
     {
         NV_SET_SLEEP_MODE_PARAMS temp {};
         memcpy(&temp, &_lastSleepParams, sizeof(NV_SET_SLEEP_MODE_PARAMS));
+        temp.minimumIntervalUs = _minimumIntervalUs;
 
-        // Without OptiScaler's limit the game's own cap applies
-        if (_minimumIntervalUs != 0)
-            temp.minimumIntervalUs = _minimumIntervalUs;
-
-        o_NvAPI_D3D_SetSleepMode(device, &temp);
+        o_NvAPI_D3D_SetSleepMode(_lastSleepDev, &temp);
     }
 
-    if (auto vkDevice = _lastVkSleepDev.load(); vkDevice != nullptr)
+    if (_lastVkSleepDev != nullptr)
     {
         NV_VULKAN_SET_SLEEP_MODE_PARAMS temp {};
         memcpy(&temp, &_lastVkSleepParams, sizeof(NV_VULKAN_SET_SLEEP_MODE_PARAMS));
-
-        if (_minimumIntervalUs != 0)
-            temp.minimumIntervalUs = _minimumIntervalUs;
-        o_NvAPI_Vulkan_SetSleepMode(vkDevice, &temp);
+        temp.minimumIntervalUs = _minimumIntervalUs;
+        o_NvAPI_Vulkan_SetSleepMode(_lastVkSleepDev, &temp);
     }
-}
-
-void ReflexHooks::deviceDestroyed(void* device)
-{
-    IUnknown* expected = (IUnknown*) device;
-    _lastSleepDev.compare_exchange_strong(expected, nullptr);
-
-    HANDLE expectedVk = device;
-    _lastVkSleepDev.compare_exchange_strong(expectedVk, nullptr);
 }
 
 bool ReflexHooks::gameIsSendingMarkers()

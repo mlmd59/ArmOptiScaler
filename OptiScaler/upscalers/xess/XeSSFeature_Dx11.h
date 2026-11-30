@@ -17,7 +17,7 @@ class XeSSFeature_Dx11 : public virtual IFeature_Dx11
     int dumpCount = 0;
 
   public:
-    // version is above 1.3 if we can use vulkan
+                                                
     feature_version Version() final
     {
         return feature_version { XeSSProxy::VersionDx11().major, XeSSProxy::VersionDx11().minor,

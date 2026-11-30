@@ -4,7 +4,7 @@
 
 typedef void (*PFN_FLTickExternal)(int64_t frameId, float DeltaSeconds, bool bIdleMode);
 typedef void (*PFN_CameraUpdateExternal)(int64_t frameId, float cameraPosition[3],
-                                         float cameraRotation[3], // Pitch, Yaw, Roll
+                                         float cameraRotation[3],                    
                                          float fovAngle);
 typedef void (*PFN_setTickCallback)(PFN_FLTickExternal callback);
 typedef void (*PFN_setCameraUpdateExternal)(PFN_CameraUpdateExternal callback);

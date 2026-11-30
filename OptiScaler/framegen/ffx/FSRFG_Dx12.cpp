@@ -30,9 +30,9 @@ using namespace DirectX;
 #define FFX_API_CREATE_CONTEXT_DESC_TYPE_FRAMEGENERATIONSWAPCHAIN_VERSION_DX12 0x3000bu
 struct ffxCreateContextDescFrameGenerationSwapChainVersionDX12
 {
-    ffxCreateContextDescHeader header; ///< Description header for frame generation swapchain version context creation.
-    uint32_t version;                  ///< The API version the application was built against. This must be set to
-                                       ///< FFX_FRAMEGENERATION_SWAPCHAIN_DX12_VERSION.
+    ffxCreateContextDescHeader header;                                                                                 
+    uint32_t version;                                                                                             
+                                                                                       
 };
 
 static D3D12_RESOURCE_STATES GetD3D12State(FfxApiResourceState state)
@@ -260,28 +260,23 @@ bool FSRFG_Dx12::UIFormatTransfer(int index, ID3D12Device* device, ID3D12Graphic
 
 typedef struct FfxSwapchainFramePacingTuning
 {
-    float safetyMarginInMs;  // in Millisecond. Default is 0.1ms
-    float varianceFactor;    // valid range [0.0,1.0]. Default is 0.1
-    bool allowHybridSpin;    // Allows pacing spinlock to sleep. Default is false.
-    uint32_t hybridSpinTime; // How long to spin if allowHybridSpin is true. Measured in timer resolution units. Not
-                             // recommended to go below 2. Will result in frequent overshoots. Default is 2.
-    bool allowWaitForSingleObjectOnFence; // Allows WaitForSingleObject instead of spinning for fence value. Default is
-                                          // false.
+    float safetyMarginInMs;                                     
+    float varianceFactor;                                            
+    bool allowHybridSpin;                                                         
+    uint32_t hybridSpinTime;                                                                                        
+                                                                                                            
+    bool allowWaitForSingleObjectOnFence;                                                                              
+                                                   
 } FfxSwapchainFramePacingTuning;
 
 void FSRFG_Dx12::ConfigureFramePaceTuning()
 {
-    const bool changed = std::exchange(State::Instance().fsrfgFramePaceTuningChanged, false);
+    State::Instance().fsrfgFramePaceTuningChanged = false;
 
     if (_swapChainContext == nullptr || Version() < feature_version { 3, 1, 3 })
         return;
 
-    // A new swapchain keeps the SDK's own pacing until tuning is used
-    if (!Config::Instance()->FGFramePacingTuning.value_or_default() && !changed)
-        return;
-
-    // SDK defaults, they restore the pacing when tuning gets turned off
-    FfxSwapchainFramePacingTuning fpt { 0.1f, 0.1f, false, 2, false };
+    FfxSwapchainFramePacingTuning fpt {};
     if (Config::Instance()->FGFramePacingTuning.value_or_default())
     {
         fpt.allowHybridSpin = Config::Instance()->FGFPTAllowHybridSpin.value_or_default();
@@ -290,22 +285,21 @@ void FSRFG_Dx12::ConfigureFramePaceTuning()
         fpt.hybridSpinTime = Config::Instance()->FGFPTHybridSpinTime.value_or_default();
         fpt.safetyMarginInMs = Config::Instance()->FGFPTSafetyMarginInMs.value_or_default();
         fpt.varianceFactor = Config::Instance()->FGFPTVarianceFactor.value_or_default();
+
+        ffxConfigureDescFrameGenerationSwapChainKeyValueDX12 cfgDesc {};
+        cfgDesc.header.type = FFX_API_CONFIGURE_DESC_TYPE_FRAMEGENERATIONSWAPCHAIN_KEYVALUE_DX12;
+        cfgDesc.key = 2;                                 
+        cfgDesc.ptr = &fpt;
+
+        auto result = FfxApiProxy::D3D12_Configure(&_swapChainContext, &cfgDesc.header);
+        LOG_DEBUG("HybridSpin D3D12_Configure result: {}", FfxApiProxy::ReturnCodeToString(result));
     }
-
-    ffxConfigureDescFrameGenerationSwapChainKeyValueDX12 cfgDesc {};
-    cfgDesc.header.type = FFX_API_CONFIGURE_DESC_TYPE_FRAMEGENERATIONSWAPCHAIN_KEYVALUE_DX12;
-    cfgDesc.key = 2; // FfxSwapchainFramePacingTuning
-    cfgDesc.ptr = &fpt;
-
-    auto result = FfxApiProxy::D3D12_Configure(&_swapChainContext, &cfgDesc.header);
-    LOG_DEBUG("HybridSpin D3D12_Configure result: {}", FfxApiProxy::ReturnCodeToString(result));
 }
 
 feature_version FSRFG_Dx12::Version()
 {
 
-    // A custom FG's version is known once its context is made
-    if (_fgContext == nullptr && _version.major == 0 && _custom == nullptr)
+    if (_fgContext == nullptr && _version.major == 0)
     {
         if (!FfxApiProxy::IsFGReady())
             FfxApiProxy::InitFfxDx12();
@@ -401,13 +395,13 @@ bool FSRFG_Dx12::Dispatch()
 
             fgConfig.HUDLessColor = ffxApiGetResourceDX12(hudless->GetResource(), GetFfxApiState(hudless->state));
 
-            // Because of HudlessTransfer hudless will be always in SC format
-            // Quick fix for typeless Hudless formats
+                                                                             
+                                                     
             fgConfig.HUDLessColor.description.format = (FfxApiSurfaceFormat) ffxApiGetSurfaceFormatDX12(
                 State::Instance().currentSwapchainDesc.BufferDesc.Format);
 
-            // Reset of _paramHudless[fIndex] happens in DispatchCallback
-            // as we might use it in Preset to remove hud from swapchain
+                                                                         
+                                                                        
         }
         else
         {
@@ -449,9 +443,9 @@ bool FSRFG_Dx12::Dispatch()
 
     fgConfig.allowAsyncWorkloads = config->FGAsync.value_or_default();
 
-    // if (state.activeFgInput != FGInput::Upscaler)
+                                                    
     {
-        // use swapchain buffer info
+                                    
         DXGI_SWAP_CHAIN_DESC scDesc1 {};
         bool hasSwapChainDesc = _swapChain->GetDesc(&scDesc1) == S_OK;
 
@@ -490,11 +484,11 @@ bool FSRFG_Dx12::Dispatch()
             return FFX_API_RETURN_ERROR;
         };
     }
-    // else
-    //{
-    //     // Disables raw input hooks on destroy
-    //     Util::DelayedDestroy(std::move(_reproject));
-    // }
+           
+       
+                                                 
+                                                       
+        
 
     fgConfig.frameGenerationCallbackUserContext = this;
     fgConfig.frameGenerationCallback = [](ffxDispatchDescFrameGeneration* params, void* pUserCtx) -> ffxReturnCode_t
@@ -542,21 +536,19 @@ bool FSRFG_Dx12::Dispatch()
         ffxDispatchDescFrameGenerationPrepare dfgPrepare {};
         dfgPrepare.header.type = FFX_API_DISPATCH_DESC_TYPE_FRAMEGENERATION_PREPARE;
 
-        // Hacky way but should do
+                                  
         const float* cameraDataRaw = dfgCameraData.cameraPosition;
         bool cameraDataIsZeroed = std::all_of(cameraDataRaw, cameraDataRaw + 12, [](float v) { return v == 0.0f; });
 
-        // Don't link the camera struct if it's just all zeros
-        // Specifically the driver upgrade dll is looking at this and falling back to FSR 3 FG
+                                                              
+                                                                                              
         if (cameraDataIsZeroed)
             dfgPrepare.header.pNext = &backendDesc.header;
         else
             dfgPrepare.header.pNext = &dfgCameraData.header;
 
-        // Prepare command list
+                               
         auto allocator = _fgCommandAllocator[fIndex];
-        WaitForFenceValue(_scFence, _scFenceEvent, _fgAllocatorFenceValues[fIndex]);
-
         auto result = allocator->Reset();
         if (result != S_OK)
         {
@@ -700,11 +692,11 @@ ffxReturnCode_t FSRFG_Dx12::PresentCallback(ffxCallbackDescFrameGenerationPresen
 {
     LOG_TRACE("frameID: {}, isGeneratedFrame: {}", params->frameID, params->isGeneratedFrame);
 
-    // It goes:
-    // frame 1, generated true  so (0 -> 1)
-    // frame 1, generated false
-    // frame 2, generated true  so (1 -> 2)
-    // frame 2, generated false
+               
+                                           
+                               
+                                           
+                               
 
     auto fIndex = params->frameID % BUFFER_COUNT;
     auto cmdList = (ID3D12GraphicsCommandList*) params->commandList;
@@ -725,25 +717,25 @@ ffxReturnCode_t FSRFG_Dx12::PresentCallback(ffxCallbackDescFrameGenerationPresen
         mouseDeltaSimToSim = InputCollection::getInstance().readSimsDelta(_frameCount);
         mouseDeltaSinceSim = InputCollection::getInstance().readDeltaSinceSim(_frameCount - 1);
 
-        // Half the motion already shown
+                                        
         mouseDeltaSinceSim -= mouseDeltaSimToSim / 2;
     }
     else if (_deltaSimToFake[fIndex].second != 0)
     {
-        // We ignore the read mouseDeltaSinceSim
+                                                
 
         auto& deltaToPrevFake = _deltaSimToFake[fIndex];
         auto timeDiffPrev = (double) (deltaToPrevFake.second - deltaToPrevFake.first.startTimestampNs) / 1'000'000;
         auto timeDeltaFromFake = (double) (Util::GetTimestamp() - deltaToPrevFake.second) / 1'000'000;
 
-        // we dont have mouse data for the "_ftDelta[fIndex] / 2" that happens after this function is called but
-        // before the image is presented
+                                                                                                                
+                                        
         auto timeDiffCurrent = timeDiffPrev + _ftDelta[fIndex] / 2 - timeDeltaFromFake;
-        // auto timeDiffCurrent = timeDiffPrev + _ftDelta[fIndex] / 2;
+                                                                      
 
         double ratio = timeDiffCurrent / timeDiffPrev;
         mouseDeltaSinceSim *= ratio;
-        // mouseDeltaSinceSim = deltaToPrevFake.first * ratio;
+                                                              
 
         _deltaSimToFake[fIndex].second = 0;
     }
@@ -768,10 +760,10 @@ ffxReturnCode_t FSRFG_Dx12::PresentCallback(ffxCallbackDescFrameGenerationPresen
             FilloutData data {};
             data.diffThreshold = 0.01f;
 
-            // TODO: change something about this
-            // FSRFG calls PresentCallback quickly back to back
-            // Maybe try creating a difference between fake frame's mouseDeltaSinceSim and real frame's
-            // mouseDeltaSinceSim and using that
+                                                
+                                                               
+                                                                                                       
+                                                
             data.mouseDeltaSinceSim = mouseDeltaSinceSim;
             data.mouseDeltaSimToSim = mouseDeltaSimToSim;
 
@@ -787,15 +779,15 @@ ffxReturnCode_t FSRFG_Dx12::PresentCallback(ffxCallbackDescFrameGenerationPresen
             {
                 auto lerpDistance = 0.5f;
 
-                // Half way between real frames
-                // No cameraPrevForward, reprojection should skip trying to calibrate based on that frame
+                                               
+                                                                                                         
                 InterpolateCameraBasis(_cameraUp[fIndex], _cameraRight[fIndex], _cameraForward[fIndex],
                                        _cameraUp[previousIndex], _cameraRight[previousIndex],
                                        _cameraForward[previousIndex], lerpDistance, data.cameraUp, data.cameraRight,
                                        data.cameraForward);
 
-                // data.mouseDeltaSinceSim.x -= data.mouseDeltaSimToSim.x / 2;
-                // data.mouseDeltaSinceSim.y -= data.mouseDeltaSimToSim.y / 2;
+                                                                              
+                                                                              
             }
             else
             {
@@ -806,26 +798,27 @@ ffxReturnCode_t FSRFG_Dx12::PresentCallback(ffxCallbackDescFrameGenerationPresen
             }
 
             _reproject->FilloutStruct(data, reprojectionParams);
-            //_reproject->Dispatch(cmdList, reprojectionParams, (ID3D12Resource*) params->currentBackBuffer.resource,
-            //                     GetD3D12State((FfxApiResourceState) params->currentBackBuffer.state), hudless->copy,
-            //                     D3D12_RESOURCE_STATE_COPY_DEST, depth->copy, D3D12_RESOURCE_STATE_COPY_DEST);
+                                                                                                                     
+                                                                                                                       
+                                                                                                                
 
-            // Can be either a fake or real present
+                                                   
             auto backBufferState = GetD3D12State((FfxApiResourceState) params->currentBackBuffer.state);
             auto backBufferResource = (ID3D12Resource*) params->currentBackBuffer.resource;
 
-            // Last real present
+                                
             auto realPresentState = D3D12_RESOURCE_STATE_COPY_DEST;
             auto realPresentResource = _resourceCopy[fIndex][FG_ResourceType::Color];
 
             _reproject->Dispatch(cmdList, reprojectionParams, realPresentResource, realPresentState, backBufferResource,
-                                 backBufferState, hudless->copy, hudless->state, depth->copy, depth->state);
+                                 backBufferState, hudless->copy, D3D12_RESOURCE_STATE_COPY_DEST, depth->copy,
+                                 D3D12_RESOURCE_STATE_COPY_DEST);
 
             auto output = (ID3D12Resource*) params->outputSwapChainBuffer.resource;
             auto outputState = GetD3D12State((FfxApiResourceState) params->outputSwapChainBuffer.state);
             ResourceBarrier(cmdList, output, outputState, D3D12_RESOURCE_STATE_COPY_DEST);
 
-            // GetCurrentBuffer already in D3D12_RESOURCE_STATE_COPY_SOURCE
+                                                                           
             cmdList->CopyResource(output, _reproject->GetCurrentBuffer());
 
             ResourceBarrier(cmdList, output, D3D12_RESOURCE_STATE_COPY_DEST, outputState);
@@ -844,10 +837,10 @@ ffxReturnCode_t FSRFG_Dx12::DispatchCallback(ffxDispatchDescFrameGeneration* par
 
     std::unique_lock<std::mutex> callbackLock(_callbackResourceMutex);
 
-    // Skipped while FG is off, the copy would be recreated right after ReleaseResourceCopies frees it
+                                                                                                      
     if (cmdList && _reprojectionActive && Config::Instance()->IsFGEnabled())
     {
-        // Save the original game image with UI for later so that we can compose back the UI
+                                                                                            
         ID3D12Resource* copyOutput = nullptr;
         auto type = FG_ResourceType::Color;
 
@@ -869,21 +862,9 @@ ffxReturnCode_t FSRFG_Dx12::DispatchCallback(ffxDispatchDescFrameGeneration* par
 
         LOG_TRACE("Made a copy: {:X} of presentColor", (size_t) copyOutput);
 
-        // For reprojection we need to interpolate without UI
-        ID3D12Resource* hudlessResource = nullptr;
+                                                             
+        auto hudlessResource = _resourceCopy[fIndex][FG_ResourceType::HudlessColor];
         auto hudlessState = D3D12_RESOURCE_STATE_COPY_DEST;
-
-        // Only this frame's hudless, the copy map keeps older frames' copies
-        if (auto hudless = GetResource(FG_ResourceType::HudlessColor, fIndex))
-        {
-            // state follows GetResource(), the copy or the format transfer buffer when there is one
-            if (hudless->copy != nullptr)
-            {
-                hudlessResource = hudless->GetResource();
-                hudlessState = hudless->state;
-            }
-        }
-
         if (hudlessResource)
         {
             ResourceBarrier(cmdList, presentColorResource, presentColorState, D3D12_RESOURCE_STATE_COPY_DEST);
@@ -904,14 +885,14 @@ ffxReturnCode_t FSRFG_Dx12::DispatchCallback(ffxDispatchDescFrameGeneration* par
     LOG_DEBUG("frameID: {}, commandList: {:X}, numGeneratedFrames: {}", params->frameID, (size_t) cmdList,
               params->numGeneratedFrames);
 
-    // check for status
+                       
     if (!Config::Instance()->IsFGEnabled() || _fgContext == nullptr || state.scChanged)
     {
         LOG_WARN("Cancel async dispatch");
         params->numGeneratedFrames = 0;
     }
 
-    // If fg is active but upscaling paused
+                                           
     if ((state.currentFeature == nullptr && state.activeFgInput == FGInput::Upscaler) || state.fgChanged ||
         fIndex < 0 || !IsActive() || (state.currentFeature && state.currentFeature->FrameCount() == 0))
     {
@@ -931,28 +912,28 @@ ffxReturnCode_t FSRFG_Dx12::DispatchCallback(ffxDispatchDescFrameGeneration* par
     auto lhFormat = _lastHudlessFormat;
     auto uhFormat = _usingHudlessFormat;
 
-    // if (_lastHudlessFormat != FFX_API_SURFACE_FORMAT_UNKNOWN && lhFormat != scFormat &&
-    //     (_usingHudlessFormat == FFX_API_SURFACE_FORMAT_UNKNOWN || uhFormat != lhFormat))
-    //{
-    //     LOG_DEBUG("Hudless format doesn't match, hudless: {}, present: {}", (uint32_t) _lastHudlessFormat,
-    //               params->presentColor.description.format);
+                                                                                          
+                                                                                           
+       
+                                                                                                             
+                                                              
 
-    //    params->numGeneratedFrames = 0;
-    //    _lastFrameId = params->frameID;
+                                         
+                                         
 
-    //    state.fgChanged = true;
-    //    state.scChanged = true;
+                                 
+                                 
 
-    //    return FFX_API_RETURN_OK;
-    //}
+                                   
+       
 
     static bool lastFGDisableHudless = Config::Instance()->FGDisableHudless.value_or_default();
     if (lastFGDisableHudless != Config::Instance()->FGDisableHudless.value_or_default())
     {
         lastFGDisableHudless = Config::Instance()->FGDisableHudless.value_or_default();
 
-        // We can't just stop sending hudless if we have provided a hudless desc
-        // Recreate FG if it was linked at creation
+                                                                                
+                                                   
         if (_linkedHudlesDesc)
         {
             if (lastFGDisableHudless)
@@ -974,23 +955,23 @@ ffxReturnCode_t FSRFG_Dx12::DispatchCallback(ffxDispatchDescFrameGeneration* par
     if ((applyHudCutoff || State::Instance().fgHudlessCompare) && !lastFGDisableHudless)
     {
         auto presentWithHud = (ID3D12Resource*) params->presentColor.resource;
-        ID3D12Resource* hudlessResource = nullptr;
+        auto hudlessResource = _resourceCopy[fIndex][FG_ResourceType::HudlessColor];
         auto hudlessState = D3D12_RESOURCE_STATE_COPY_DEST;
 
-        // Only this frame's hudless, the copy map keeps older frames' copies
-        if (auto hudless = GetResource(FG_ResourceType::HudlessColor, fIndex))
+        if (hudlessResource == nullptr)
         {
-            // state follows GetResource(), the copy or the format transfer buffer when there is one
-            if (hudless->copy != nullptr || hudless->validity == FG_ResourceValidity::UntilPresent)
-            {
-                hudlessResource = hudless->GetResource();
-                hudlessState = hudless->state;
-            }
+            auto hudless = _frameResources[fIndex][FG_ResourceType::HudlessColor];
+            if (hudless.validity == FG_ResourceValidity::UntilPresent)
+                hudlessResource = hudless.GetResource();
+
+                                                                                                                
+            if (hudlessResource && hudlessResource == hudless.resource)
+                hudlessState = hudless.state;
         }
 
         if (presentWithHud && hudlessResource)
         {
-            // Do not blindly trust the cached _device for callback helper creation
+                                                                                   
             ID3D12Device* callbackDevice = nullptr;
             HRESULT callbackDeviceResult = E_POINTER;
 
@@ -1015,8 +996,8 @@ ffxReturnCode_t FSRFG_Dx12::DispatchCallback(ffxDispatchDescFrameGeneration* par
 
                 if (auto hudCopy = _hudCopy.get(); hudCopy && hudCopy->IsInit())
                 {
-                    // In Cyberprank - DLSSG has noise issues, FSR FG has noise + vignetting
-                    // In Death Stranding 2 - DLSSG has wrong colormapping it seems, FSR FG is fine
+                                                                                            
+                                                                                                   
                     const bool isCyberpunk = State::Instance().gameQuirks[GameQuirk::CyberpunkHudlessState];
                     float hudDetectionThreshold = 0.03f;
 
@@ -1086,13 +1067,12 @@ void* FSRFG_Dx12::SwapchainContext()
 void FSRFG_Dx12::DestroyFGContext()
 {
     _frameCount = 1;
-    UpdateTarget();
-    // _lastDispatchedFrame = 0;
+                                
     _version = {};
 
     LOG_DEBUG("");
 
-    Disable();
+    Deactivate();
 
     if (_fgContext != nullptr)
     {
@@ -1104,14 +1084,12 @@ void FSRFG_Dx12::DestroyFGContext()
         _fgContext = nullptr;
     }
 
-    _isActive = false;
-
     ReleaseObjects();
 }
 
 bool FSRFG_Dx12::Shutdown()
 {
-    Disable();
+    Deactivate();
 
     if (_swapChainContext != nullptr)
     {
@@ -1149,11 +1127,7 @@ bool FSRFG_Dx12::CreateSwapchainInternal(IDXGIFactory* factory, ID3D12CommandQue
 
     createSwapChainDesc.header.pNext = &versionDesc.header;
 
-    // A custom FG makes its own swapchain
-    auto result = _custom != nullptr
-                      ? FfxApiProxy::D3D12_CreateContext(&_custom->module, &_swapChainContext,
-                                                         &createSwapChainDesc.header, nullptr)
-                      : FfxApiProxy::D3D12_CreateContext(&_swapChainContext, &createSwapChainDesc.header, nullptr);
+    auto result = FfxApiProxy::D3D12_CreateContext(&_swapChainContext, &createSwapChainDesc.header, nullptr);
 
     if (result == FFX_API_RETURN_OK)
     {
@@ -1197,11 +1171,7 @@ bool FSRFG_Dx12::CreateSwapchain1Internal(IDXGIFactory* factory, ID3D12CommandQu
 
     createSwapChainDesc.header.pNext = &versionDesc.header;
 
-    // A custom FG makes its own swapchain
-    auto result = _custom != nullptr
-                      ? FfxApiProxy::D3D12_CreateContext(&_custom->module, &_swapChainContext,
-                                                         &createSwapChainDesc.header, nullptr)
-                      : FfxApiProxy::D3D12_CreateContext(&_swapChainContext, &createSwapChainDesc.header, nullptr);
+    auto result = FfxApiProxy::D3D12_CreateContext(&_swapChainContext, &createSwapChainDesc.header, nullptr);
 
     if (result == FFX_API_RETURN_OK)
     {
@@ -1246,13 +1216,13 @@ bool FSRFG_Dx12::ReleaseSwapchain(HWND hwnd)
     {
         State::Instance().currentFGSwapchain = nullptr;
 
-        // Destroying it releases the wrapped swapchain, which calls back here
-        if (auto context = _swapChainContext; context != nullptr)
+        if (_swapChainContext != nullptr)
         {
-            _swapChainContext = nullptr;
-            auto result = FfxApiProxy::D3D12_DestroyContext(&context, nullptr);
+            auto result = FfxApiProxy::D3D12_DestroyContext(&_swapChainContext, nullptr);
             LOG_INFO("Destroy Ffx Swapchain Result: {}({})", result, FfxApiProxy::ReturnCodeToString(result));
         }
+
+        _swapChainContext = nullptr;
     }
 
     if (Config::Instance()->FGUseMutexForSwapchain.value_or_default())
@@ -1268,21 +1238,11 @@ void FSRFG_Dx12::CreateContext(ID3D12Device* device, FG_Constants& fgConstants)
 {
     LOG_DEBUG("");
 
-    if (device == nullptr)
-    {
-        static bool logged = false;
-        if (!std::exchange(logged, true))
-            LOG_ERROR("No D3D12 device");
-
-        _isActive = false;
-        return;
-    }
-
     CreateObjects(device);
 
     _constants = fgConstants;
 
-    // Changing the format of the hudless resource requires a new context
+                                                                         
     if (_fgContext != nullptr && (_lastHudlessFormat != _usingHudlessFormat))
     {
         auto result = FfxApiProxy::D3D12_DestroyContext(&_fgContext, nullptr);
@@ -1307,24 +1267,27 @@ void FSRFG_Dx12::CreateContext(ID3D12Device* device, FG_Constants& fgConstants)
         return;
     }
 
-    FfxApiProxy::D3D12_QueryFgVersions(device, State::Instance().ffxFGVersionIds, State::Instance().ffxFGVersionNames,
-                                       _custom != nullptr ? &_custom->module : nullptr);
+    ffxQueryDescGetVersions versionQuery {};
+    versionQuery.header.type = FFX_API_QUERY_DESC_TYPE_GET_VERSIONS;
+    versionQuery.createDescType = FFX_API_CREATE_CONTEXT_DESC_TYPE_FRAMEGENERATION;
+    versionQuery.device = device;                                    
+    uint64_t versionCount = 0;
+    versionQuery.outputCount = &versionCount;
+                                            
+    FfxApiProxy::D3D12_Query(nullptr, &versionQuery.header);
 
-    if (State::Instance().ffxFGVersionIds.empty())
-    {
-        static bool logged = false;
-        if (!std::exchange(logged, true))
-            LOG_ERROR("No FSR FG provider found");
-
-        _isActive = false;
-        return;
-    }
+    State::Instance().ffxFGVersionIds.resize(versionCount);
+    State::Instance().ffxFGVersionNames.resize(versionCount);
+    versionQuery.versionIds = State::Instance().ffxFGVersionIds.data();
+    versionQuery.versionNames = State::Instance().ffxFGVersionNames.data();
+                                         
+    FfxApiProxy::D3D12_Query(nullptr, &versionQuery.header);
 
     ffxCreateBackendDX12Desc backendDesc {};
     backendDesc.header.type = FFX_API_CREATE_CONTEXT_DESC_TYPE_BACKEND_DX12;
     backendDesc.device = device;
 
-    // Only gets linked if _lastHudlessFormat != FFX_API_SURFACE_FORMAT_UNKNOWN
+                                                                               
     ffxCreateContextDescFrameGenerationHudless hudlessDesc {};
     hudlessDesc.header.type = FFX_API_CREATE_CONTEXT_DESC_TYPE_FRAMEGENERATION_HUDLESS;
     hudlessDesc.hudlessBackBufferFormat = _lastHudlessFormat;
@@ -1333,20 +1296,10 @@ void FSRFG_Dx12::CreateContext(ID3D12Device* device, FG_Constants& fgConstants)
     ffxCreateContextDescFrameGeneration createFg {};
     createFg.header.type = FFX_API_CREATE_CONTEXT_DESC_TYPE_FRAMEGENERATION;
 
-    if (_swapChain == nullptr && State::Instance().currentSwapchain == nullptr)
-    {
-        static bool logged = false;
-        if (!std::exchange(logged, true))
-            LOG_ERROR("No swapchain");
-
-        _isActive = false;
-        return;
-    }
-
-    // use swapchain buffer info
+                                
     DXGI_SWAP_CHAIN_DESC desc {};
     if ((_swapChain != nullptr && _swapChain->GetDesc(&desc) == S_OK) ||
-        (State::Instance().currentSwapchain != nullptr && State::Instance().currentSwapchain->GetDesc(&desc) == S_OK))
+        State::Instance().currentSwapchain->GetDesc(&desc) == S_OK)
     {
         createFg.displaySize = { desc.BufferDesc.Width, desc.BufferDesc.Height };
 
@@ -1357,7 +1310,7 @@ void FSRFG_Dx12::CreateContext(ID3D12Device* device, FG_Constants& fgConstants)
     }
     else
     {
-        // this might cause issues
+                                  
         createFg.displaySize = { fgConstants.displayWidth, fgConstants.displayHeight };
         createFg.maxRenderSize = { fgConstants.displayWidth, fgConstants.displayHeight };
     }
@@ -1408,7 +1361,7 @@ void FSRFG_Dx12::CreateContext(ID3D12Device* device, FG_Constants& fgConstants)
     }
 
     {
-        // Currently 0 is non-ML FG and 1 is ML FG
+                                                  
         if (Config::Instance()->FfxFGIndex.value_or_default() < 0 ||
             Config::Instance()->FfxFGIndex.value_or_default() >= State::Instance().ffxFGVersionIds.size())
             Config::Instance()->FfxFGIndex.set_volatile_value(0);
@@ -1426,10 +1379,7 @@ void FSRFG_Dx12::CreateContext(ID3D12Device* device, FG_Constants& fgConstants)
 
         ScopedSkipSpoofingGlobal skipSpoofingGlobal {};
         ScopedSkipHeapCapture skipHeapCapture {};
-        ffxReturnCode_t retCode =
-            _custom != nullptr
-                ? FfxApiProxy::D3D12_CreateContext(&_custom->module, &_fgContext, &createFg.header, nullptr)
-                : FfxApiProxy::D3D12_CreateContext(&_fgContext, &createFg.header, nullptr);
+        ffxReturnCode_t retCode = FfxApiProxy::D3D12_CreateContext(&_fgContext, &createFg.header, nullptr);
 
         LOG_INFO("D3D12_CreateContext result: {:X}", retCode);
         _isActive = (retCode == FFX_API_RETURN_OK);
@@ -1505,7 +1455,7 @@ void FSRFG_Dx12::Deactivate()
             _isActive = false;
         }
 
-        // _lastDispatchedFrame = 0;
+                                    
 
         LOG_INFO("D3D12_Configure Enabled: false, result: {} ({})", magic_enum::enum_name((FfxApiReturnCodes) result),
                  (UINT) result);
@@ -1536,11 +1486,11 @@ void FSRFG_Dx12::EvaluateState(ID3D12Device* device, FG_Constants& fgConstants)
 
     _constants = fgConstants;
 
-    if (!FfxApiProxy::IsFsrFgReady())
+    if (!FfxApiProxy::IsFGReady())
         FfxApiProxy::InitFfxDx12();
 
-    // If needed hooks are missing or XeFG proxy is not inited or FG swapchain is not created
-    if (!FfxApiProxy::IsFsrFgReady() || State::Instance().currentFGSwapchain == nullptr)
+                                                                                             
+    if (!FfxApiProxy::IsFGReady() || State::Instance().currentFGSwapchain == nullptr)
         return;
 
     if (State::Instance().isShuttingDown)
@@ -1549,7 +1499,7 @@ void FSRFG_Dx12::EvaluateState(ID3D12Device* device, FG_Constants& fgConstants)
         return;
     }
 
-    // DLSSG can update flags in eval, FSR FG requires context recreation for this
+                                                                                  
     CheckAndUpdateFlag<FG_Flags::Hdr>(fgConstants.flags, "HDR");
     CheckAndUpdateFlag<FG_Flags::InfiniteDepth>(fgConstants.flags, "Infinite Depth");
     CheckAndUpdateFlag<FG_Flags::InvertedDepth>(fgConstants.flags, "Inverted Depth");
@@ -1564,28 +1514,28 @@ void FSRFG_Dx12::EvaluateState(ID3D12Device* device, FG_Constants& fgConstants)
         State::Instance().scChanged = true;
     }
 
-    // If FG Enabled from menu
+                              
     if (Config::Instance()->IsFGEnabled())
     {
-        // If FG context is nullptr
+                                   
         if (_fgContext == nullptr)
         {
-            // Create it again
+                              
             CreateContext(device, fgConstants);
 
-            // Pause for 10 frames
+                                  
             UpdateTarget();
         }
-        // If there is a change deactivate it
+                                             
         else if (State::Instance().fgChanged)
         {
             Deactivate();
 
-            // Pause for 10 frames
+                                  
             UpdateTarget();
 
-            // Destroy if Swapchain has a change destroy FG Context too, or if FG couldn't be disabled
-            if (State::Instance().scChanged || _isActive)
+                                                                       
+            if (State::Instance().scChanged)
                 DestroyFGContext();
         }
 
@@ -1596,16 +1546,15 @@ void FSRFG_Dx12::EvaluateState(ID3D12Device* device, FG_Constants& fgConstants)
     {
         if (IsActive())
         {
-            Disable();
+            Deactivate();
 
             State::Instance().clearCapturedHudlesses = true;
             Hudfix_Dx12::ResetCounters();
             Hudfix_Dx11::ResetCounters();
         }
 
-        // The change flags are cleared below, so a pending recreation (e.g. FFX FG version) must happen now
-        // Also when FG couldn't be disabled
-        if (State::Instance().scChanged || _isActive)
+                                                                                                            
+        if (State::Instance().scChanged)
             DestroyFGContext();
 
         ReleaseResourceCopies();
@@ -1620,10 +1569,10 @@ void FSRFG_Dx12::EvaluateState(ID3D12Device* device, FG_Constants& fgConstants)
         Hudfix_Dx12::ResetCounters();
         Hudfix_Dx11::ResetCounters();
 
-        // Pause for 10 frames
+                              
         UpdateTarget();
 
-        // Release FG mutex
+                           
         if (Mutex.getOwner() == 2)
             Mutex.unlockThis(2);
     }
@@ -1635,24 +1584,20 @@ void FSRFG_Dx12::ReleaseObjects()
 {
     for (size_t i = 0; i < BUFFER_COUNT; i++)
     {
-        // GPU can still be executing them
-        DeferredRelease::Release(_fgCommandAllocator[i]);
-        DeferredRelease::Release(_fgCommandList[i]);
-        DeferredRelease::Release(_uiCommandAllocator[i]);
-        DeferredRelease::Release(_uiCommandList[i]);
-        DeferredRelease::Release(_scCommandAllocator[i]);
-        DeferredRelease::Release(_scCommandList[i]);
+        SAFE_RELEASE(_fgCommandAllocator[i]);
+        SAFE_RELEASE(_fgCommandList[i]);
+        SAFE_RELEASE(_uiCommandAllocator[i]);
+        SAFE_RELEASE(_uiCommandList[i]);
+        SAFE_RELEASE(_scCommandAllocator[i]);
+        SAFE_RELEASE(_scCommandList[i]);
 
-        // Reset command list state
+                                   
         _scCommandListResetted[i] = false;
         _scAllocatorFenceValues[i] = 0;
 
         _uiCommandListResetted[i] = false;
         _uiAllocatorFenceValues[i] = 0;
-        _fgAllocatorFenceValues[i] = 0;
     }
-
-    ReleaseFences();
 
     _renderUI.reset();
     _hudlessCompare.reset();
@@ -1668,7 +1613,7 @@ void FSRFG_Dx12::ReleaseResourceCopies()
 
     for (size_t i = 0; i < BUFFER_COUNT; i++)
     {
-        // Destructors defer the release of their buffers
+                                                         
         _hudlessTransfer[i].reset();
         _uiTransfer[i].reset();
         DeferredRelease::Release(_hudlessCopyResource[i]);
@@ -1677,7 +1622,7 @@ void FSRFG_Dx12::ReleaseResourceCopies()
     _hudCopy.reset();
     _hudlessCompareCompute.reset();
 
-    // Disables raw input hooks on destroy
+                                          
     _reproject.reset();
 
     IFGFeature_Dx12::ReleaseResourceCopies();
@@ -1689,7 +1634,6 @@ bool FSRFG_Dx12::ExecuteCommandList(int index)
     {
         LOG_DEBUG("Executing FG cmdList: {:X}", (size_t) _fgCommandList[index]);
         _gameCommandQueue->ExecuteCommandLists(1, (ID3D12CommandList**) &_fgCommandList[index]);
-        _fgAllocatorFenceValues[index] = SignalSCFence();
         SetExecuted(index);
     }
 
@@ -1704,8 +1648,8 @@ bool FSRFG_Dx12::SetResource(Dx12Resource* inputResource)
         return false;
     }
 
-    // For late sent SL resources
-    // we use provided frame index
+                                 
+                                  
     auto fIndex = inputResource->frameIndex;
     if (fIndex < 0)
         fIndex = GetIndex();
@@ -1750,40 +1694,41 @@ bool FSRFG_Dx12::SetResource(Dx12Resource* inputResource)
     fResource->width = inputResource->width;
     fResource->height = inputResource->height;
     fResource->cmdList = inputResource->cmdList;
-    fResource->flip = inputResource->flip;
 
-    auto willFlip = WillFlip(fResource);
+    auto willFlip = State::Instance().activeFgInput == FGInput::Upscaler &&
+                    Config::Instance()->FGResourceFlip.value_or_default() &&
+                    (fResource->type == FG_ResourceType::Velocity || fResource->type == FG_ResourceType::Depth);
 
-    // Resource flipping
+                        
     if (willFlip && _device != nullptr)
     {
-        FlipResource(fResource, fIndex);
+        FlipResource(fResource);
     }
 
     if (type == FG_ResourceType::UIColor)
     {
-        // auto format = State::Instance().currentSwapchainDesc.BufferDesc.Format;
+                                                                                  
 
-        // auto uiFormat = (FfxApiSurfaceFormat) ffxApiGetSurfaceFormatDX12(fResource->GetResource()->GetDesc().Format);
-        // auto scFormat = (FfxApiSurfaceFormat) ffxApiGetSurfaceFormatDX12(format);
+                                                                                                                        
+                                                                                    
 
-        // if (uiFormat == -1 || scFormat == -1 || uiFormat != scFormat)
-        //{
-        //     if (!UIFormatTransfer(fIndex, _device, GetUICommandList(fIndex), format, fResource))
-        //     {
-        //         LOG_WARN("Skipping UI resource due to format mismatch! UI: {}, swapchain: {}",
-        //                  magic_enum::enum_name(uiFormat), magic_enum::enum_name(scFormat));
+                                                                        
+           
+                                                                                                   
+                
+                                                                                                 
+                                                                                              
 
-        //        _frameResources[fIndex][type] = {};
-        //        return false;
-        //    }
-        //    else
-        //    {
-        //          fResource->validity = FG_ResourceValidity::UntilPresent;
-        //    }
-        //}
+                                                     
+                               
+               
+                  
+               
+                                                                            
+               
+           
 
-        // fResource->validity = FG_ResourceValidity::UntilPresent;
+                                                                   
         _noUi[fIndex] = false;
     }
     else if (type == FG_ResourceType::Distortion)
@@ -1819,16 +1764,15 @@ bool FSRFG_Dx12::SetResource(Dx12Resource* inputResource)
         _noHudless[fIndex] = false;
     }
 
-    // For FSR FG we always copy ValidNow
+                                         
     if (fResource->validity == FG_ResourceValidity::ValidButMakeCopy)
         fResource->validity = FG_ResourceValidity::ValidNow;
 
-    fResource->validity =
-        (fResource->validity != FG_ResourceValidity::ValidNow || (willFlip && fResource->copy != nullptr))
-            ? FG_ResourceValidity::UntilPresent
-            : FG_ResourceValidity::ValidNow;
+    fResource->validity = (fResource->validity != FG_ResourceValidity::ValidNow || willFlip)
+                              ? FG_ResourceValidity::UntilPresent
+                              : FG_ResourceValidity::ValidNow;
 
-    // Copy ValidNow
+                    
     if (fResource->validity == FG_ResourceValidity::ValidNow)
     {
         ID3D12Resource* copyOutput = nullptr;
@@ -1870,12 +1814,14 @@ void FSRFG_Dx12::CreateObjects(ID3D12Device* InDevice)
     do
     {
         HRESULT result;
+        ID3D12CommandAllocator* allocator = nullptr;
+        ID3D12GraphicsCommandList* cmdList = nullptr;
         ID3D12CommandQueue* cmdQueue = nullptr;
 
-        // FG
+             
         for (size_t i = 0; i < BUFFER_COUNT; i++)
         {
-            // Reset command list state
+                                       
             _scCommandListResetted[i] = false;
             _scAllocatorFenceValues[i] = 0;
 
@@ -1891,7 +1837,8 @@ void FSRFG_Dx12::CreateObjects(ID3D12Device* InDevice)
             }
 
             _fgCommandAllocator[i]->SetName(std::format(L"_fgCommandAllocator[{}]", i).c_str());
-            ReplaceWithRealObject(__FUNCTION__, _fgCommandAllocator[i]);
+            if (CheckForRealObject(__FUNCTION__, _fgCommandAllocator[i], (IUnknown**) &allocator))
+                _fgCommandAllocator[i] = allocator;
 
             result = InDevice->CreateCommandList(0, D3D12_COMMAND_LIST_TYPE_DIRECT, _fgCommandAllocator[i], NULL,
                                                  IID_PPV_ARGS(&_fgCommandList[i]));
@@ -1901,7 +1848,8 @@ void FSRFG_Dx12::CreateObjects(ID3D12Device* InDevice)
                 break;
             }
             _fgCommandList[i]->SetName(std::format(L"_fgCommandList[{}]", i).c_str());
-            ReplaceWithRealObject(__FUNCTION__, _fgCommandList[i]);
+            if (CheckForRealObject(__FUNCTION__, _fgCommandList[i], (IUnknown**) &cmdList))
+                _fgCommandList[i] = cmdList;
 
             result = _fgCommandList[i]->Close();
             if (result != S_OK)
@@ -1919,7 +1867,8 @@ void FSRFG_Dx12::CreateObjects(ID3D12Device* InDevice)
             }
 
             _uiCommandAllocator[i]->SetName(std::format(L"_uiCommandAllocator[{}]", i).c_str());
-            ReplaceWithRealObject(__FUNCTION__, _uiCommandAllocator[i]);
+            if (CheckForRealObject(__FUNCTION__, _uiCommandAllocator[i], (IUnknown**) &allocator))
+                _uiCommandAllocator[i] = allocator;
 
             result = InDevice->CreateCommandList(0, D3D12_COMMAND_LIST_TYPE_DIRECT, _uiCommandAllocator[i], NULL,
                                                  IID_PPV_ARGS(&_uiCommandList[i]));
@@ -1929,7 +1878,8 @@ void FSRFG_Dx12::CreateObjects(ID3D12Device* InDevice)
                 break;
             }
             _uiCommandList[i]->SetName(std::format(L"_uiCommandList[{}]", i).c_str());
-            ReplaceWithRealObject(__FUNCTION__, _uiCommandList[i]);
+            if (CheckForRealObject(__FUNCTION__, _uiCommandList[i], (IUnknown**) &cmdList))
+                _uiCommandList[i] = cmdList;
 
             result = _uiCommandList[i]->Close();
             if (result != S_OK)
@@ -1967,7 +1917,8 @@ void FSRFG_Dx12::CreateObjects(ID3D12Device* InDevice)
             }
 
             _scCommandAllocator[i]->SetName(std::format(L"_scCommandAllocator[{}]", i).c_str());
-            ReplaceWithRealObject(__FUNCTION__, _scCommandAllocator[i]);
+            if (CheckForRealObject(__FUNCTION__, _scCommandAllocator[i], (IUnknown**) &allocator))
+                _scCommandAllocator[i] = allocator;
 
             result = InDevice->CreateCommandList(0, D3D12_COMMAND_LIST_TYPE_DIRECT, _scCommandAllocator[i], NULL,
                                                  IID_PPV_ARGS(&_scCommandList[i]));
@@ -1977,7 +1928,8 @@ void FSRFG_Dx12::CreateObjects(ID3D12Device* InDevice)
                 break;
             }
             _scCommandList[i]->SetName(std::format(L"_scCommandList[{}]", i).c_str());
-            ReplaceWithRealObject(__FUNCTION__, _scCommandList[i]);
+            if (CheckForRealObject(__FUNCTION__, _scCommandList[i], (IUnknown**) &cmdList))
+                _scCommandList[i] = cmdList;
 
             result = _scCommandList[i]->Close();
             if (result != S_OK)
@@ -2048,7 +2000,7 @@ bool FSRFG_Dx12::Present()
 
     bool result = false;
 
-    // if (IsActive() && !IsPaused())
+                                     
     {
         if (_uiCommandListResetted[fIndex])
         {
@@ -2065,7 +2017,18 @@ bool FSRFG_Dx12::Present()
             _uiCommandListResetted[fIndex] = false;
         }
 
-        SubmitSCCommandList(fIndex);
+        if (_scCommandListResetted[fIndex])
+        {
+            LOG_DEBUG("Executing _scCommandList[{}]: {:X}", fIndex, (size_t) _scCommandList[fIndex]);
+            auto closeResult = _scCommandList[fIndex]->Close();
+
+            if (closeResult == S_OK)
+                _gameCommandQueue->ExecuteCommandLists(1, (ID3D12CommandList**) &_scCommandList[fIndex]);
+            else
+                LOG_ERROR("_scCommandList[{}]->Close() error: {:X}", fIndex, (UINT) closeResult);
+
+            _scCommandListResetted[fIndex] = false;
+        }
     }
 
     if ((_fgFramePresentId - _lastFGFramePresentId) > 3 && IsActive() && !_waitingNewFrameData)

@@ -2,7 +2,7 @@
 
 #include <NVNGX_Parameter.h>
 
-#include "proxies/Nvngx_Proxy.h"
+#include "proxies/NVNGX_Proxy.h"
 #include "proxies/Ntdll_Proxy.h"
 #include <shaders/hud_copy/HudCopy_Dx12.h>
 #include <shaders/hud_copy/HudCopy_Vk.h>
@@ -11,13 +11,13 @@
 class Nvngx_FG
 {
   private:
-    // TODO: store an list of all the handles and lookup,
-    // in case the game gives us a new handle each time and only id is correct
+                                                         
+                                                                              
     struct Nvngx_FG_Handle
     {
         unsigned int id;
         NVSDK_NGX_Handle* nativeHandle = nullptr;
-        std::shared_mutex handleMutex {}; // FFX is not mutex'ed and replies on this
+        std::shared_mutex handleMutex {};                                           
     };
 
     static inline std::atomic_uint32_t lastIdCreated = 0;
@@ -25,30 +25,16 @@ class Nvngx_FG
     static inline std::unique_ptr<HudCopy_Dx12> _hudCopyDx12;
     static inline std::unique_ptr<HudCopy_Vk> _hudCopyVk;
 
-    // Devices the HUD copies were made on, not owned
-    static inline ID3D12Device* _hudCopyDx12Device = nullptr;
-    static inline VkDevice _hudCopyVkDevice = VK_NULL_HANDLE;
-
-    // Provider's callback, the game calls ours with the wrapped handle
-    static inline void* _providerGetCurrentSettings = nullptr;
-
     static IFGNvngx* getProvider();
-    static void WrapProviderCallbacks(NVSDK_NGX_Parameter* InParameters);
-    static void PrepareHudCopyVk(VkDevice InDevice, VkPhysicalDevice InPD);
 
   public:
-    static void VkDeviceDestroyed(VkDevice device);
-
     static int getMaxFakeFramesCount();
-    static int streamlineMaxFakeFramesCount(API api);
-    static int limitToProvider(int count);
     static bool isDx12Available();
     static bool isVulkanAvailable();
     static feature_version version();
     static feature_version extraVersion();
-    static bool supportsDispatchFlags();
 
-    // TODO: nukem-specific, unify
+                                  
     static void setDebugView(bool enabled);
     static void setInterpolatedOnly(bool enabled);
 
@@ -83,7 +69,7 @@ class Nvngx_FG
 
     static NVSDK_NGX_Result D3D12_PopulateParameters_Impl(NVSDK_NGX_Parameter* InParameters);
 
-    // Vulkan
+             
     static NVSDK_NGX_Result VULKAN_Init(unsigned long long InApplicationId, const wchar_t* InApplicationDataPath,
                                         VkInstance InInstance, VkPhysicalDevice InPD, VkDevice InDevice,
                                         PFN_vkGetInstanceProcAddr InGIPA, PFN_vkGetDeviceProcAddr InGDPA,

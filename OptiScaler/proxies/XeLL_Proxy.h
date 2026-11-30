@@ -16,7 +16,7 @@
 
 #pragma comment(lib, "Version.lib")
 
-// Common
+         
 typedef decltype(&xellDestroyContext) PFN_xellDestroyContext;
 typedef decltype(&xellSetSleepMode) PFN_xellSetSleepMode;
 typedef decltype(&xellGetSleepMode) PFN_xellGetSleepMode;
@@ -26,17 +26,17 @@ typedef decltype(&xellGetVersion) PFN_xellGetVersion;
 typedef decltype(&xellSetLoggingCallback) PFN_xellSetLoggingCallback;
 typedef decltype(&xellGetFramesReports) PFN_xellGetFramesReports;
 
-// Dx12
+       
 typedef decltype(&xellD3D12CreateContext) PFN_xellD3D12CreateContext;
 
-// Extra
+        
 typedef decltype(&xellD3D12SetAppQueue) PFN_xellD3D12SetAppQueue;
 typedef decltype(&xellSetDisplayInfo) PFN_xellSetDisplayInfo;
 typedef decltype(&xellSetFgEnabled) PFN_xellSetFgEnabled;
 typedef decltype(&xellSetGeneratedFramesCount) PFN_xellSetGeneratedFramesCount;
 typedef decltype(&xellGetLastPresentStartFrameId) PFN_xellGetLastPresentStartFrameId;
 
-// This callback runs once for every function exported by the Old DLL
+                                                                     
 static int ExportCallback(PVOID hNewDll, ULONG nOrdinal, LPCSTR pszName, PVOID pOldFunction)
 {
     if (pszName == NULL)
@@ -46,7 +46,7 @@ static int ExportCallback(PVOID hNewDll, ULONG nOrdinal, LPCSTR pszName, PVOID p
 
     if (pNewFunction && pNewFunction != pOldFunction)
     {
-        // pOldFunction doesn't get stored because we don't plan on calling the old DLL
+                                                                                       
         if (DetourAttach(&pOldFunction, pNewFunction))
             LOG_TRACE("Failed to detour {}", pszName);
     }
@@ -105,7 +105,7 @@ class XeLLProxy
         }
     }
 
-    // Common
+             
     inline static PFN_xellDestroyContext _xellDestroyContext = nullptr;
     inline static PFN_xellSetSleepMode _xellSetSleepMode = nullptr;
     inline static PFN_xellGetSleepMode _xellGetSleepMode = nullptr;
@@ -115,10 +115,10 @@ class XeLLProxy
     inline static PFN_xellSetLoggingCallback _xellSetLoggingCallback = nullptr;
     inline static PFN_xellGetFramesReports _xellGetFramesReports = nullptr;
 
-    // Dx12
+           
     inline static PFN_xellD3D12CreateContext _xellD3D12CreateContext = nullptr;
 
-    // Extra
+            
     inline static PFN_xellD3D12SetAppQueue _xellD3D12SetAppQueue = nullptr;
     inline static PFN_xellSetDisplayInfo _xellSetDisplayInfo = nullptr;
     inline static PFN_xellSetFgEnabled _xellSetFgEnabled = nullptr;
@@ -131,7 +131,7 @@ class XeLLProxy
         version_t tempVersion {};
         auto result = Util::GetFileVersion(dllPath, &tempVersion);
 
-        // Don't assume that the structs are identical
+                                                      
         if (result)
         {
             xellVersion.major = tempVersion.major;
@@ -198,7 +198,7 @@ class XeLLProxy
         return true;
     }
 
-    // Only called on the real XeLL by the low latency inputs
+                                                             
     inline static PVOID _xellQueryInterface = nullptr;
     inline static PVOID _xellGetContextParameterP = nullptr;
     inline static PVOID _xellSetContextParameterP = nullptr;
@@ -209,7 +209,7 @@ class XeLLProxy
         PVOID* real;
     };
 
-    // The real XeLL's calls that take a context, they go to OptiScaler's exports and these keep the trampolines
+                                                                                                                
     inline static RealEntry _realEntries[] = {
         { "xellDestroyContext", (PVOID*) &_xellDestroyContext },
         { "xellSetSleepMode", (PVOID*) &_xellSetSleepMode },
@@ -233,10 +233,10 @@ class XeLLProxy
     inline static std::vector<HMODULE> _redirected;
 
   public:
-    // Every libxell's calls go to OptiScaler's XeLL exports, also the ones from libraries that import it or got it
-    // before OptiScaler, so the game's XeLL is the low latency input. The real XeLL is OptiScaler's own libxell when
-    // it has one, as the game's might be too old for OptiScaler's XeFG, otherwise the first one. The real XeLL is
-    // reached through the trampolines, any other one goes to OptiScaler's entirely.
+                                                                                                                   
+                                                                                                                     
+                                                                                                                  
+                                                                                    
     static void RedirectToInput(HMODULE module)
     {
         if (module == nullptr || module == dllModule)
@@ -249,7 +249,7 @@ class XeLLProxy
 
         _redirected.push_back(module);
 
-        // No libxell OptiScaler could load, the game's is the only one
+                                                                       
         if (_dll == nullptr && !InitXeLL() && HookXeLL(module))
             _dllPath = DllPath(module).wstring();
 
@@ -281,7 +281,7 @@ class XeLLProxy
             LOG_ERROR("Couldn't redirect {} to the XeLL input: {}", path, result);
     }
 
-    // The real XeLL's function, the trampoline when it was redirected
+                                                                      
     static PVOID RealFunction(const char* name)
     {
         for (auto& entry : _realEntries)
@@ -300,7 +300,7 @@ class XeLLProxy
 
     static bool HookXeLL(HMODULE libxellModule)
     {
-        // if dll already loaded
+                                
         if (_dll != nullptr && _xellDestroyContext != nullptr)
             return true;
 
@@ -380,7 +380,7 @@ class XeLLProxy
         return _xellVersion;
     }
 
-    // We export / implement those functions
+                                            
     static PFN_xellDestroyContext DestroyContext() { return xellDestroyContext; }
     static PFN_xellSetSleepMode SetSleepMode() { return xellSetSleepMode; }
     static PFN_xellGetSleepMode GetSleepMode() { return xellGetSleepMode; }
@@ -391,7 +391,7 @@ class XeLLProxy
     static PFN_xellGetFramesReports GetFramesReports() { return xellGetFramesReports; }
     static PFN_xellD3D12CreateContext D3D12CreateContext() { return xellD3D12CreateContext; }
 
-    // Pointing to the actual DLL
+                                 
     static PFN_xellDestroyContext RealDestroyContext() { return _xellDestroyContext; }
     static PFN_xellSetSleepMode RealSetSleepMode() { return _xellSetSleepMode; }
     static PFN_xellGetSleepMode RealGetSleepMode() { return _xellGetSleepMode; }

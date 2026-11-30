@@ -1,4 +1,5 @@
-#include "pch.h"
+﻿#include "pch.h"
+#include <framegen/nfru/NFRU_Dx12.h>
 #include "Streamline_Inputs.h"
 #include <Config.h>
 #include <resource_tracking/ResTrack_dx12.h>
@@ -30,7 +31,7 @@ void Sl_Inputs::CheckForFrame(IFGFeature* fg, uint32_t frameId)
                   _currentFrameId, _lastPresentFrameId, _isFrameFinished);
 
         _isFrameFinished = false;
-        //_lastPresentFrameId = frameId - 1;
+                                            
 
         fg->StartNewFrame();
         _currentIndex = fg->GetIndex();
@@ -71,7 +72,7 @@ bool Sl_Inputs::setConstants(const sl::Constants& values, uint32_t frameId)
     }
     else if ((data.structVersion == sl::kStructVersion2 && values.structVersion == sl::kStructVersion1) ||
              values.structVersion == 0)
-    // Spider-Man Remastered does this funny thing of sending an invalid struct version
+                                                                                       
     {
         auto* pNext = data.next;
         memcpy(&data, &values, sizeof(values) - sizeof(sl::Constants::minRelativeLinearDepthObjectSeparation));
@@ -85,17 +86,17 @@ bool Sl_Inputs::setConstants(const sl::Constants& values, uint32_t frameId)
     {
         auto config = Config::Instance();
 
-        // FG Evaluate part
+                           
         FG_Constants fgConstants {};
 
-        // TODO
+               
         fgConstants.displayWidth = 0;
         fgConstants.displayHeight = 0;
 
         fgConstants.flags.reset();
 
-        // if ()
-        //     fgConstants.flags |= FG_Flags::Hdr;
+                
+                                                  
 
         if (data.depthInverted)
             fgConstants.flags |= FG_Flags::InvertedDepth;
@@ -135,18 +136,6 @@ bool Sl_Inputs::setConstants(const sl::Constants& values, uint32_t frameId)
             LOG_TRACE("FG not enabled");
             return true;
         }
-        else if (state.activeFgInput == FGInput::DLSSG && _gameFGOff && _inputsUntagged)
-        {
-            // Some games keep tagging with DLSSG off, only stop when the inputs are untagged too
-            if (fgOutput->IsActive())
-            {
-                fgOutput->Disable();
-                fgOutput->ResetCounters();
-            }
-
-            LOG_TRACE("Game's DLSSG is off");
-            return true;
-        }
         else
         {
             if (!fgOutput->IsActive() && !fgOutput->IsPaused())
@@ -170,8 +159,8 @@ bool Sl_Inputs::setConstants(const sl::Constants& values, uint32_t frameId)
             float projMatrix[4][4];
             memcpy(projMatrix, (void*) &data.cameraViewToClip, sizeof(projMatrix));
 
-            // BUG: Various RTX Remix-based games pass in an identity matrix which is completely useless. No
-            // idea why.
+                                                                                                            
+                        
             const bool isEmptyOrIdentityMatrix = [&]()
             {
                 float m[4][4] = {};
@@ -185,10 +174,10 @@ bool Sl_Inputs::setConstants(const sl::Constants& values, uint32_t frameId)
             if (isEmptyOrIdentityMatrix)
                 return false;
 
-            // a 0 0 0
-            // 0 b 0 0
-            // 0 0 c e
-            // 0 0 d 0
+                      
+                      
+                      
+                      
             const double b = projMatrix[1][1];
             const double c = projMatrix[2][2];
             const double d = projMatrix[3][2];
@@ -216,21 +205,21 @@ bool Sl_Inputs::setConstants(const sl::Constants& values, uint32_t frameId)
 
         LOG_TRACE("Camera from SL pre recalc near: {}, far: {}", data.cameraNear, data.cameraFar);
 
-        // UE seems to not be passing the correct cameraViewToClip
-        // and we can't use it to calculate cameraNear and cameraFar.
+                                                                  
+                                                                     
         if (engineType != sl::EngineType::eUnreal && !dontRecalc)
             loadCameraMatrix();
 
-        // Workaround for more games with broken cameraViewToClip
+                                                                 
         if (!dontRecalc && (data.cameraNear < 0.0f || data.cameraFar < 0.0f))
             dontRecalc = true;
 
         infiniteDepth = false;
         if (data.cameraNear != 0.0f && data.cameraFar == 0.0f)
         {
-            // A CameraFar value of zero indicates an infinite far plane. Due to a bug in FSR's
-            // setupDeviceDepthToViewSpaceDepthParams function, CameraFar must always be greater than
-            // CameraNear when in use.
+                                                                                               
+                                                                                                     
+                                      
 
             infiniteDepth = true;
             data.cameraFar = data.cameraNear + 1.0f;
@@ -240,9 +229,9 @@ bool Sl_Inputs::setConstants(const sl::Constants& values, uint32_t frameId)
 
         fgOutput->SetJitter(data.jitterOffset.x, data.jitterOffset.y);
 
-        // Streamline is not 100% clear on if we should multiply by resolution or not.
-        // But UE games and Dead Rising expect that multiplication to be done, even if the scale is 1.0.
-        // bool multiplyByResolution = dataCopy.mvecScale.x != 1.f || dataCopy.mvecScale.y != 1.f;
+                                                                                      
+                                                                                                        
+                                                                                                  
         bool multiplyByResolution = true;
         if (multiplyByResolution)
             fgOutput->SetMVScale(data.mvecScale.x * mvsWidth, data.mvecScale.y * mvsHeight);
@@ -253,6 +242,7 @@ bool Sl_Inputs::setConstants(const sl::Constants& values, uint32_t frameId)
                                 reinterpret_cast<float*>(&data.cameraRight), reinterpret_cast<float*>(&data.cameraFwd));
 
         fgOutput->SetReset(data.reset == sl::Boolean::eTrue);
+        if(auto* nfru=dynamic_cast<NFRU_Dx12*>(fgOutput)) nfru->SetCameraInput(reinterpret_cast<const float*>(&data.cameraViewToClip),data.cameraMotionIncluded==sl::Boolean::eTrue);
 
         fgOutput->SetFrameTimeDelta(static_cast<float>(State::Instance().lastFGFrameTime));
     }
@@ -313,14 +303,6 @@ static std::optional<FG_ResourceType> GetResourceType(sl::BufferType type)
     return std::nullopt;
 }
 
-void Sl_Inputs::reportTagState(const sl::ResourceTag& tag)
-{
-    auto type = GetResourceType(tag.type);
-
-    if (type == FG_ResourceType::Depth || type == FG_ResourceType::Velocity)
-        _inputsUntagged = tag.resource == nullptr || tag.resource->native == nullptr;
-}
-
 bool Sl_Inputs::reportResource(const sl::ResourceTag& tag, void* cmdBuffer, uint32_t frameId)
 {
     auto& state = State::Instance();
@@ -329,16 +311,16 @@ bool Sl_Inputs::reportResource(const sl::ResourceTag& tag, void* cmdBuffer, uint
     auto fgOutput = state.CurrentFG();
     auto config = Config::Instance();
 
-    // It's possible for only some resources to be marked ready if FGEnabled is enabled during resource tagging
+                                                                                                               
     if (fgOutput == nullptr || !config->IsFGEnabled())
         return false;
 
     static const bool ignoreValidUntilEvaluateForFG =
         State::Instance().gameQuirks[GameQuirk::IgnoreValidUntilEvaluateForFG];
 
-    // eValidUntilEvaluate is usually used for upscaling, not FG
-    // we could track multiple versions of the same resource for the same frame id
-    // to be able to compare validity but that seems pointless
+                                                                
+                                                                                  
+                                                              
     if (tag.lifecycle == sl::eValidUntilEvaluate && ignoreValidUntilEvaluateForFG)
         return false;
 
@@ -347,7 +329,7 @@ bool Sl_Inputs::reportResource(const sl::ResourceTag& tag, void* cmdBuffer, uint
 
     CheckForFrame(fgOutput, frameId);
 
-    if (tag.resource == nullptr || tag.resource->native == nullptr)
+    if (tag.resource->native == nullptr)
     {
         LOG_TRACE("tag.resource->native is null");
         return false;
@@ -364,7 +346,7 @@ bool Sl_Inputs::reportResource(const sl::ResourceTag& tag, void* cmdBuffer, uint
     auto validity =
         (tag.lifecycle == sl::eValidUntilPresent) ? FG_ResourceValidity::UntilPresent : FG_ResourceValidity::ValidNow;
 
-    // If eValidUntilEvaluate is provided without cmdList when there's not much we can do
+                                                                                         
     if (!cmdBuffer && validity != FG_ResourceValidity::UntilPresent)
     {
         LOG_WARN("YOLOing resource validity due to missing cmdList");
@@ -398,7 +380,7 @@ bool Sl_Inputs::reportResource(const sl::ResourceTag& tag, void* cmdBuffer, uint
             frameIndex = fgOutput->GetIndex();
     }
 
-    // Vulkan resources come with their size
+                                            
     const bool isVulkan = state.currentFG == nullptr;
     auto d3dRes = (ID3D12Resource*) tag.resource->native;
     D3D12_RESOURCE_DESC desc {};
@@ -411,7 +393,7 @@ bool Sl_Inputs::reportResource(const sl::ResourceTag& tag, void* cmdBuffer, uint
 
     if (type == FG_ResourceType::Velocity)
     {
-        // Track locally for dispatch logic
+                                           
         mvsWidth = width;
         mvsHeight = height;
     }
@@ -421,7 +403,7 @@ bool Sl_Inputs::reportResource(const sl::ResourceTag& tag, void* cmdBuffer, uint
     }
     else if (type == FG_ResourceType::UIColor)
     {
-        // Fallback size logic
+                              
         UINT64 rectWidth = 0;
         UINT rectHeight = 0;
         fgOutput->GetInterpolationRect(rectWidth, rectHeight, _currentIndex);
@@ -453,7 +435,7 @@ bool Sl_Inputs::reportResource(const sl::ResourceTag& tag, void* cmdBuffer, uint
         Dx12Resource res {};
         res.type = type.value();
         res.resource = d3dRes;
-        res.cmdList = (ID3D12GraphicsCommandList*) cmdBuffer; // Critical for eOnlyValidNow
+        res.cmdList = (ID3D12GraphicsCommandList*) cmdBuffer;                              
         res.width = width;
         res.height = height;
         res.state = (D3D12_RESOURCE_STATES) tag.resource->state;

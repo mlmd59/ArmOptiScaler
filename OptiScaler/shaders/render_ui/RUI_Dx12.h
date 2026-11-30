@@ -8,7 +8,7 @@
 #include <shaders/Shader_Dx12Utils.h>
 #include <shaders/Shader_Dx12.h>
 
-#define HC_NUM_OF_HEAPS 3
+#define HC_NUM_OF_HEAPS 2
 
 class RUI_Dx12 : public Shader_Dx12
 {
@@ -17,8 +17,7 @@ class RUI_Dx12 : public Shader_Dx12
     FrameDescriptorHeap _frameHeaps[HC_NUM_OF_HEAPS];
 
     ID3D12Resource* _buffer[HC_NUM_OF_HEAPS] = {};
-    D3D12_RESOURCE_STATES _bufferState[HC_NUM_OF_HEAPS] = { D3D12_RESOURCE_STATE_COMMON, D3D12_RESOURCE_STATE_COMMON,
-                                                            D3D12_RESOURCE_STATE_COMMON };
+    D3D12_RESOURCE_STATES _bufferState[HC_NUM_OF_HEAPS] = { D3D12_RESOURCE_STATE_COMMON, D3D12_RESOURCE_STATE_COMMON };
 
     static void ResourceBarrier(ID3D12GraphicsCommandList* InCommandList, ID3D12Resource* InResource,
                                 D3D12_RESOURCE_STATES InBeforeState, D3D12_RESOURCE_STATES InAfterState);

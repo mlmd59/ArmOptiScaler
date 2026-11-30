@@ -1,11 +1,11 @@
-//{{NO_DEPENDENCIES}}
-// Microsoft Visual C++ generated include file.
-// Used by OptiScaler.rc
-//
+                     
+                                               
+                        
+  
 #define VS_VERSION_INFO 1
 
-// Next default values for new objects
-//
+                                      
+  
 #ifdef APSTUDIO_INVOKED
 #ifndef APSTUDIO_READONLY_SYMBOLS
 #define _APS_NEXT_RESOURCE_VALUE 101
@@ -24,7 +24,7 @@
 #define VER_BUILD_NUMBER 1
 
 #define VER_DEV_RELEASE
-// #define VER_PRE_RELEASE
+                          
 
 #define VER_FILE_VERSION VER_MAJOR_VERSION, VER_MINOR_VERSION, VER_HOTFIX_VERSION, VER_BUILD_NUMBER
 #define VER_FILE_VERSION_STR                                                                                           \
@@ -40,7 +40,7 @@
 #else
 #include "resource_build_date.h"
 #include "resource_build_commit.h"
-#endif // !_DEBUG
+#endif           
 
 #ifdef VER_DEV_RELEASE
 #define VER_PRODUCT_VERSION_STR                                                                                        \
@@ -51,7 +51,7 @@
 #else
 #define VER_PRODUCT_VERSION_STR                                                                                        \
     STRINGIZE(VER_MAJOR_VERSION) "." STRINGIZE(VER_MINOR_VERSION) "." STRINGIZE(VER_HOTFIX_VERSION) "-final (" VER_BUILD_COMMIT ")"
-#endif // VER_PRE_RELEASE
+#endif                   
 
 #define VER_PRODUCT_NAME "OptiScaler v" VER_PRODUCT_VERSION_STR
-#endif // OPTISCALER_BUILD_METADATA
+#endif                             

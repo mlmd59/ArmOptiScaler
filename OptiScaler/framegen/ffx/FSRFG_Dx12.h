@@ -18,18 +18,15 @@ class FSRFG_Dx12 : public virtual IFGFeature_Dx12
     FfxApiSurfaceFormat _usingHudlessFormat = FFX_API_SURFACE_FORMAT_UNKNOWN;
     feature_version _version { 0, 0, 0 };
 
-    // Custom FG and swapchain provider, nullptr for the regular FFX one
-    CustomFfxModule* _custom = FfxApiProxy::ActiveCustomFgDx12();
-
     bool _linkedHudlesDesc = false;
 
     uint32_t _maxRenderWidth = 0;
     uint32_t _maxRenderHeight = 0;
 
-    // Callbacks run on FFX's thread, guards what they use against ReleaseResourceCopies
+                                                                                        
     std::mutex _callbackResourceMutex;
 
-    // Dispatched in order on the same queue, one buffer is enough
+                                                                  
     std::unique_ptr<HudCopy_Dx12> _hudCopy;
     std::unique_ptr<HCC_Dx12> _hudlessCompareCompute;
 
@@ -41,7 +38,6 @@ class FSRFG_Dx12 : public virtual IFGFeature_Dx12
 
     ID3D12GraphicsCommandList* _fgCommandList[BUFFER_COUNT] {};
     ID3D12CommandAllocator* _fgCommandAllocator[BUFFER_COUNT] {};
-    UINT64 _fgAllocatorFenceValues[BUFFER_COUNT] {}; // _scFence values
 
     static FfxApiResourceState GetFfxApiState(D3D12_RESOURCE_STATES state)
     {
@@ -85,7 +81,7 @@ class FSRFG_Dx12 : public virtual IFGFeature_Dx12
     void CreateObjects(ID3D12Device* InDevice) override final;
 
   public:
-    // IFGFeature
+                 
     const char* Name() override final;
     feature_version Version() override final;
     HWND Hwnd() override final;
@@ -118,12 +114,12 @@ class FSRFG_Dx12 : public virtual IFGFeature_Dx12
 
     FSRFG_Dx12() : IFGFeature_Dx12(), IFGFeature()
     {
-        //
+          
     }
 
     ~FSRFG_Dx12();
 
-    // Inherited via IFGFeature_Dx12
+                                    
     bool SetInterpolatedFrameCount(UINT interpolatedFrameCount) override;
-    // bool HasReprojection() override final { return true; };
+                                                              
 };

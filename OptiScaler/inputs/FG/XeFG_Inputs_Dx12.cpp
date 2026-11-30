@@ -7,7 +7,7 @@
 
 #pragma intrinsic(_ReturnAddress)
 
-// Without the game's own XeFG the hooked library is OptiScaler's, its XeFG output's calls aren't the game's
+                                                                                                            
 static bool FromOptiScaler(void* returnAddress) { return Util::GetCallerModule(returnAddress) == dllModule; }
 
 void XeFGInputs::PassApply(xefg_swapchain_handle_t context)
@@ -16,7 +16,7 @@ void XeFGInputs::PassApply(xefg_swapchain_handle_t context)
     const uint32_t enabled = setting.has_value() && setting.value() == 0 ? 0 : _passGameEnabled;
     const uint32_t count = std::min(setting.value_or(0) > 0 ? (uint32_t) setting.value() : _passGameCount, _passMax);
 
-    // Each change is applied once, a failed call is logged instead of repeated every frame
+                                                                                           
     if (enabled != _passEnabled)
     {
         _passEnabled = enabled;
@@ -35,7 +35,7 @@ void XeFGInputs::PassApply(xefg_swapchain_handle_t context)
 
 void XeFGInputs::PassInit(const xefg_swapchain_d3d12_init_params_t* params)
 {
-    // A new context starts with frame generation off until the game enables it
+                                                                               
     _passContext = nullptr;
     _passGameCount = params ? params->maxInterpolatedFrames : 1;
     _passGameEnabled = 0;
@@ -98,8 +98,8 @@ xefg_swapchain_result_t XeFGInputs::PassSetPresentId(xefg_swapchain_handle_t con
     return XeFGProxy::SetPresentId()(context, presentId);
 }
 
-// Each new present id starts a new frame of the FG output and all tags of that frame use its buffer index.
-// The output's frame count may also follow the game's Reflex markers, so present ids are never written into it.
+                                                                                                           
+                                                                                                                
 int XeFGInputs::FrameIndex(IFGFeature_Dx12* fg, uint32_t presentId)
 {
     static std::mutex mutex;
@@ -111,10 +111,9 @@ int XeFGInputs::FrameIndex(IFGFeature_Dx12* fg, uint32_t presentId)
             return i;
     }
 
-    auto frame = fg->StartNewFrame();
+    fg->StartNewFrame();
     auto index = fg->GetIndex();
     _frameIds[index] = (uint64_t) presentId + 1;
-    _frameNumbers[index] = frame;
     _gameDepthMV[index] = false;
     _reprojectionKnown[index] = false;
     _pendingDepth[index] = {};
@@ -124,8 +123,8 @@ int XeFGInputs::FrameIndex(IFGFeature_Dx12* fg, uint32_t presentId)
 
 static bool CameraMotionFill() { return State::Instance().gameQuirks[GameQuirk::XeFGCameraMotionFill]; }
 
-// A projection matrix has w = +-z, no w translation and doesn't mix x and y (row or column major, either handedness).
-// The Witcher 3's has noise above 1e-4 in its w translation, a combined matrix of a turned camera mixes x and y.
+                                                                                                                      
+                                                                                                                 
 static bool IsProjection(const DirectX::XMFLOAT4X4& matrix)
 {
     auto m = &matrix._11;
@@ -133,7 +132,7 @@ static bool IsProjection(const DirectX::XMFLOAT4X4& matrix)
            (std::abs(std::abs(m[11]) - 1.0f) < 1e-3f || std::abs(std::abs(m[14]) - 1.0f) < 1e-3f);
 }
 
-// A view matrix only rotates and translates
+                                            
 static bool IsView(const DirectX::XMFLOAT4X4& matrix)
 {
     auto m = &matrix._11;
@@ -142,7 +141,7 @@ static bool IsView(const DirectX::XMFLOAT4X4& matrix)
            ((zero(m[3]) && zero(m[7]) && zero(m[11])) || (zero(m[12]) && zero(m[13]) && zero(m[14])));
 }
 
-// Games pass the projection in either slot, or a view matrix and a combined view-projection matrix
+                                                                                                   
 static bool FindProjection(const xefg_swapchain_frame_constant_data_t* data, DirectX::XMFLOAT4X4& projection)
 {
     using namespace DirectX;
@@ -179,7 +178,7 @@ static bool FindProjection(const xefg_swapchain_frame_constant_data_t* data, Dir
     return false;
 }
 
-// The Witcher 3 passes the projection as the view matrix and the other way around
+                                                                                  
 static bool FindViewProjection(const xefg_swapchain_frame_constant_data_t* data, DirectX::XMFLOAT4X4& viewProjection)
 {
     using namespace DirectX;
@@ -197,10 +196,10 @@ static bool FindViewProjection(const xefg_swapchain_frame_constant_data_t* data,
     return false;
 }
 
-// Current clip space to the previous frame's
+                                             
 void XeFGInputs::UpdateReprojection(uint32_t presentId, const xefg_swapchain_frame_constant_data_t* data, int index)
 {
-    // Constants sent again for the same frame keep its previous frame
+                                                                      
     if (_cameraPresentId != (uint64_t) presentId + 1)
     {
         _cameraPresentId = (uint64_t) presentId + 1;
@@ -229,7 +228,7 @@ void XeFGInputs::UpdateReprojection(uint32_t presentId, const xefg_swapchain_fra
     _reprojectionKnown[index] = true;
 }
 
-// Velocity in pixels as previous - current position, with the camera's motion where the game wrote none
+                                                                                                        
 bool XeFGInputs::FillVelocity(IFGFeature_Dx12* fg, ID3D12GraphicsCommandList* cmdList, int index)
 {
     auto& depth = _pendingDepth[index];
@@ -282,7 +281,7 @@ bool XeFGInputs::FillVelocity(IFGFeature_Dx12* fg, ID3D12GraphicsCommandList* cm
         return false;
     }
 
-    // The output belongs to this frame index, it stays valid until the frame is presented
+                                                                                          
     velocity.resource = output;
     velocity.state = D3D12_RESOURCE_STATE_UNORDERED_ACCESS;
     velocity.cmdList = cmdList;
@@ -294,8 +293,8 @@ bool XeFGInputs::FillVelocity(IFGFeature_Dx12* fg, ID3D12GraphicsCommandList* cm
     return true;
 }
 
-// XeFG takes the frame render time in milliseconds, some games (The Witcher 3, Cyberpunk 2077) pass seconds.
-// The first frames decide: below 1 it can't be milliseconds, frame generation doesn't run at 1000 fps.
+                                                                                                             
+                                                                                                       
 float XeFGInputs::FrameTimeMs(float frameTime)
 {
     if (frameTime <= 0.0f)
@@ -324,7 +323,7 @@ xefg_swapchain_result_t XeFGInputs::CreateContext(ID3D12Device* device, xefg_swa
 
 xefg_swapchain_result_t XeFGInputs::GetProperties(xefg_swapchain_handle_t, xefg_swapchain_properties_t* properties)
 {
-    // Small non-zero sizes keep the game's optional heap allocations valid
+                                                                           
     *properties = { 1, 65536, 65536, 256, 1 };
     return XEFG_SWAPCHAIN_RESULT_SUCCESS;
 }
@@ -346,7 +345,7 @@ void XeFGInputs::SetGameMVFlags()
 xefg_swapchain_result_t XeFGInputs::InitFromSwapChain(xefg_swapchain_handle_t, ID3D12CommandQueue*,
                                                       const xefg_swapchain_d3d12_init_params_t* params)
 {
-    // The game's swapchain was created through OptiScaler's hooks, so it already is the FG output's swapchain
+                                                                                                              
     if (State::Instance().currentFGSwapchain == nullptr || params->pApplicationSwapChain == nullptr)
         return XEFG_SWAPCHAIN_RESULT_ERROR_UNINITIALIZED;
 
@@ -384,7 +383,7 @@ xefg_swapchain_result_t XeFGInputs::InitFromSwapChainDesc(xefg_swapchain_handle_
     IDXGISwapChain1* swapChain = nullptr;
     auto appParams = *params;
 
-    if (FAILED(factory->CreateSwapChainForHwnd(queue, hwnd, desc, fullscreenDesc, nullptr, &swapChain)))
+    if (factory->CreateSwapChainForHwnd(queue, hwnd, desc, fullscreenDesc, nullptr, &swapChain) != S_OK)
         return XEFG_SWAPCHAIN_RESULT_ERROR_HRESULT_FAILURE;
 
     appParams.pApplicationSwapChain = swapChain;
@@ -418,10 +417,10 @@ xefg_swapchain_result_t XeFGInputs::SetEnabled(xefg_swapchain_handle_t, uint32_t
 
     _enabled = enable != 0;
 
-    // The game stops tagging frames once it disables FG, so the FG output has to stop now
+                                                                                          
     if (auto fg = State::Instance().currentFG; !_enabled && fg != nullptr && fg->IsActive())
     {
-        fg->Disable();
+        fg->Deactivate();
         fg->ResetCounters();
     }
 
@@ -438,7 +437,7 @@ xefg_swapchain_result_t XeFGInputs::TagFrameConstants(xefg_swapchain_handle_t, u
 
     auto index = FrameIndex(fg, presentId);
 
-    // Camera values from the projection matrix
+                                               
     DirectX::XMFLOAT4X4 projection {};
     bool cameraKnown = FindProjection(data, projection);
 
@@ -459,12 +458,12 @@ xefg_swapchain_result_t XeFGInputs::TagFrameConstants(xefg_swapchain_handle_t, u
     if (_constants.flags[FG_Flags::InvertedDepth])
         std::swap(nearZ, farZ);
 
-    // A zero far plane is infinite
+                                   
     bool infiniteDepth = cameraKnown && nearZ != 0.0f && farZ == 0.0f;
 
-    // Unreal's XeFG plugin passes the engine's projection, infinite unless the game sets a far clip plane. Not every FG
-    // output takes an infinite far plane, Unreal's own DLSSG integration sends this one instead
-    // (r.Streamline.CustomCameraFarPlane, which doesn't need to match the engine's)
+                                                                                                                        
+                                                                                                
+                                                                                    
     if (infiniteDepth && (State::Instance().gameEngine == GameEngineType::Unreal ||
                           State::Instance().NVNGX_Engine == NVSDK_NGX_ENGINE_TYPE_UNREAL ||
                           State::Instance().gameQuirks & GameQuirk::ForceUnrealEngine))
@@ -492,7 +491,7 @@ xefg_swapchain_result_t XeFGInputs::TagFrameConstants(xefg_swapchain_handle_t, u
 
     fg->EvaluateState(_device, _constants);
 
-    // Follow the game's FG toggle, the FG output needs the camera to start
+                                                                           
     if (_enabled && cameraKnown && Config::Instance()->FGEnabled.value_or_default() && !fg->IsActive() &&
         !fg->IsPaused())
     {
@@ -501,20 +500,20 @@ xefg_swapchain_result_t XeFGInputs::TagFrameConstants(xefg_swapchain_handle_t, u
     }
     else if (!_enabled && fg->IsActive())
     {
-        fg->Disable();
+        fg->Deactivate();
         fg->ResetCounters();
     }
 
     if (cameraKnown && b != 0.0 && m[0] != 0.0f)
         fg->SetCameraValues(nearZ, farZ, (float) (2.0 * std::atan(1.0 / b)), (float) (b / std::abs(m[0])), 0.0f, index);
 
-    // NDC velocity to pixels, as for XeSS upscaler inputs
+                                                          
     float mvScaleX = data->motionVectorScaleX;
     float mvScaleY = data->motionVectorScaleY;
 
     if (CameraMotionFill())
     {
-        // The camera motion shader outputs pixels
+                                                  
         UpdateReprojection(presentId, data, index);
         mvScaleX = 1.0f;
         mvScaleY = 1.0f;
@@ -525,7 +524,7 @@ xefg_swapchain_result_t XeFGInputs::TagFrameConstants(xefg_swapchain_handle_t, u
         mvScaleY *= _mvSize.y * -0.5f;
     }
 
-    // For the game's MVs, the upscaler fallback replaces it later in the frame
+                                                                               
     fg->SetJitter(data->jitterOffsetX, data->jitterOffsetY, index);
     fg->SetMVScale(mvScaleX, mvScaleY, index);
     fg->SetReset(data->resetHistory, index);
@@ -547,7 +546,7 @@ xefg_swapchain_result_t XeFGInputs::TagFrameResource(xefg_swapchain_handle_t, ID
 
     auto index = FrameIndex(fg, presentId);
 
-    // The hudless color or backbuffer region is the interpolated area
+                                                                      
     if (data->type == XEFG_SWAPCHAIN_RES_HUDLESS_COLOR || data->type == XEFG_SWAPCHAIN_RES_BACKBUFFER)
     {
         fg->SetInterpolationRect(data->resourceSize.x, data->resourceSize.y, index);
@@ -582,7 +581,7 @@ xefg_swapchain_result_t XeFGInputs::TagFrameResource(xefg_swapchain_handle_t, ID
     res.state = data->incomingState;
     res.frameIndex = index;
 
-    // Without a command list a resource can only be used until present
+                                                                       
     res.validity = data->validity == XEFG_SWAPCHAIN_RV_ONLY_NOW && cmdList != nullptr
                        ? FG_ResourceValidity::ValidNow
                        : FG_ResourceValidity::UntilPresent;
@@ -608,18 +607,6 @@ xefg_swapchain_result_t XeFGInputs::TagFrameResource(xefg_swapchain_handle_t, ID
     return XEFG_SWAPCHAIN_RESULT_SUCCESS;
 }
 
-// The next present shows this present id's frame, the FG output dispatches it instead of guessing from its frame count
-xefg_swapchain_result_t XeFGInputs::SetPresentId(xefg_swapchain_handle_t, uint32_t presentId)
-{
-    auto fg = State::Instance().currentFG;
-
-    if (fg == nullptr || _swapChain == nullptr)
-        return XEFG_SWAPCHAIN_RESULT_SUCCESS;
-
-    fg->SetPresentFrame(_frameNumbers[FrameIndex(fg, presentId)]);
-    return XEFG_SWAPCHAIN_RESULT_SUCCESS;
-}
-
 xefg_swapchain_result_t XeFGInputs::GetLastPresentStatus(xefg_swapchain_handle_t,
                                                          xefg_swapchain_present_status_t* status)
 {
@@ -634,7 +621,7 @@ xefg_swapchain_result_t XeFGInputs::Destroy(xefg_swapchain_handle_t)
     LOG_INFO("XeFG input: game context destroyed");
 
     if (auto fg = State::Instance().currentFG; fg != nullptr && fg->IsActive())
-        fg->Disable();
+        fg->Deactivate();
 
     if (_swapChain != nullptr)
         _swapChain->Release();
@@ -660,7 +647,7 @@ template <size_t N> bool XeFGInputs::Attach(HMODULE module, HookEntry (&hooks)[N
     return DetourTransactionCommit() == NO_ERROR;
 }
 
-// XeFG reads the XeLL context directly, it needs the real one behind it
+                                                                        
 xefg_swapchain_result_t XeFGInputs::GameSetLatencyReduction(xefg_swapchain_handle_t hSwapChain, void* hXeLLContext)
 {
     if (!FromOptiScaler(_ReturnAddress()))
@@ -669,7 +656,7 @@ xefg_swapchain_result_t XeFGInputs::GameSetLatencyReduction(xefg_swapchain_handl
     return ((decltype(&xefgSwapChainSetLatencyReduction)) _nativeHooks[0].target)(hSwapChain, hXeLLContext);
 }
 
-// Only while it generates frames the game's XeLL runs as without OptiScaler
+                                                                            
 xefg_swapchain_result_t XeFGInputs::GameSetEnabled(xefg_swapchain_handle_t hSwapChain, uint32_t enable)
 {
     auto result = ((decltype(&xefgSwapChainSetEnabled)) _nativeHooks[1].target)(hSwapChain, enable);
@@ -680,7 +667,7 @@ xefg_swapchain_result_t XeFGInputs::GameSetEnabled(xefg_swapchain_handle_t hSwap
     return result;
 }
 
-// Every export of the game's library jumps to the same export of OptiScaler's copy
+                                                                                   
 BOOL CALLBACK XeFGInputs::RedirectExport(PVOID library, ULONG, LPCSTR name, PVOID target)
 {
     PVOID replacement = nullptr;
@@ -725,7 +712,7 @@ bool XeFGInputs::Redirect(HMODULE from, HMODULE to)
 
 bool XeFGInputs::Passthrough()
 {
-    // Decided at startup like the other FG settings, a changed FG Output needs a restart
+                                                                                         
     static const bool passthrough = State::Instance().activeFgInput == FGInput::XeFG &&
                                     Config::Instance()->FGOutput.value_or_default() == FGOutput::XeFG;
     return passthrough;
@@ -733,7 +720,7 @@ bool XeFGInputs::Passthrough()
 
 bool XeFGInputs::IsXeFGSwapChainIID(REFIID riid)
 {
-    // libxess_fg's swapchain interface
+                                       
     static constexpr GUID xefgSwapChain = {
         0x157e1000, 0x16f8, 0x16f8, { 0x16, 0xf8, 0x15, 0x7e, 0x94, 0x01, 0xa7, 0x10 }
     };
@@ -751,10 +738,10 @@ void XeFGInputs::SetUpscalerInputs(ID3D12GraphicsCommandList* cmdList, NVSDK_NGX
         !_enabled)
         return;
 
-    // The game's frame constants for this frame come before the upscaler, so it's the latest frame
+                                                                                                   
     auto index = fg->GetIndex();
 
-    // Cyberpunk 2077 only skips them with DLSS, the game's own tags are used whenever they come
+                                                                                                
     if (_gameDepthMV[index])
         return;
 
@@ -818,7 +805,7 @@ void XeFGInputs::Hook(HMODULE libxessFg)
 
     if (State::Instance().activeFgInput != FGInput::XeFG)
     {
-        // One library, its trampoline is kept in the table
+                                                           
         if (_nativeHooks[0].target == nullptr)
         {
             hooked = libxessFg;

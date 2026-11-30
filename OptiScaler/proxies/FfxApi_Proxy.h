@@ -1,4 +1,4 @@
-#pragma once
+﻿#pragma once
 
 #include "SysUtils.h"
 #include "Util.h"
@@ -15,7 +15,7 @@
 #include <fsr4/FSR4DriverProviderVk.h>
 #include <fsr4/FSR4Models.h>
 #include <fsr4/FSR4Presets.h>
-#include <misc/CustomProviders.h>
+#include <upscalers/CustomUpscalers.h>
 
 #include "ffx_api.h"
 #include "FfxModule.h"
@@ -25,7 +25,7 @@
 
 #include <magic_enum.hpp>
 
-// A mess to be able to import both
+                                   
 #define FFX_API_CONFIGURE_FG_SWAPCHAIN_KEY_WAITCALLBACK FFX_API_CONFIGURE_FG_SWAPCHAIN_KEY_WAITCALLBACK_DX12
 #define FFX_API_CONFIGURE_FG_SWAPCHAIN_KEY_FRAMEPACINGTUNING FFX_API_CONFIGURE_FG_SWAPCHAIN_KEY_FRAMEPACINGTUNING_DX12
 
@@ -55,7 +55,7 @@ enum class FFXStructType
     Unknown,
 };
 
-// Upscaler or FG from custom/<name>/<kind> or a plugin, only used by Opti and never hooked for inputs
+                                                                                               
 struct CustomFfxModule
 {
     std::string name;
@@ -75,8 +75,10 @@ class FfxApiProxy
     inline static FfxModule upscaling_vk;
     inline static FfxModule fg_vk;
 
-    // amd_fidelityfx_vk.dll next to the loader, for the effects whose SDK 2.x dll is missing
+                                                                                             
     inline static FfxModule legacy_vk;
+    inline static FfxModule nss_vk;
+    inline static FfxModule nss_dx12;
 
     inline static FfxModule main_dx12_hooked;
     inline static FfxModule upscaling_dx12_hooked;
@@ -86,18 +88,18 @@ class FfxApiProxy
     inline static FfxModule main_vk_hooked;
     inline static FfxModule upscaling_vk_hooked;
     inline static FfxModule fg_vk_hooked;
+    inline static FfxModule nss_vk_hooked;
+    inline static FfxModule nss_dx12_hooked;
 
     inline static ankerl::unordered_dense::map<ffxContext, FFXStructType> contextToType;
 
-    // Vulkan contexts made by the driver, later calls with them go to the same module
+                                                                                      
     inline static std::mutex vkDriverMutex;
     inline static ankerl::unordered_dense::map<ffxContext, FfxModule*> vkDriverContexts;
 
-    // std::map so the pointers handed out stay valid
+                                                     
     inline static std::map<std::string, CustomFfxModule> custom_dx12;
     inline static std::map<std::string, CustomFfxModule> custom_vk;
-    inline static std::map<std::string, CustomFfxModule> custom_fg_dx12;
-    inline static std::map<std::string, CustomFfxModule> custom_fg_vk;
     inline static std::recursive_mutex customMutex;
     inline static ankerl::unordered_dense::map<ffxContext, FfxModule*> customContexts;
 
@@ -111,7 +113,7 @@ class FfxApiProxy
         return it != customContexts.end() ? it->second : nullptr;
     }
 
-    // Custom upscaler dlls can have the names of the SDK dlls, so looking one up by name can find them instead
+                                                                                                               
     static bool IsCustomModule(HMODULE module)
     {
         if (module == nullptr)
@@ -119,11 +121,10 @@ class FfxApiProxy
 
         std::scoped_lock lock(customMutex);
         auto matches = [module](const auto& custom) { return custom.second.module.dll == module; };
-        return std::ranges::any_of(custom_dx12, matches) || std::ranges::any_of(custom_vk, matches) ||
-               std::ranges::any_of(custom_fg_dx12, matches) || std::ranges::any_of(custom_fg_vk, matches);
+        return std::ranges::any_of(custom_dx12, matches) || std::ranges::any_of(custom_vk, matches);
     }
 
-    // Util::LoadProxyLibrary that never returns a custom upscaler dll, those can't be hooked for inputs
+                                                                                                        
     static void LoadSdkLibrary(const std::wstring& name, const std::wstring& optiPath, const std::wstring& overridePath,
                                HMODULE* memoryModule, HMODULE* loadedModule)
     {
@@ -148,7 +149,7 @@ class FfxApiProxy
     {
         auto size = std::filesystem::file_size(filePath);
 
-        // < 1 MB
+                 
         return size < 1048576;
     }
 
@@ -159,28 +160,11 @@ class FfxApiProxy
     static HMODULE Dx12Module_Denoiser() { return denoiser_dx12.dll; }
     static HMODULE Dx12Module_Radiance() { return radiance_dx12.dll; }
 
-    // FFX modules that Opti creates its upscalers with, custom ones included
+                                                                             
     static bool IsUpscalerModule(HMODULE module)
     {
         return module != nullptr &&
                (module == main_dx12.dll || module == upscaling_dx12.dll || IsCustomUpscalerModule(module));
-    }
-
-    static bool IsVkModule(HMODULE module)
-    {
-        if (module == nullptr)
-            return false;
-
-        for (const auto* vk :
-             { &main_vk, &upscaling_vk, &fg_vk, &legacy_vk, &main_vk_hooked, &upscaling_vk_hooked, &fg_vk_hooked })
-        {
-            if (vk->dll == module)
-                return true;
-        }
-
-        std::scoped_lock lock(customMutex);
-        auto matches = [module](const auto& custom) { return custom.second.module.dll == module; };
-        return std::ranges::any_of(custom_vk, matches) || std::ranges::any_of(custom_fg_vk, matches);
     }
 
     static bool IsCustomUpscalerModule(HMODULE module)
@@ -193,7 +177,7 @@ class FfxApiProxy
                                    [module](const auto& custom) { return custom.second.module.dll == module; });
     }
 
-    // Module that runs the DX12 upscaler with this version id
+                                                              
     static HMODULE UpscalerModule(uint64_t versionId)
     {
         if (versionId != 0 && versionId == FSR4DriverProviderDx12::VersionId())
@@ -217,25 +201,6 @@ class FfxApiProxy
                                         "Can't load amd_fidelityfx_dx12\nDid you forget to extract that dll?" });
 
         return result;
-    }
-
-    // Custom FFX FG picked for FSR FG output (State::activeFsrFgProvider), nullptr for the regular one
-    static CustomFfxModule* ActiveCustomFgDx12()
-    {
-        auto& name = State::Instance().activeFsrFgProvider;
-        return CustomProviders::Has(name, CustomProviders::Kind::FfxFg) ? LoadCustomFgDx12(name) : nullptr;
-    }
-
-    static CustomFfxModule* ActiveCustomFgVk()
-    {
-        auto& name = State::Instance().activeFsrFgProvider;
-        return CustomProviders::Has(name, CustomProviders::Kind::FfxFgVk) ? LoadCustomFgVk(name) : nullptr;
-    }
-
-    // FSR FG output can run on DX12, with the active custom FG or the regular FFX dlls
-    static bool IsFsrFgReady(bool sendNotification = true)
-    {
-        return ActiveCustomFgDx12() != nullptr || IsFGReady(sendNotification);
     }
 
     static bool IsSRReady(bool sendNotification = true)
@@ -273,7 +238,7 @@ class FfxApiProxy
 
     static FFXStructType GetType(ffxStructType_t type)
     {
-        switch (type & FFX_API_EFFECT_MASK) // type without the specific effect
+        switch (type & FFX_API_EFFECT_MASK)                                    
         {
         case FFX_API_EFFECT_ID_GENERAL:
             return FFXStructType::General;
@@ -301,8 +266,8 @@ class FfxApiProxy
         }
     }
 
-    // Can't directly check for type when query is used
-    // might apply to FFX_API_DESC_TYPE_OVERRIDE_VERSION as well
+                                                       
+                                                                
     static FFXStructType GetIndirectType(ffxQueryDescHeader* header)
     {
         ffxStructType_t type = header->type;
@@ -318,19 +283,19 @@ class FfxApiProxy
 
     static bool InitFfxDx12(HMODULE module = nullptr)
     {
-        // if dll already loaded
+                                
         if (main_dx12.dll != nullptr && main_dx12.CreateContext != nullptr)
             return true;
 
         spdlog::info("");
 
-        // This is module loaded by game, need to hook it to use inputs
+                                                                       
         if (module != nullptr && main_dx12_hooked.dll == nullptr && !IsCustomModule(module))
         {
             main_dx12_hooked.dll = module;
         }
 
-        // Try loading Opti's dlls first
+                                        
         if (main_dx12.dll == nullptr)
         {
             std::vector<std::wstring> dllNames = { L"amd_fidelityfx_loader_dx12.dll", L"amd_fidelityfx_dx12.dll" };
@@ -360,7 +325,7 @@ class FfxApiProxy
             }
         }
 
-        // Can't find Opti dlls, use just loaded module
+                                                       
         if (main_dx12.dll == nullptr && main_dx12_hooked.dll != nullptr)
         {
             main_dx12 = main_dx12_hooked;
@@ -374,7 +339,7 @@ class FfxApiProxy
 
             LOG_INFO("Loaded from {}", wstring_to_string(main_dx12.filePath));
 
-            // hacky but works for now
+                                      
             main_dx12.isLoader = IsLoader(main_dx12.filePath);
 
             if (!main_dx12.isLoader)
@@ -384,7 +349,7 @@ class FfxApiProxy
             }
         }
 
-        // Get methods of Opti's dlls
+                                     
         if (main_dx12.dll != nullptr && main_dx12.Configure == nullptr)
         {
             main_dx12.Configure = (PfnFfxConfigure) KernelBaseProxy::GetProcAddress_()(main_dx12.dll, "ffxConfigure");
@@ -396,7 +361,7 @@ class FfxApiProxy
             main_dx12.Query = (PfnFfxQuery) KernelBaseProxy::GetProcAddress_()(main_dx12.dll, "ffxQuery");
         }
 
-        // Get methods of game's dlls
+                                     
         if (main_dx12_hooked.dll != nullptr && main_dx12_hooked.Configure == nullptr)
         {
             main_dx12_hooked.Configure =
@@ -414,7 +379,7 @@ class FfxApiProxy
             main_dx12_hooked = main_dx12;
         }
 
-        // Hook game's dlls
+                           
         if (Config::Instance()->EnableFfxInputs.value_or_default() && main_dx12_hooked.dll != nullptr &&
             main_dx12_hooked.CreateContext != nullptr && !main_dx12_hooked.hooked)
         {
@@ -448,7 +413,7 @@ class FfxApiProxy
             }
             else
             {
-                // If we are hooking Opti's dlls then we need to use original method ptrs
+                                                                                         
                 if (main_dx12_hooked.dll == main_dx12.dll)
                     main_dx12 = main_dx12_hooked;
 
@@ -476,13 +441,13 @@ class FfxApiProxy
 
     static bool InitFfxDx12_SR(HMODULE module = nullptr)
     {
-        // if dll already loaded
+                                
         if (upscaling_dx12.dll != nullptr && upscaling_dx12.CreateContext != nullptr)
             return true;
 
         spdlog::info("");
 
-        // This is module loaded by game, need to hook it to use inputs
+                                                                       
         if (module != nullptr && upscaling_dx12_hooked.dll == nullptr && !IsCustomModule(module))
         {
             upscaling_dx12_hooked.dll = module;
@@ -490,7 +455,7 @@ class FfxApiProxy
 
         if (upscaling_dx12.dll == nullptr)
         {
-            // Try new api first
+                                
             std::vector<std::wstring> dllNames = { L"amd_fidelityfx_upscaler_dx12.dll" };
 
             auto optiPath = Config::Instance()->MainDllPath.value();
@@ -519,7 +484,7 @@ class FfxApiProxy
             }
         }
 
-        // Can't find Opti dlls, use just module loaded by game
+                                                               
         if (upscaling_dx12.dll == nullptr && upscaling_dx12_hooked.dll != nullptr)
         {
             upscaling_dx12 = upscaling_dx12_hooked;
@@ -621,13 +586,13 @@ class FfxApiProxy
 
     static bool InitFfxDx12_FG(HMODULE module = nullptr)
     {
-        // if dll already loaded
+                                
         if (fg_dx12.dll != nullptr && fg_dx12.CreateContext != nullptr)
             return true;
 
         spdlog::info("");
 
-        // This is module loaded by game, need to hook it to use inputs
+                                                                       
         if (module != nullptr && fg_dx12_hooked.dll == nullptr && !IsCustomModule(module))
         {
             fg_dx12_hooked.dll = module;
@@ -635,7 +600,7 @@ class FfxApiProxy
 
         if (fg_dx12.dll == nullptr)
         {
-            // Try new api first
+                                
             std::vector<std::wstring> dllNames = { L"amd_fidelityfx_framegeneration_dx12.dll" };
 
             auto optiPath = Config::Instance()->MainDllPath.value();
@@ -663,7 +628,7 @@ class FfxApiProxy
             }
         }
 
-        // Can't find Opti dlls, use just module loaded by game
+                                                               
         if (fg_dx12.dll == nullptr && fg_dx12_hooked.dll != nullptr)
         {
             fg_dx12 = fg_dx12_hooked;
@@ -759,13 +724,13 @@ class FfxApiProxy
 
     static bool InitFfxDx12_Denoiser(HMODULE module = nullptr)
     {
-        // if dll already loaded
+                                
         if (denoiser_dx12.dll != nullptr && denoiser_dx12.CreateContext != nullptr)
             return true;
 
         spdlog::info("");
 
-        // This is module loaded by game, need to hook it to use inputs
+                                                                       
         if (module != nullptr && denoiser_dx12_hooked.dll == nullptr && !IsCustomModule(module))
         {
             denoiser_dx12_hooked.dll = module;
@@ -773,7 +738,7 @@ class FfxApiProxy
 
         if (denoiser_dx12.dll == nullptr)
         {
-            // Try new api first
+                                
             std::vector<std::wstring> dllNames = { L"amd_fidelityfx_denoiser_dx12.dll" };
 
             auto optiPath = Config::Instance()->MainDllPath.value();
@@ -801,7 +766,7 @@ class FfxApiProxy
             }
         }
 
-        // Can't find Opti dlls, use just module loaded by game
+                                                               
         if (denoiser_dx12.dll == nullptr && denoiser_dx12_hooked.dll != nullptr)
         {
             denoiser_dx12 = denoiser_dx12_hooked;
@@ -900,13 +865,13 @@ class FfxApiProxy
 
     static bool InitFfxDx12_Radiance(HMODULE module = nullptr)
     {
-        // if dll already loaded
+                                
         if (radiance_dx12.dll != nullptr && radiance_dx12.CreateContext != nullptr)
             return true;
 
         spdlog::info("");
 
-        // This is module loaded by game, need to hook it to use inputs
+                                                                       
         if (module != nullptr && radiance_dx12_hooked.dll == nullptr && !IsCustomModule(module))
         {
             radiance_dx12.dll = module;
@@ -914,7 +879,7 @@ class FfxApiProxy
 
         if (radiance_dx12.dll == nullptr)
         {
-            // Try new api first
+                                
             std::vector<std::wstring> dllNames = { L"amd_fidelityfx_radiancecache_dx12.dll" };
 
             auto optiPath = Config::Instance()->MainDllPath.value();
@@ -942,7 +907,7 @@ class FfxApiProxy
             }
         }
 
-        // Can't find Opti dlls, use just module loaded by game
+                                                               
         if (radiance_dx12.dll == nullptr && radiance_dx12_hooked.dll != nullptr)
         {
             radiance_dx12 = radiance_dx12_hooked;
@@ -951,7 +916,7 @@ class FfxApiProxy
         if (radiance_dx12.dll != nullptr)
         {
             wchar_t modulePath[MAX_PATH];
-            DWORD len = GetModuleFileNameW(radiance_dx12.dll, modulePath, MAX_PATH);
+            DWORD len = GetModuleFileNameW(denoiser_dx12.dll, modulePath, MAX_PATH);
             radiance_dx12.filePath = std::wstring(modulePath);
 
             LOG_INFO("Loaded from {}", wstring_to_string(radiance_dx12.filePath));
@@ -1039,33 +1004,29 @@ class FfxApiProxy
         return loadResult;
     }
 
-    // Loading is only tried once per name, nullptr if it failed
+                                                                
     static CustomFfxModule* LoadCustomUpscalerDx12(const std::string& name)
     {
-        return LoadCustom(custom_dx12, name, CustomProviders::Kind::Ffx);
+        return LoadCustomUpscaler(custom_dx12, name, CustomUpscalers::FfxDllPath(name));
     }
 
     static CustomFfxModule* LoadCustomUpscalerVk(const std::string& name)
     {
-        return LoadCustom(custom_vk, name, CustomProviders::Kind::FfxVk);
+        return LoadCustomUpscaler(custom_vk, name, CustomUpscalers::FfxVkDllPath(name));
     }
 
-    static CustomFfxModule* LoadCustomFgDx12(const std::string& name)
+                                                             
+    static CustomFfxModule* FindCustomUpscalerDx12(const std::string& name)
     {
-        return LoadCustom(custom_fg_dx12, name, CustomProviders::Kind::FfxFg);
+        return FindCustomUpscaler(custom_dx12, name);
     }
 
-    static CustomFfxModule* LoadCustomFgVk(const std::string& name)
+    static CustomFfxModule* FindCustomUpscalerVk(const std::string& name)
     {
-        return LoadCustom(custom_fg_vk, name, CustomProviders::Kind::FfxFgVk);
+        return FindCustomUpscaler(custom_vk, name);
     }
 
-    // Already loaded custom upscaler, doesn't try loading it
-    static CustomFfxModule* FindCustomUpscalerDx12(const std::string& name) { return FindCustom(custom_dx12, name); }
-
-    static CustomFfxModule* FindCustomUpscalerVk(const std::string& name) { return FindCustom(custom_vk, name); }
-
-    // Context made by the given module, later calls with it go to the same module
+                                                                                  
     static ffxReturnCode_t D3D12_CreateContext(FfxModule* module, ffxContext* context, ffxCreateContextDescHeader* desc,
                                                const ffxAllocationCallbacks* memCb)
     {
@@ -1082,7 +1043,7 @@ class FfxApiProxy
 
     static feature_version VersionDx12()
     {
-        if (main_dx12.version.major == 0 && main_dx12.Query != nullptr /* && device != nullptr*/)
+        if (main_dx12.version.major == 0 && main_dx12.Query != nullptr                          )
         {
             ffxQueryDescGetVersions versionQuery {};
             versionQuery.header.type = FFX_API_QUERY_DESC_TYPE_GET_VERSIONS;
@@ -1092,7 +1053,7 @@ class FfxApiProxy
 
             auto queryResult = main_dx12.Query(nullptr, &versionQuery.header);
 
-            // get number of versions for allocation
+                                                    
             if (versionCount > 0 && queryResult == FFX_API_RETURN_OK)
             {
 
@@ -1103,7 +1064,7 @@ class FfxApiProxy
                 versionQuery.versionIds = versionIds.data();
                 versionQuery.versionNames = versionNames.data();
 
-                // fill version ids and names arrays.
+                                                     
                 queryResult = main_dx12.Query(nullptr, &versionQuery.header);
 
                 if (queryResult == FFX_API_RETURN_OK)
@@ -1143,24 +1104,17 @@ class FfxApiProxy
         if (upscaling_dx12.Query == nullptr)
             return VersionDx12();
 
-        // FSR 4 is only listed for a device it supports, the device-less answer is kept apart until there is one
-        static feature_version deviceLessVersion {};
-        auto device = State::Instance().currentD3D12Device;
-
-        if (upscaling_dx12.version.major == 0 && (device != nullptr || deviceLessVersion.major == 0))
+        if (upscaling_dx12.version.major == 0)
         {
-            ScopedSkipSpoofingGlobal skipSpoofingGlobal {};
-
             ffxQueryDescGetVersions versionQuery {};
             versionQuery.header.type = FFX_API_QUERY_DESC_TYPE_GET_VERSIONS;
             versionQuery.createDescType = FFX_API_CREATE_CONTEXT_DESC_TYPE_UPSCALE;
-            versionQuery.device = device;
             uint64_t versionCount = 0;
             versionQuery.outputCount = &versionCount;
 
             auto queryResult = upscaling_dx12.Query(nullptr, &versionQuery.header);
 
-            // get number of versions for allocation
+                                                    
             if (versionCount > 0 && queryResult == FFX_API_RETURN_OK)
             {
 
@@ -1171,15 +1125,14 @@ class FfxApiProxy
                 versionQuery.versionIds = versionIds.data();
                 versionQuery.versionNames = versionNames.data();
 
-                // fill version ids and names arrays.
+                                                     
                 queryResult = upscaling_dx12.Query(nullptr, &versionQuery.header);
 
                 if (queryResult == FFX_API_RETURN_OK)
                 {
-                    auto& version = device != nullptr ? upscaling_dx12.version : deviceLessVersion;
-                    version.parse_version(versionNames[0]);
-                    LOG_INFO("FfxApi Dx12 SR version: {}.{}.{}, device: {:X}", version.major, version.minor,
-                             version.patch, (size_t) device);
+                    upscaling_dx12.version.parse_version(versionNames[0]);
+                    LOG_INFO("FfxApi Dx12 SR version: {}.{}.{}", upscaling_dx12.version.major,
+                             upscaling_dx12.version.minor, upscaling_dx12.version.patch);
                 }
                 else
                 {
@@ -1192,7 +1145,7 @@ class FfxApiProxy
             }
         }
 
-        return upscaling_dx12.version.major != 0 ? upscaling_dx12.version : deviceLessVersion;
+        return upscaling_dx12.version;
     }
 
     static feature_version VersionDx12_FG()
@@ -1210,7 +1163,7 @@ class FfxApiProxy
 
             auto queryResult = fg_dx12.Query(nullptr, &versionQuery.header);
 
-            // get number of versions for allocation
+                                                    
             if (versionCount > 0 && queryResult == FFX_API_RETURN_OK)
             {
 
@@ -1221,7 +1174,7 @@ class FfxApiProxy
                 versionQuery.versionIds = versionIds.data();
                 versionQuery.versionNames = versionNames.data();
 
-                // fill version ids and names arrays.
+                                                     
                 queryResult = fg_dx12.Query(nullptr, &versionQuery.header);
 
                 if (queryResult == FFX_API_RETURN_OK)
@@ -1259,7 +1212,7 @@ class FfxApiProxy
 
             auto queryResult = denoiser_dx12.Query(nullptr, &versionQuery.header);
 
-            // get number of versions for allocation
+                                                    
             if (versionCount > 0 && queryResult == FFX_API_RETURN_OK)
             {
 
@@ -1270,7 +1223,7 @@ class FfxApiProxy
                 versionQuery.versionIds = versionIds.data();
                 versionQuery.versionNames = versionNames.data();
 
-                // fill version ids and names arrays.
+                                                     
                 queryResult = denoiser_dx12.Query(nullptr, &versionQuery.header);
 
                 if (queryResult == FFX_API_RETURN_OK)
@@ -1308,7 +1261,7 @@ class FfxApiProxy
 
             auto queryResult = radiance_dx12.Query(nullptr, &versionQuery.header);
 
-            // get number of versions for allocation
+                                                    
             if (versionCount > 0 && queryResult == FFX_API_RETURN_OK)
             {
 
@@ -1319,7 +1272,7 @@ class FfxApiProxy
                 versionQuery.versionIds = versionIds.data();
                 versionQuery.versionNames = versionNames.data();
 
-                // fill version ids and names arrays.
+                                                     
                 queryResult = radiance_dx12.Query(nullptr, &versionQuery.header);
 
                 if (queryResult == FFX_API_RETURN_OK)
@@ -1590,43 +1543,7 @@ class FfxApiProxy
         return D3D12_QuerySdk(context, desc);
     }
 
-    // Versions of the FFX SDK frame generation, the driver's ML FG is given to the SDK through AmdExtFfxApi.
-    // A custom module is asked for its own instead.
-    static ffxReturnCode_t D3D12_QueryFgVersions(void* device, std::vector<uint64_t>& ids,
-                                                 std::vector<const char*>& names, FfxModule* custom = nullptr)
-    {
-        auto query = [custom](ffxQueryDescHeader* header)
-        { return custom != nullptr ? custom->Query(nullptr, header) : D3D12_Query(nullptr, header); };
-
-        ffxQueryDescGetVersions versionQuery {};
-        versionQuery.header.type = FFX_API_QUERY_DESC_TYPE_GET_VERSIONS;
-        versionQuery.createDescType = FFX_API_CREATE_CONTEXT_DESC_TYPE_FRAMEGENERATION;
-        versionQuery.device = device;
-        uint64_t versionCount = 0;
-        versionQuery.outputCount = &versionCount;
-
-        ids.clear();
-        names.clear();
-
-        auto result = query(&versionQuery.header);
-
-        if (result == FFX_API_RETURN_OK && versionCount > 0)
-        {
-            ids.resize(versionCount);
-            names.resize(versionCount);
-            versionQuery.versionIds = ids.data();
-            versionQuery.versionNames = names.data();
-
-            result = query(&versionQuery.header);
-
-            ids.resize(result == FFX_API_RETURN_OK ? versionCount : 0);
-            names.resize(ids.size());
-        }
-
-        return result;
-    }
-
-    // Versions of the FFX SDK upscalers and the upscaler of the driver
+                                                                       
     static ffxReturnCode_t D3D12_QueryUpscalerVersions(ffxQueryDescGetVersions* desc,
                                                        FSR4DriverProviderDx12::Listing driverListing)
     {
@@ -1655,7 +1572,7 @@ class FfxApiProxy
         if (desc->outputCount == nullptr)
             return FFX_API_RETURN_ERROR_PARAMETER;
 
-        // Same contract as FFX, a non-zero count is the capacity of the arrays
+                                                                               
         auto count = ids.size();
         if (*desc->outputCount != 0)
 
@@ -1699,7 +1616,7 @@ class FfxApiProxy
         if (auto result = query(&fullQuery.header); result != FFX_API_RETURN_OK)
             return result;
 
-        // Same contract as FFX, a non-zero count is the capacity of the arrays
+                                                                               
         auto capacity = *desc->outputCount;
         uint64_t count = 0;
 
@@ -1833,21 +1750,21 @@ class FfxApiProxy
 
     static bool VkModule_BackendV2() { return main_vk.vkBackendV2; }
 
-    // Module that Opti runs its Vulkan upscaler with, the upscaler dll of SDK 2.x when it's loaded
+                                                                                                   
     static FfxModule* VkFfxModule_SR()
     {
         auto module = VkEffectModule(upscaling_vk);
         return module != nullptr ? module : &main_vk;
     }
 
-    // Module that Opti runs its Vulkan frame generation and swapchain with
+                                                                           
     static FfxModule* VkFfxModule_FG()
     {
         auto module = VkEffectModule(fg_vk);
         return module != nullptr ? module : &main_vk;
     }
 
-    // Module that runs the Vulkan upscaler with this version id
+                                                                
     static HMODULE UpscalerModuleVk(uint64_t versionId)
     {
         if (versionId != 0 && FSR4DriverProviderVk::IsAvailable() && versionId == FSR4DriverProviderVk::VersionId())
@@ -1866,6 +1783,104 @@ class FfxApiProxy
         return (main_vk.dll != nullptr && !main_vk.isLoader) || VkEffectModule(fg_vk) != nullptr;
     }
 
+    static HMODULE VkModule_NSS() { return nss_vk.dll; }
+    static PfnFfxCreateContext D3D12_NSS_CreateContext() { return InitFfxDx12Nss() ? nss_dx12.CreateContext : nullptr; }
+    static PfnFfxDestroyContext D3D12_NSS_DestroyContext() { return InitFfxDx12Nss() ? nss_dx12.DestroyContext : nullptr; }
+    static PfnFfxConfigure D3D12_NSS_Configure() { return InitFfxDx12Nss() ? nss_dx12.Configure : nullptr; }
+    static PfnFfxDispatch D3D12_NSS_Dispatch() { return InitFfxDx12Nss() ? nss_dx12.Dispatch : nullptr; }
+    static PfnFfxCreateContext VULKAN_NSS_CreateContext() { return InitFfxVkNss() ? nss_vk.CreateContext : nullptr; }
+    static PfnFfxDestroyContext VULKAN_NSS_DestroyContext() { return InitFfxVkNss() ? nss_vk.DestroyContext : nullptr; }
+    static PfnFfxConfigure VULKAN_NSS_Configure() { return InitFfxVkNss() ? nss_vk.Configure : nullptr; }
+    static PfnFfxQuery VULKAN_NSS_Query() { return InitFfxVkNss() ? nss_vk.Query : nullptr; }
+    static PfnFfxDispatch VULKAN_NSS_Dispatch() { return InitFfxVkNss() ? nss_vk.Dispatch : nullptr; }
+    static std::wstring VkModule_NSS_Path() { return nss_vk.filePath; }
+
+                                                                              
+    static bool InitFfxVkNss(HMODULE module = nullptr)
+    {
+        if (nss_vk.dll != nullptr && nss_vk.CreateContext != nullptr)
+            return true;
+
+        if (module != nullptr)
+            nss_vk.dll = module;
+
+        if (nss_vk.dll == nullptr)
+        {
+            const std::wstring dllName = L"ngsdk_windows_x64.dll";
+            auto optiPath = Config::Instance()->MainDllPath.value();
+            Util::LoadProxyLibrary(dllName, optiPath, L"", &nss_vk_hooked.dll, &nss_vk.dll);
+            if (nss_vk.dll == nullptr && nss_vk_hooked.dll != nullptr)
+                nss_vk.dll = nss_vk_hooked.dll;
+        }
+
+        if (nss_vk.dll == nullptr)
+            return false;
+
+        wchar_t modulePath[MAX_PATH] {};
+        GetModuleFileNameW(nss_vk.dll, modulePath, MAX_PATH);
+        nss_vk.filePath = modulePath;
+        nss_vk.Configure = (PfnFfxConfigure) KernelBaseProxy::GetProcAddress_()(nss_vk.dll, "ffxConfigure");
+        nss_vk.CreateContext =
+            (PfnFfxCreateContext) KernelBaseProxy::GetProcAddress_()(nss_vk.dll, "ffxCreateContext");
+        nss_vk.DestroyContext =
+            (PfnFfxDestroyContext) KernelBaseProxy::GetProcAddress_()(nss_vk.dll, "ffxDestroyContext");
+        nss_vk.Dispatch = (PfnFfxDispatch) KernelBaseProxy::GetProcAddress_()(nss_vk.dll, "ffxDispatch");
+        nss_vk.Query = (PfnFfxQuery) KernelBaseProxy::GetProcAddress_()(nss_vk.dll, "ffxQuery");
+
+        const bool ready = nss_vk.Configure != nullptr && nss_vk.CreateContext != nullptr &&
+                           nss_vk.DestroyContext != nullptr && nss_vk.Dispatch != nullptr && nss_vk.Query != nullptr;
+        if (!ready)
+        {
+            LOG_ERROR("Vulkan NSS provider has incomplete FFX API exports: {}", wstring_to_string(nss_vk.filePath));
+            nss_vk = {};
+            return false;
+        }
+
+        LOG_INFO("Vulkan NSS provider loaded from {}", wstring_to_string(nss_vk.filePath));
+        return true;
+    }
+
+    static bool InitFfxDx12Nss()
+    {
+        if (nss_dx12.dll != nullptr && nss_dx12.CreateContext != nullptr)
+            return true;
+
+        if (nss_dx12.dll == nullptr)
+        {
+            const std::wstring dllName = L"ngsdk_dx12_windows_x64.dll";
+            auto optiPath = Config::Instance()->MainDllPath.value();
+            Util::LoadProxyLibrary(dllName, optiPath, L"", &nss_dx12_hooked.dll, &nss_dx12.dll);
+            if (nss_dx12.dll == nullptr && nss_dx12_hooked.dll != nullptr)
+                nss_dx12.dll = nss_dx12_hooked.dll;
+        }
+
+        if (nss_dx12.dll == nullptr)
+            return false;
+
+        wchar_t modulePath[MAX_PATH] {};
+        GetModuleFileNameW(nss_dx12.dll, modulePath, MAX_PATH);
+        nss_dx12.filePath = modulePath;
+        nss_dx12.Configure = (PfnFfxConfigure) KernelBaseProxy::GetProcAddress_()(nss_dx12.dll, "ffxConfigure");
+        nss_dx12.CreateContext =
+            (PfnFfxCreateContext) KernelBaseProxy::GetProcAddress_()(nss_dx12.dll, "ffxCreateContext");
+        nss_dx12.DestroyContext =
+            (PfnFfxDestroyContext) KernelBaseProxy::GetProcAddress_()(nss_dx12.dll, "ffxDestroyContext");
+        nss_dx12.Dispatch = (PfnFfxDispatch) KernelBaseProxy::GetProcAddress_()(nss_dx12.dll, "ffxDispatch");
+        nss_dx12.Query = (PfnFfxQuery) KernelBaseProxy::GetProcAddress_()(nss_dx12.dll, "ffxQuery");
+
+        const bool ready = nss_dx12.Configure != nullptr && nss_dx12.CreateContext != nullptr &&
+                           nss_dx12.DestroyContext != nullptr && nss_dx12.Dispatch != nullptr && nss_dx12.Query != nullptr;
+        if (!ready)
+        {
+            LOG_ERROR("DX12 NFRU provider has incomplete FFX API exports: {}", wstring_to_string(nss_dx12.filePath));
+            nss_dx12 = {};
+            return false;
+        }
+
+        LOG_INFO("DX12 NFRU provider loaded from {}", wstring_to_string(nss_dx12.filePath));
+        return true;
+    }
+
     static bool InitFfxVk(HMODULE module = nullptr)
     {
         InitFfxVkModule(main_vk, main_vk_hooked, module, { L"amd_fidelityfx_loader_vk.dll", L"amd_fidelityfx_vk.dll" },
@@ -1882,12 +1897,15 @@ class FfxApiProxy
 
         LOG_INFO("LoadResult: {}", loadResult);
 
+        if (loadResult)
+            VersionVk();
+
         return loadResult;
     }
 
     static bool InitFfxVk_SR(HMODULE module = nullptr)
     {
-        // if dll already loaded
+                                
         if (upscaling_vk.dll != nullptr && upscaling_vk.CreateContext != nullptr)
             return true;
 
@@ -1945,33 +1963,13 @@ class FfxApiProxy
                                                 const ffxAllocationCallbacks* memCb)
     {
         auto type = GetType(desc->type);
-        auto overrideVersion = FindOverrideVersion(desc);
 
-        FfxModule* driver = nullptr;
-        if (overrideVersion && type == FFXStructType::Upscaling && FSR4DriverProviderVk::IsAvailable() &&
-            *overrideVersion == FSR4DriverProviderVk::VersionId())
-            driver = FSR4DriverProviderVk::Module();
-        else if (overrideVersion && type == FFXStructType::FG && FSR4DriverProviderVk::IsFgAvailable() &&
-                 *overrideVersion == FSR4DriverProviderVk::FgVersionId())
-            driver = FSR4DriverProviderVk::FgModule();
-
-        if (driver != nullptr)
+        if (auto overrideVersion = FindOverrideVersion(desc); type == FFXStructType::Upscaling && overrideVersion &&
+                                                              FSR4DriverProviderVk::IsAvailable() &&
+                                                              *overrideVersion == FSR4DriverProviderVk::VersionId())
         {
-            // The driver FG logs an error without the SDK 2.x version
-            ffxCreateContextDescFrameGenerationVersionV2 fgVersion {};
-            fgVersion.header.type = FFX_API_CREATE_CONTEXT_DESC_TYPE_FRAMEGENERATION_VERSION_V2;
-            fgVersion.version = FFX_FRAMEGENERATION_VERSION_V2;
-
-            ffxApiHeader* last = desc;
-            while (last->pNext != nullptr)
-                last = last->pNext;
-
-            if (type == FFXStructType::FG)
-                last->pNext = &fgVersion.header;
-
-            LOG_DEBUG("Creating with the driver provided {}", type == FFXStructType::FG ? "FG" : "upscaler");
+            auto driver = FSR4DriverProviderVk::Module();
             auto result = CreateContextVk(driver, context, desc, memCb);
-            last->pNext = nullptr;
 
             if (result == FFX_API_RETURN_OK)
             {
@@ -2174,7 +2172,7 @@ class FfxApiProxy
         return VULKAN_QuerySdk(context, desc);
     }
 
-    // Versions of the FFX SDK upscalers and the upscaler of the driver
+                                                                       
     static ffxReturnCode_t VULKAN_QueryUpscalerVersions(ffxQueryDescGetVersions* desc, DriverListing driverListing)
     {
         if (desc->outputCount == nullptr)
@@ -2189,7 +2187,7 @@ class FfxApiProxy
         std::vector<uint64_t> ids;
         std::vector<const char*> names;
 
-        // Driver provided FSR 4 works without the FFX SDK
+                                                          
         auto sdkResult = VULKAN_QuerySdk(nullptr, &sdkQuery.header);
 
         if (sdkResult == FFX_API_RETURN_OK && sdkCount > 0)
@@ -2210,7 +2208,7 @@ class FfxApiProxy
         if (ids.empty() && sdkResult != FFX_API_RETURN_OK)
             return sdkResult;
 
-        // Same contract as FFX, a non-zero count is the capacity of the arrays
+                                                                               
         auto count = ids.size();
         if (*desc->outputCount != 0)
         {
@@ -2230,26 +2228,20 @@ class FfxApiProxy
         return FFX_API_RETURN_OK;
     }
 
-    // Versions of the FFX SDK frame generation followed by the frame generation of the driver.
-    // A custom module is asked for its own instead.
-    static ffxReturnCode_t VULKAN_QueryFgVersions(void* device, std::vector<uint64_t>& ids,
-                                                  std::vector<const char*>& names, FfxModule* custom = nullptr)
+                                                                                              
+    static ffxReturnCode_t VULKAN_QueryFgVersions(std::vector<uint64_t>& ids, std::vector<const char*>& names)
     {
-        auto query = [custom](ffxQueryDescHeader* header)
-        { return custom != nullptr ? custom->Query(nullptr, header) : VULKAN_QuerySdk(nullptr, header); };
-
         ffxQueryDescGetVersions versionQuery {};
         versionQuery.header.type = FFX_API_QUERY_DESC_TYPE_GET_VERSIONS;
         versionQuery.createDescType = FFX_API_CREATE_CONTEXT_DESC_TYPE_FRAMEGENERATION;
-        versionQuery.device = device;
         uint64_t versionCount = 0;
         versionQuery.outputCount = &versionCount;
 
         ids.clear();
         names.clear();
 
-        // Driver provided ML FG works without the FFX SDK
-        auto result = query(&versionQuery.header);
+                                                          
+        auto result = VULKAN_QuerySdk(nullptr, &versionQuery.header);
 
         if (result == FFX_API_RETURN_OK && versionCount > 0)
         {
@@ -2258,14 +2250,13 @@ class FfxApiProxy
             versionQuery.versionIds = ids.data();
             versionQuery.versionNames = names.data();
 
-            result = query(&versionQuery.header);
+            result = VULKAN_QuerySdk(nullptr, &versionQuery.header);
 
             ids.resize(result == FFX_API_RETURN_OK ? versionCount : 0);
             names.resize(ids.size());
         }
 
-        if (custom == nullptr)
-            FSR4DriverProviderVk::AddFgToVersionList(ids, names);
+        FSR4DriverProviderVk::AddFgToVersionList(ids, names);
 
         return ids.empty() ? result : FFX_API_RETURN_OK;
     }
@@ -2307,7 +2298,7 @@ class FfxApiProxy
         return FFX_API_RETURN_NO_PROVIDER;
     }
 
-    // Backend description type that the module takes, FFX SDK 2.x doesn't create a backend with the older type
+                                                                                                               
     static uint64_t VkBackendType(const FfxModule* module)
     {
         return module->vkBackendV2 ? FFX_API_CREATE_CONTEXT_DESC_TYPE_BACKEND_VK_V2
@@ -2315,21 +2306,21 @@ class FfxApiProxy
     }
 
   private:
-    // Loads Opti's copy of a Vulkan FFX dll, falls back to the one of the game and hooks the game's one for inputs
+                                                                                                                   
     static bool InitFfxVkModule(FfxModule& module, FfxModule& hooked, HMODULE gameModule,
                                 const std::vector<std::wstring>& dllNames, const std::wstring& overridePath)
     {
-        // if dll already loaded
+                                
         if (module.dll != nullptr && module.CreateContext != nullptr)
             return true;
 
         spdlog::info("");
 
-        // This is module loaded by game, need to hook it to use inputs
+                                                                       
         if (gameModule != nullptr && hooked.dll == nullptr && !IsCustomModule(gameModule))
             hooked.dll = gameModule;
 
-        // Try loading Opti's dlls first
+                                        
         if (module.dll == nullptr)
         {
             auto optiPath = Config::Instance()->MainDllPath.value();
@@ -2353,7 +2344,7 @@ class FfxApiProxy
             }
         }
 
-        // Can't find Opti dlls, use just module loaded by game
+                                                               
         if (module.dll == nullptr && hooked.dll != nullptr)
             module = hooked;
 
@@ -2363,7 +2354,7 @@ class FfxApiProxy
             module.filePath = modulePath.wstring();
             module.isLoader = IsLoader(module.filePath);
 
-            // Only the legacy FFX SDK 1.x dll keeps the old backend type
+                                                                         
             module.vkBackendV2 = _wcsicmp(modulePath.filename().c_str(), L"amd_fidelityfx_vk.dll") != 0;
 
             LOG_INFO("Loaded from {}", wstring_to_string(module.filePath));
@@ -2372,7 +2363,7 @@ class FfxApiProxy
         if (module.dll != nullptr && module.CreateContext == nullptr)
             GetMethods(module);
 
-        // Game calls Opti's dll when it has none of its own, LoadLibrary hooks hand it Opti's
+                                                                                              
         if (hooked.dll != nullptr && hooked.CreateContext == nullptr)
             GetMethods(hooked);
         else if (hooked.CreateContext == nullptr)
@@ -2411,7 +2402,7 @@ class FfxApiProxy
             }
             else
             {
-                // If we are hooking Opti's dll then we need to use original method ptrs
+                                                                                        
                 if (module.dll == hooked.dll)
                 {
                     module.Configure = hooked.Configure;
@@ -2424,7 +2415,7 @@ class FfxApiProxy
                 hooked.hooked = true;
                 State::Instance().fsrHooks = true;
 
-                // Pin the dll so the hooks stay valid if the game unloads it
+                                                                             
                 HMODULE pinned = nullptr;
                 GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_PIN | GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS,
                                    (LPCWSTR) hooked.dll, &pinned);
@@ -2437,7 +2428,7 @@ class FfxApiProxy
 
         if (loadResult)
         {
-            // Pin the dll so the method pointers stay valid if the game unloads it
+                                                                                   
             HMODULE pinned = nullptr;
             GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_PIN | GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS,
                                (LPCWSTR) module.dll, &pinned);
@@ -2450,8 +2441,8 @@ class FfxApiProxy
         return loadResult;
     }
 
-    // Module of an effect, amd_fidelityfx_vk.dll stands in for its SDK 2.x dll when the main module is the loader,
-    // which can only forward to the SDK 2.x dlls
+                                                                                                                   
+                                                 
     static FfxModule* VkEffectModule(FfxModule& module)
     {
         if (module.dll != nullptr)
@@ -2477,7 +2468,7 @@ class FfxApiProxy
         return "main_vk";
     }
 
-    // Only used by Opti, the game's amd_fidelityfx_vk.dll gets the loader through the LoadLibrary hooks
+                                                                                                        
     static void InitFfxVkLegacy()
     {
         if (legacy_vk.dll != nullptr)
@@ -2507,14 +2498,14 @@ class FfxApiProxy
 
         LOG_INFO("Loaded from {}", wstring_to_string(legacy_vk.filePath));
 
-        // Pin the dll so the method pointers stay valid if the game unloads it
+                                                                               
         HMODULE pinned = nullptr;
         GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_PIN | GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS,
                            (LPCWSTR) legacy_vk.dll, &pinned);
     }
 
-    static CustomFfxModule* LoadCustom(std::map<std::string, CustomFfxModule>& customs, const std::string& name,
-                                       CustomProviders::Kind kind)
+    static CustomFfxModule* LoadCustomUpscaler(std::map<std::string, CustomFfxModule>& customs, const std::string& name,
+                                               const std::filesystem::path& path)
     {
         std::scoped_lock lock(customMutex);
 
@@ -2524,29 +2515,22 @@ class FfxApiProxy
         if (inserted)
         {
             it->second.name = name;
-            auto exports = CustomProviders::Load(name, kind);
+            module.dll = CustomUpscalers::LoadDll(name, path);
 
-            if (!exports)
+            if (module.dll == nullptr)
                 return nullptr;
 
-            module.dll = exports.dll;
-            module.filePath = exports.path.wstring();
-            module.vkBackendV2 = !exports.IsLegacyFfxVk();
-
-            // FSR4 presets and models are patched in the dll, a plugin has neither
-            if (module.dll != nullptr)
-            {
-                FSR4Presets::Hook(module.dll);
-                FSR4Models::Hook(module.dll);
-            }
-
-            GetMethods(module, exports);
+            module.filePath = path.wstring();
+            module.vkBackendV2 = !CustomUpscalers::IsLegacyFfxVkDll(path);
+            FSR4Presets::Hook(module.dll);
+            FSR4Models::Hook(module.dll);
+            GetMethods(module);
         }
 
         return module.CreateContext != nullptr && module.Query != nullptr ? &it->second : nullptr;
     }
 
-    static CustomFfxModule* FindCustom(std::map<std::string, CustomFfxModule>& customs, const std::string& name)
+    static CustomFfxModule* FindCustomUpscaler(std::map<std::string, CustomFfxModule>& customs, const std::string& name)
     {
         std::scoped_lock lock(customMutex);
 
@@ -2554,15 +2538,14 @@ class FfxApiProxy
         return it != customs.end() && it->second.module.CreateContext != nullptr ? &it->second : nullptr;
     }
 
-    static void GetMethods(FfxModule& module) { GetMethods(module, { .dll = module.dll }); }
-
-    static void GetMethods(FfxModule& module, const CustomProviders::Exports& exports)
+    static void GetMethods(FfxModule& module)
     {
-        module.Configure = (PfnFfxConfigure) exports("ffxConfigure");
-        module.CreateContext = (PfnFfxCreateContext) exports("ffxCreateContext");
-        module.DestroyContext = (PfnFfxDestroyContext) exports("ffxDestroyContext");
-        module.Dispatch = (PfnFfxDispatch) exports("ffxDispatch");
-        module.Query = (PfnFfxQuery) exports("ffxQuery");
+        module.Configure = (PfnFfxConfigure) KernelBaseProxy::GetProcAddress_()(module.dll, "ffxConfigure");
+        module.CreateContext = (PfnFfxCreateContext) KernelBaseProxy::GetProcAddress_()(module.dll, "ffxCreateContext");
+        module.DestroyContext =
+            (PfnFfxDestroyContext) KernelBaseProxy::GetProcAddress_()(module.dll, "ffxDestroyContext");
+        module.Dispatch = (PfnFfxDispatch) KernelBaseProxy::GetProcAddress_()(module.dll, "ffxDispatch");
+        module.Query = (PfnFfxQuery) KernelBaseProxy::GetProcAddress_()(module.dll, "ffxQuery");
     }
 
     static feature_version QueryVersionVk(FfxModule& module, uint64_t createDescType, const char* label)
@@ -2578,7 +2561,7 @@ class FfxApiProxy
 
         auto queryResult = module.Query(nullptr, &versionQuery.header);
 
-        // get number of versions for allocation
+                                                
         if (versionCount == 0 || queryResult != FFX_API_RETURN_OK)
         {
             LOG_WARN("Vulkan {}Query result: {}", label, (UINT) queryResult);
@@ -2616,7 +2599,7 @@ class FfxApiProxy
         return it != vkDriverContexts.end() ? it->second : nullptr;
     }
 
-    // Create descs of the game carry the backend type of the SDK it was built with, the layouts of both are the same
+                                                                                                                     
     static ffxReturnCode_t CreateContextVk(FfxModule* module, ffxContext* context, ffxCreateContextDescHeader* desc,
                                            const ffxAllocationCallbacks* memCb)
     {
@@ -2706,7 +2689,7 @@ class FfxApiProxy
     {
         switch ((uint64_t) type)
         {
-        // General
+                  
         case 1u:
             return std::format("CONFIGURE_DESC_TYPE_GLOBALDEBUG1 ({:X})", type);
 
@@ -2731,7 +2714,7 @@ class FfxApiProxy
         case 0x01000004u:
             return std::format("CREATE_CONTEXT_DESC_TYPE_BACKEND_VK_ALLOCATION_CALLBACKS ({:X})", type);
 
-        // Upscaling
+                    
         case 0x00010000u:
             return std::format("CREATE_CONTEXT_DESC_TYPE_UPSCALE ({:X})", type);
 
@@ -2768,7 +2751,7 @@ class FfxApiProxy
         case 0x0001000bu:
             return std::format("CREATE_CONTEXT_DESC_TYPE_UPSCALE_VERSION ({:X})", type);
 
-        // FG
+             
         case 0x00020001u:
             return std::format("CREATE_CONTEXT_DESC_TYPE_FRAMEGENERATION ({:X})", type);
 
@@ -2808,7 +2791,7 @@ class FfxApiProxy
         case 0x0002000eu:
             return std::format("CREATE_CONTEXT_DESC_TYPE_FRAMEGENERATION_VERSION ({:X})", type);
 
-        // DX12 Swapchain
+                         
         case 0x00030001u:
             return std::format("CREATE_CONTEXT_DESC_TYPE_FRAMEGENERATIONSWAPCHAIN_WRAP_DX12 ({:X})", type);
 
@@ -2839,7 +2822,7 @@ class FfxApiProxy
         case 0x0003000au:
             return std::format("QUERY_DESC_TYPE_FRAMEGENERATIONSWAPCHAIN_GPU_MEMORY_USAGE_DX12_V2 ({:X})", type);
 
-        // Vulkan Swapchain
+                           
         case 0x00040001u:
             return std::format("CREATE_CONTEXT_DESC_TYPE_FGSWAPCHAIN_VK ({:X})", type);
 
@@ -2873,7 +2856,7 @@ class FfxApiProxy
         case 0x0004000bu:
             return std::format("QUERY_DESC_TYPE_FRAMEGENERATIONSWAPCHAIN_GPU_MEMORY_USAGE_VK_V2 ({:X})", type);
 
-        // Denoiser
+                   
         case 0x00050001u:
             return std::format("CREATE_CONTEXT_DESC_TYPE_DENOISER ({:X})", type);
 
@@ -2904,7 +2887,7 @@ class FfxApiProxy
         case 0x0005000bu:
             return std::format("QUERY_DESC_TYPE_DENOISER_GET_DEFAULT_SETTINGS ({:X})", type);
 
-        // Radiance Cache
+                         
         case 0x00060002u:
             return std::format("CREATE_CONTEXT_DESC_TYPE_RADIANCECACHE ({:X})", type);
 

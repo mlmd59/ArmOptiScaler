@@ -8,7 +8,7 @@
 static constexpr D3D12_RESOURCE_STATES ReadState =
     D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE | D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE;
 
-// Inputs in a state compute shaders can't read are moved to one for the dispatch and back
+                                                                                          
 static void Transition(std::vector<D3D12_RESOURCE_BARRIER>& barriers, ID3D12Resource* resource,
                        D3D12_RESOURCE_STATES state, bool toRead)
 {

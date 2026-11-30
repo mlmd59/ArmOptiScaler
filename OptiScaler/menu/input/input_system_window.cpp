@@ -89,7 +89,7 @@ void SetFocusStateLocked(bool focused, const char* reason, HWND foreground, DWOR
             static_cast<void*>(_state.TargetRootHwnd), YesNo(_state.ExternalTargetProcess));
     }
 }
-} // namespace
+}             
 
 void SetTargetWindow(HWND hwnd, bool isUwp, bool useWndProcSubclass)
 {
@@ -125,10 +125,10 @@ void SetTargetWindow(HWND hwnd, bool isUwp, bool useWndProcSubclass)
     _state.TargetThreadId = threadId;
     _state.ExternalTargetProcess = externalTargetProcess;
 
-    // If the caller did not provide a separate input HWND, injected/in-process
-    // mode uses the target HWND as the input HWND. In external mode the target
-    // HWND belongs to another process, so it cannot be subclassed or used as the
-    // message source for OptiInput.
+                                                                               
+                                                                               
+                                                                                 
+                                    
     if (!_state.HasExplicitInputHwnd)
     {
         if (externalTargetProcess)
@@ -200,8 +200,8 @@ void SetInputWindow(HWND hwnd, bool useWndProcSubclass, bool explicitInputHwnd)
     {
         const bool subclassed = InstallWindowSubclass(hwnd);
 
-        // For normal Win32, this matters more. For UWP, do not treat subclass
-        // failure as fatal because UWP wrapper HWND ownership varies.
+                                                                              
+                                                                      
         if (!subclassed && !_state.IsUwp)
         {
             LOG_WARN("failed to subclass input window hwnd:{} lastError:{}", static_cast<void*>(hwnd), GetLastError());
@@ -384,16 +384,6 @@ bool InstallWindowSubclass(HWND hwnd)
         return _state.WndProcSubclassed;
     }
 
-    // Another WndProc took over on top of ours and still calls us, subclassing again would chain it into us twice
-    if (const auto it = _state.OriginalWndProcs.find(hwnd);
-        it != _state.OriginalWndProcs.end() && it->second != currentWndProc)
-    {
-        LOG_WARN("InstallWindowSubclass skipped, another WndProc chains through OptiInput hwnd:{} current:{}",
-                 static_cast<void*>(hwnd), reinterpret_cast<std::uintptr_t>(currentWndProc));
-        _state.WndProcSubclassed = false;
-        return false;
-    }
-
     SetLastError(0);
 
     LONG_PTR previous = SetWindowLongPtrW(hwnd, GWLP_WNDPROC, reinterpret_cast<LONG_PTR>(OptiInputWndProc));
@@ -408,7 +398,6 @@ bool InstallWindowSubclass(HWND hwnd)
     }
 
     _state.OriginalWndProc = reinterpret_cast<WNDPROC>(previous);
-    _state.OriginalWndProcs[hwnd] = _state.OriginalWndProc;
     _state.WndProcSubclassed = true;
 
     LOG_INFO("subclass installed hwnd:{} previousWndProc:{} optiWndProc:{}", static_cast<void*>(hwnd),
@@ -448,25 +437,25 @@ void ValidateWindowSubclassLocked()
 
     _state.WndProcSubclassed = false;
 
-    // If another component installed a new WndProc on top of ours, it may have
-    // captured OptiInputWndProc as its previous WndProc. In that chain, our
-    // OptiInputWndProc can still be called even though GWLP_WNDPROC no longer
-    // points at us. Keep the original WndProc that we wrapped so our stale
-    // callback forwards to the real previous proc instead of forwarding back
-    // into the new top-level WndProc and creating recursion:
-    //
-    //   OtherWndProc -> OptiInputWndProc -> OtherWndProc -> ...
-    //
-    // Only replace/refresh OriginalWndProc through InstallWindowSubclass(),
-    // where SetWindowLongPtrW returns the actual previous proc for the new
-    // chain.
+                                                                               
+                                                                            
+                                                                              
+                                                                           
+                                                                             
+                                                             
+      
+                                                                
+      
+                                                                            
+                                                                           
+             
     _state.OriginalWndProc = previousOriginalWndProc;
 
-    // Safe auto-reinstall case: something restored the input window directly
-    // back to the WndProc we originally wrapped. If another component installed
-    // a new WndProc on top of ours, do not reinstall here; with raw
-    // GWLP_WNDPROC subclassing, that can create a recursive Opti -> other ->
-    // Opti chain.
+                                                                             
+                                                                                
+                                                                    
+                                                                             
+                  
     if (restoredToOriginalWndProc)
     {
         LOG_INFO("attempting safe subclass reinstall input:{}", static_cast<void*>(_state.InputHwnd));
@@ -524,9 +513,6 @@ bool RemoveWindowSubclass(bool preserveLostChain)
                      GetLastError());
             return false;
         }
-
-        // Restored, nothing chains through us for it anymore
-        _state.OriginalWndProcs.erase(_state.InputHwnd);
     }
     else
     {
@@ -561,9 +547,9 @@ bool IsInputWindow(HWND hwnd)
 
 bool IsTargetWindow(HWND hwnd)
 {
-    // Historical name retained for the message-processing code. The only HWNDs
-    // that should be consumed by OptiInput are input HWNDs in the current
-    // process, not a foreign-process game TargetHwnd.
+                                                                               
+                                                                          
+                                                      
     return IsInputWindow(hwnd);
 }
 
@@ -612,4 +598,4 @@ void UpdateFocusState(HWND targetHwnd)
                         foregroundThreadId);
 }
 
-} // namespace OptiInput
+}                       

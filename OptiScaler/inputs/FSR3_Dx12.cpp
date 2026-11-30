@@ -1,13 +1,11 @@
 #include "pch.h"
 #include "FSR3_Dx12.h"
-#include "NVNGX_DLSS.h"
 
 #include "Config.h"
 #include "Util.h"
 
 #include "resource.h"
 #include "NVNGX_Parameter.h"
-#include <proxies/Nvngx_Proxy.h>
 
 #include <proxies/KernelBase_Proxy.h>
 
@@ -17,7 +15,7 @@
 #include "fsr3/ffx_fsr3upscaler.h"
 #include "fsr3/dx12/ffx_dx12.h"
 
-// FSR3
+       
 typedef Fsr3::FfxErrorCode (*PFN_ffxFsr3UpscalerContextCreate)(
     Fsr3::FfxFsr3UpscalerContext* pContext, const Fsr3::FfxFsr3UpscalerContextDescription* pContextDescription);
 typedef Fsr3::FfxErrorCode (*PFN_ffxFsr3UpscalerContextDispatch)(
@@ -28,7 +26,7 @@ typedef Fsr3::FfxErrorCode (*PFN_ffxFsr3UpscalerGetRenderResolutionFromQualityMo
     uint32_t* pRenderWidth, uint32_t* pRenderHeight, uint32_t displayWidth, uint32_t displayHeight,
     Fsr3::FfxFsr3UpscalerQualityMode qualityMode);
 
-// DX12
+       
 typedef Fsr3::FfxErrorCode (*PFN_ffxFSR3GetInterfaceDX12)(Fsr3::FfxInterface* backendInterface, Fsr3::FfxDevice device,
                                                           void* scratchBuffer, size_t scratchBufferSize,
                                                           uint32_t maxContexts);
@@ -49,10 +47,8 @@ static PFN_ffxFSR3GetInterfaceDX12 o_ffxFSR3GetInterfaceDX12 = nullptr;
 static std::unordered_map<Fsr3::FfxFsr3UpscalerContext*, Fsr3::FfxFsr3UpscalerContextDescription> _initParams;
 static std::unordered_map<Fsr3::FfxFsr3UpscalerContext*, NVSDK_NGX_Parameter*> _nvParams;
 static std::unordered_map<Fsr3::FfxFsr3UpscalerContext*, NVSDK_NGX_Handle*> _contexts;
-static std::atomic<ID3D12Device*> _d3d12Device { nullptr };
-// Device this input initialised NGX with, cleared on destroy as a new device can get its address
-static std::atomic<ID3D12Device*> _nvngxDevice { nullptr };
-static bool _nvngxInited = false;
+static ID3D12Device* _d3d12Device = nullptr;
+static bool _nvnxgInited = false;
 static bool _skipCreate = false;
 static bool _skipDispatch = false;
 static bool _skipDestroy = false;
@@ -128,7 +124,7 @@ static bool CreateDLSSContext(Fsr3::FfxFsr3UpscalerContext* handle,
 
     auto ratio = (float) initParams->displaySize.width / (float) pExecParams->renderSize.width;
 
-    if (ratio > 2.0)
+    if (ratio <= 3.0 && ratio > 2.0)
         params->Set(NVSDK_NGX_Parameter_PerfQualityValue, NVSDK_NGX_PerfQuality_Value_UltraPerformance);
     else if (ratio <= 2.0 && ratio > 1.7)
         params->Set(NVSDK_NGX_Parameter_PerfQualityValue, NVSDK_NGX_PerfQuality_Value_MaxPerf);
@@ -165,7 +161,7 @@ static std::optional<float> GetQualityOverrideRatioFfx(const Fsr3::FfxFsr3Upscal
     }
 
     if (!Config::Instance()->QualityRatioOverrideEnabled.value_or_default())
-        return output; // override not enabled
+        return output;                        
 
     switch (input)
     {
@@ -213,7 +209,7 @@ struct dummyDevice
     size_t dummy1[32];
 };
 
-// FSR3 Upscaler
+                
 static Fsr3::FfxErrorCode ffxFsr3ContextCreate_Dx12(Fsr3::FfxFsr3UpscalerContext* pContext,
                                                     Fsr3::FfxFsr3UpscalerContextDescription* pContextDescription)
 {
@@ -237,23 +233,29 @@ static Fsr3::FfxErrorCode ffxFsr3ContextCreate_Dx12(Fsr3::FfxFsr3UpscalerContext
         }
     }
 
-    // check for d3d12 device
-    // to prevent crashes when game is using custom interface and
+                             
+                                                                 
     if (_d3d12Device == nullptr)
     {
         auto bDevice = (ID3D12Device*) pContextDescription->backendInterface.device;
 
-        if (state.IsD3D12Device(bDevice))
-            _d3d12Device = bDevice;
+        for (size_t i = 0; i < state.d3d12Devices.size(); i++)
+        {
+            if (state.d3d12Devices[i] == bDevice)
+            {
+                _d3d12Device = bDevice;
+                break;
+            }
+        }
     }
+
+                                                
+                                              
+    if (_d3d12Device == nullptr && state.d3d12Devices.size() > 0)
+        _d3d12Device = state.d3d12Devices[state.d3d12Devices.size() - 1];
 
     if (_d3d12Device == nullptr)
         _d3d12Device = state.currentD3D12Device;
-
-    // if still no device use latest created one
-    // Might fixed TLOU but FMF2 still crashes
-    if (_d3d12Device == nullptr)
-        _d3d12Device = state.LastD3D12Device();
 
     if (_d3d12Device == nullptr)
     {
@@ -261,21 +263,19 @@ static Fsr3::FfxErrorCode ffxFsr3ContextCreate_Dx12(Fsr3::FfxFsr3UpscalerContext
         return ccResult;
     }
 
-    // Re-initialise NGX when the device this input initialised it with was replaced
-    if (!state.nvngxDx12Inited || (_nvngxInited && _nvngxDevice.load() != _d3d12Device))
+    if (!state.nvngxDx12Inited)
     {
         NVSDK_NGX_FeatureCommonInfo fcInfo {};
         auto exePath = Util::ExePath().remove_filename();
 
-        auto nvResult =
-            NVNGXDx12InputInit(OPTI_GUID, state.NVNGX_Engine, OPTI_VERSION, exePath.c_str(), _d3d12Device, &fcInfo,
-                               state.NVNGX_Version == 0 ? NVSDK_NGX_Version_API : state.NVNGX_Version);
+        auto nvResult = NVSDK_NGX_D3D12_Init_with_ProjectID(
+            OPTI_GUID, state.NVNGX_Engine, OPTI_VERSION, exePath.c_str(), _d3d12Device, &fcInfo,
+            state.NVNGX_Version == 0 ? NVSDK_NGX_Version_API : state.NVNGX_Version);
 
         if (nvResult != NVSDK_NGX_Result_Success)
             return Fsr3::FFX_ERROR_BACKEND_API_ERROR;
 
-        _nvngxDevice = _d3d12Device.load();
-        _nvngxInited = true;
+        _nvnxgInited = true;
     }
 
     NVSDK_NGX_Parameter* params = nullptr;
@@ -300,7 +300,7 @@ static Fsr3::FfxErrorCode ffxFsr3ContextCreate_Dx12(Fsr3::FfxFsr3UpscalerContext
 static Fsr3::FfxErrorCode ffxFsr3ContextDispatch_Dx12(Fsr3::FfxFsr3UpscalerContext* pContext,
                                                       Fsr3::FfxFsr3UpscalerDispatchDescription* pDispatchDescription)
 {
-    // Skip OptiScaler stuff
+                            
     if (!Config::Instance()->UseFsr3Inputs.value_or_default())
     {
         _skipDispatch = true;
@@ -309,7 +309,7 @@ static Fsr3::FfxErrorCode ffxFsr3ContextDispatch_Dx12(Fsr3::FfxFsr3UpscalerConte
         return result;
     }
 
-    if (_d3d12Device == nullptr || !_nvParams.contains(pContext))
+    if (_d3d12Device == nullptr)
     {
         _skipDispatch = true;
         auto result = o_ffxFsr3UpscalerContextDispatch_Dx12(pContext, pDispatchDescription);
@@ -320,9 +320,9 @@ static Fsr3::FfxErrorCode ffxFsr3ContextDispatch_Dx12(Fsr3::FfxFsr3UpscalerConte
     if (pDispatchDescription == nullptr || pContext == nullptr || pDispatchDescription->commandList == nullptr)
         return Fsr3::FFX_ERROR_BACKEND_API_ERROR;
 
-    // If not in contexts list create and add context
-    if (!_contexts.contains(pContext) &&
-        (!_initParams.contains(pContext) || !CreateDLSSContext(pContext, pDispatchDescription)))
+                                                     
+    if (!_contexts.contains(pContext) && _initParams.contains(pContext) &&
+        !CreateDLSSContext(pContext, pDispatchDescription))
         return Fsr3::FFX_ERROR_INVALID_ARGUMENT;
 
     NVSDK_NGX_Parameter* params = _nvParams[pContext];
@@ -400,11 +400,7 @@ static Fsr3::FfxErrorCode ffxFsr3ContextDestroy_Dx12(Fsr3::FfxFsr3UpscalerContex
         NVSDK_NGX_D3D12_ReleaseFeature(_contexts[pContext]);
 
     _contexts.erase(pContext);
-    if (auto it = _nvParams.find(pContext); it != _nvParams.end())
-    {
-        TryDestroyNGXParameters(it->second, NVNGXProxy::D3D12_DestroyParameters());
-        _nvParams.erase(it);
-    }
+    _nvParams.erase(pContext);
     _initParams.erase(pContext);
 
     _skipDestroy = true;
@@ -441,23 +437,29 @@ ffxFsr3ContextCreate_Pattern_Dx12(Fsr3::FfxFsr3UpscalerContext* pContext,
         }
     }
 
-    // check for d3d12 device
-    // to prevent crashes when game is using custom interface and
+                             
+                                                                 
     if (_d3d12Device == nullptr)
     {
         auto bDevice = (ID3D12Device*) pContextDescription->backendInterface.device;
 
-        if (state.IsD3D12Device(bDevice))
-            _d3d12Device = bDevice;
+        for (size_t i = 0; i < state.d3d12Devices.size(); i++)
+        {
+            if (state.d3d12Devices[i] == bDevice)
+            {
+                _d3d12Device = bDevice;
+                break;
+            }
+        }
     }
+
+                                                
+                                              
+    if (_d3d12Device == nullptr && state.d3d12Devices.size() > 0)
+        _d3d12Device = state.d3d12Devices[state.d3d12Devices.size() - 1];
 
     if (_d3d12Device == nullptr)
         _d3d12Device = state.currentD3D12Device;
-
-    // if still no device use latest created one
-    // Might fixed TLOU but FMF2 still crashes
-    if (_d3d12Device == nullptr)
-        _d3d12Device = state.LastD3D12Device();
 
     if (_d3d12Device == nullptr)
     {
@@ -465,22 +467,20 @@ ffxFsr3ContextCreate_Pattern_Dx12(Fsr3::FfxFsr3UpscalerContext* pContext,
         return ccResult;
     }
 
-    // Re-initialise NGX when the device this input initialised it with was replaced
-    if (!state.nvngxDx12Inited || (_nvngxInited && _nvngxDevice.load() != _d3d12Device))
+    if (!state.nvngxDx12Inited)
     {
         NVSDK_NGX_FeatureCommonInfo fcInfo {};
 
         auto exePath = Util::ExePath().remove_filename();
 
-        auto nvResult =
-            NVNGXDx12InputInit(OPTI_GUID, state.NVNGX_Engine, OPTI_VERSION, exePath.c_str(), _d3d12Device, &fcInfo,
-                               state.NVNGX_Version == 0 ? NVSDK_NGX_Version_API : state.NVNGX_Version);
+        auto nvResult = NVSDK_NGX_D3D12_Init_with_ProjectID(
+            OPTI_GUID, state.NVNGX_Engine, OPTI_VERSION, exePath.c_str(), _d3d12Device, &fcInfo,
+            state.NVNGX_Version == 0 ? NVSDK_NGX_Version_API : state.NVNGX_Version);
 
         if (nvResult != NVSDK_NGX_Result_Success)
             return Fsr3::FFX_ERROR_BACKEND_API_ERROR;
 
-        _nvngxDevice = _d3d12Device.load();
-        _nvngxInited = true;
+        _nvnxgInited = true;
     }
 
     NVSDK_NGX_Parameter* params = nullptr;
@@ -506,19 +506,19 @@ static Fsr3::FfxErrorCode
 ffxFsr3ContextDispatch_Pattern_Dx12(Fsr3::FfxFsr3UpscalerContext* pContext,
                                     Fsr3::FfxFsr3UpscalerDispatchDescription* pDispatchDescription)
 {
-    // Skip OptiScaler stuff
+                            
     if (!Config::Instance()->UseFsr3Inputs.value_or_default() || _skipDispatch)
-        return o_ffxFsr3UpscalerContextDispatch_Pattern_Dx12(pContext, pDispatchDescription);
+        return o_ffxFsr3UpscalerContextDispatch_Dx12(pContext, pDispatchDescription);
 
-    if (_d3d12Device == nullptr || !_nvParams.contains(pContext))
-        return o_ffxFsr3UpscalerContextDispatch_Pattern_Dx12(pContext, pDispatchDescription);
+    if (_d3d12Device == nullptr)
+        return o_ffxFsr3UpscalerContextDispatch_Dx12(pContext, pDispatchDescription);
 
     if (pDispatchDescription == nullptr || pContext == nullptr || pDispatchDescription->commandList == nullptr)
         return Fsr3::FFX_ERROR_BACKEND_API_ERROR;
 
-    // If not in contexts list create and add context
-    if (!_contexts.contains(pContext) &&
-        (!_initParams.contains(pContext) || !CreateDLSSContext(pContext, pDispatchDescription)))
+                                                     
+    if (!_contexts.contains(pContext) && _initParams.contains(pContext) &&
+        !CreateDLSSContext(pContext, pDispatchDescription))
         return Fsr3::FFX_ERROR_INVALID_ARGUMENT;
 
     NVSDK_NGX_Parameter* params = _nvParams[pContext];
@@ -596,14 +596,10 @@ static Fsr3::FfxErrorCode ffxFsr3ContextDestroy_Pattern_Dx12(Fsr3::FfxFsr3Upscal
         NVSDK_NGX_D3D12_ReleaseFeature(_contexts[pContext]);
 
     _contexts.erase(pContext);
-    if (auto it = _nvParams.find(pContext); it != _nvParams.end())
-    {
-        TryDestroyNGXParameters(it->second, NVNGXProxy::D3D12_DestroyParameters());
-        _nvParams.erase(it);
-    }
+    _nvParams.erase(pContext);
     _initParams.erase(pContext);
 
-    auto cdResult = o_ffxFsr3UpscalerContextDestroy_Pattern_Dx12(pContext);
+    auto cdResult = o_ffxFsr3UpscalerContextDestroy_Dx12(pContext);
     LOG_INFO("result: {:X}", (UINT) cdResult);
 
     return Fsr3::FFX_OK;
@@ -654,15 +650,6 @@ static Fsr3::FfxErrorCode hk_ffxFsr3GetInterfaceDX12(Fsr3::FfxInterface* backend
     _d3d12Device = (ID3D12Device*) device;
     auto result = o_ffxFSR3GetInterfaceDX12(backendInterface, device, scratchBuffer, scratchBufferSize, maxContexts);
     return result;
-}
-
-void FSR3Dx12DeviceDestroyed(IUnknown* device)
-{
-    ID3D12Device* expected = (ID3D12Device*) device;
-    _d3d12Device.compare_exchange_strong(expected, nullptr);
-
-    expected = (ID3D12Device*) device;
-    _nvngxDevice.compare_exchange_strong(expected, nullptr);
 }
 
 void HookFSR3ExeInputs()
@@ -735,14 +722,14 @@ void HookFSR3ExeInputs()
 
     if (Config::Instance()->Fsr3Pattern.value_or_default())
     {
-        // Create
+                 
         LOG_DEBUG("Checking createPattern");
         std::string_view createPattern(
             "48 ? ? ? ? 57 48 83 EC 20 48 8B DA 41 B8 ? ? ? ? 33 D2 48 8B F9 E8 ? ? ? ? 48 85 FF 74 ? 48 85 DB");
         o_ffxFsr3UpscalerContextCreate_Pattern_Dx12 =
             (PFN_ffxFsr3UpscalerContextCreate) scanner::GetAddress(exeModule, createPattern, 0);
 
-        // RDR1 have duplicate methods and first found one is not used
+                                                                      
         if (o_ffxFsr3UpscalerContextCreate_Pattern_Dx12 != nullptr &&
             State::Instance().gameQuirks & GameQuirk::SkipFsr3Method)
             o_ffxFsr3UpscalerContextCreate_Pattern_Dx12 = (PFN_ffxFsr3UpscalerContextCreate) scanner::GetAddress(
@@ -751,13 +738,13 @@ void HookFSR3ExeInputs()
         if (o_ffxFsr3UpscalerContextCreate_Pattern_Dx12 != nullptr)
             DetourAttach(&(PVOID&) o_ffxFsr3UpscalerContextCreate_Pattern_Dx12, ffxFsr3ContextCreate_Pattern_Dx12);
 
-        // Destroy
+                  
         LOG_DEBUG("Checking destroyPattern");
         std::string_view destroyPattern(
             "40 ? ? ? ? 20 48 8B D9 48 85 C9 75 ? B8 ? ? ? ? 48 83 C4 20 5B C3 44 8B 81 ? ? ? ? 48 8D 91 ? ? ? ? 48 ? "
             "? ? ? 48 83 C1 18 48 ? ? ? ? 48 ? ? ? ? E8 ? ? ? ? 44 8B 83");
 
-        // RDR1 have duplicate methods and first found one is not used
+                                                                      
         if (State::Instance().gameQuirks & GameQuirk::SkipFsr3Method &&
             o_ffxFsr3UpscalerContextCreate_Pattern_Dx12 != nullptr)
             o_ffxFsr3UpscalerContextDestroy_Pattern_Dx12 = (PFN_ffxFsr3UpscalerContextDestroy) scanner::GetAddress(
@@ -772,12 +759,12 @@ void HookFSR3ExeInputs()
         LOG_DEBUG("ffxFsr3UpscalerContextDestroy_Pattern_Dx12: {:X}",
                   (size_t) o_ffxFsr3UpscalerContextDestroy_Pattern_Dx12);
 
-        // Dispatch
+                   
         LOG_DEBUG("Checking dispatchPattern");
         std::string_view dispatchPattern("48 85 C9 74 36 48 85 D2 74 31 8B 41 04 39 82 ? ? ? ? 77 20 8B 41 08 39 82 ? "
                                          "? ? ? 77 15 48 83 B9 ? ? ? ? ? 75 06 B8 ? ? ? ? C3");
 
-        // RDR1 have duplicate methods and first found one is not used
+                                                                      
         if (State::Instance().gameQuirks & GameQuirk::SkipFsr3Method &&
             o_ffxFsr3UpscalerContextCreate_Pattern_Dx12 != nullptr)
             o_ffxFsr3UpscalerContextDispatch_Pattern_Dx12 = (PFN_ffxFsr3UpscalerContextDispatch) scanner::GetAddress(
@@ -792,12 +779,12 @@ void HookFSR3ExeInputs()
         LOG_DEBUG("ffxFsr3UpscalerContextDispatch_Pattern_Dx12: {:X}",
                   (size_t) o_ffxFsr3UpscalerContextDispatch_Pattern_Dx12);
 
-        // Ratio from quality
+                             
         LOG_DEBUG("Checking dispatchPattern");
         std::string_view rfqPattern(
             "85 C9 74 3C 83 E9 01 74 2E 83 E9 01 74 20 83 E9 01 74 12 83 F9 01 74 04 0F 57 C0 C3");
 
-        // RDR1 have duplicate methods and first found one is not used
+                                                                      
         o_ffxFsr3UpscalerGetUpscaleRatioFromQualityMode_Pattern_Dx12 =
             (PFN_ffxFsr3UpscalerGetUpscaleRatioFromQualityMode) scanner::GetAddress(exeModule, rfqPattern, 0);
 
@@ -809,16 +796,16 @@ void HookFSR3ExeInputs()
                   (size_t) o_ffxFsr3UpscalerGetUpscaleRatioFromQualityMode_Pattern_Dx12);
     }
 
-    // if (o_ffxFSR3GetInterfaceDX12 == nullptr)
-    //{
-    //     o_ffxFSR3GetInterfaceDX12 = (PFN_ffxFSR3GetInterfaceDX12)DetourFindFunction(exeModule,
-    //     "ffxGetInterfaceDX12");
+                                                
+       
+                                                                                                 
+                                  
 
-    //    if (o_ffxFSR3GetInterfaceDX12 != nullptr)
-    //        DetourAttach(&(PVOID&)o_ffxFSR3GetInterfaceDX12, hk_ffxFsr3GetInterfaceDX12);
+                                                   
+                                                                                           
 
-    //    LOG_DEBUG("ffxGetInterfaceDX12: {:X}", (size_t)o_ffxFSR3GetInterfaceDX12);
-    //}
+                                                                                    
+       
 
     auto detourResult = DetourTransactionCommit();
     if (detourResult != NO_ERROR)
@@ -837,8 +824,8 @@ void HookFSR3ExeInputs()
     }
     else
     {
-        if (o_ffxFsr3UpscalerContextCreate_Dx12 != nullptr || o_ffxFsr3UpscalerContextCreate_Pattern_Dx12 != nullptr)
-            State::Instance().fsrHooks = true;
+        State::Instance().fsrHooks =
+            o_ffxFsr3UpscalerContextCreate_Dx12 != nullptr || o_ffxFsr3UpscalerContextCreate_Pattern_Dx12 != nullptr;
     }
 }
 
@@ -851,7 +838,7 @@ void HookFSR3Inputs(HMODULE module)
         DetourTransactionBegin();
         DetourUpdateThread(GetCurrentThread());
 
-        if (o_ffxFsr3UpscalerContextCreate_Dx12 == nullptr)
+        if (o_ffxFSR3GetInterfaceDX12 == nullptr)
         {
             o_ffxFsr3UpscalerContextCreate_Dx12 = (PFN_ffxFsr3UpscalerContextCreate) KernelBaseProxy::GetProcAddress_()(
                 module, "ffxFsr3UpscalerContextCreate");
@@ -927,8 +914,7 @@ void HookFSR3Inputs(HMODULE module)
         }
         else
         {
-            if (o_ffxFsr3UpscalerContextCreate_Dx12 != nullptr)
-                State::Instance().fsrHooks = true;
+            State::Instance().fsrHooks = o_ffxFsr3UpscalerContextCreate_Dx12 != nullptr;
         }
     }
 }

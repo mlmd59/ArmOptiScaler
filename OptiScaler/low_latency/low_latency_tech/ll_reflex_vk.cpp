@@ -28,7 +28,7 @@ bool ReflexVk::init(IUnknown* pDevice)
     if (o_WaitSemaphores == nullptr || o_DestroySemaphore == nullptr)
         return false;
 
-    // The driver signals it when the sleep ends
+                                                
     VkSemaphoreTypeCreateInfo timelineInfo {};
     timelineInfo.sType = VK_STRUCTURE_TYPE_SEMAPHORE_TYPE_CREATE_INFO;
     timelineInfo.semaphoreType = VK_SEMAPHORE_TYPE_TIMELINE;
@@ -52,7 +52,7 @@ bool ReflexVk::init(IUnknown* pDevice)
 
 void ReflexVk::deinit()
 {
-    // Leave the swapchain without low latency for the next output
+                                                                  
     if (auto current = swapchain(); current != VK_NULL_HANDLE && applied_swapchain == current)
     {
         VkLatencySleepModeInfoNV info {};
@@ -104,7 +104,7 @@ void ReflexVk::apply_sleep_mode(VkSwapchainKHR swapchain)
 
 void ReflexVk::get_sleep_status(SleepParams* sleep_params)
 {
-    // VK_NV_low_latency2 has no sleep status
+                                             
     sleep_params->low_latency_enabled = is_enabled();
     sleep_params->fullscreen_vrr = true;
     sleep_params->control_panel_vsync_override = false;
@@ -112,7 +112,7 @@ void ReflexVk::get_sleep_status(SleepParams* sleep_params)
 
 void ReflexVk::set_sleep_mode(SleepMode* sleep_mode)
 {
-    // Some games set the same sleep mode every frame
+                                                     
     if (sleep_mode_known && is_enabled() == applied_enabled && *sleep_mode == this->sleep_mode)
         return;
 
@@ -131,11 +131,11 @@ void ReflexVk::sleep(std::optional<uint32_t> frame_id)
     if (current == VK_NULL_HANDLE)
         return;
 
-    // A new swapchain starts without the sleep mode, Force State in the menu can change at any time
+                                                                                                    
     if (current != applied_swapchain || (sleep_mode_known && is_enabled() != applied_enabled))
         apply_sleep_mode(current);
 
-    // Without a sleep mode the driver might never signal
+                                                         
     if (current != applied_swapchain)
         return;
 
@@ -153,7 +153,7 @@ void ReflexVk::sleep(std::optional<uint32_t> frame_id)
     waitInfo.pSemaphores = &semaphore;
     waitInfo.pValues = &info.value;
 
-    // A frame never waits a second, more is a driver that won't signal
+                                                                       
     if (auto result = o_WaitSemaphores(device, &waitInfo, 1'000'000'000); result != VK_SUCCESS)
         LOG_WARN("Reflex Vulkan sleep wait: {}", (int) result);
 }
@@ -176,7 +176,7 @@ void ReflexVk::set_marker(IUnknown* pDevice, const MarkerParams& marker_params)
 
 void ReflexVk::set_async_marker(IUnknown* pCommandQueue, const MarkerParams& marker_params)
 {
-    // Out of band markers are ordinary markers in VK_NV_low_latency2
+                                                                     
     set_marker(nullptr, marker_params);
 }
 

@@ -11,7 +11,7 @@ class DescriptorSetManager
     VkDescriptorPool _pool = VK_NULL_HANDLE;
     VkDescriptorSet _set = VK_NULL_HANDLE;
 
-    // Use deque to ensure pointers remain valid when adding new elements
+                                                                         
     std::deque<VkDescriptorBufferInfo> _bufferInfos;
     std::deque<VkDescriptorImageInfo> _imageInfos;
     std::vector<VkWriteDescriptorSet> _writes;
@@ -28,8 +28,8 @@ class DescriptorSetManager
 
         std::vector<VkDescriptorPoolSize> poolSizes;
 
-        // We allocate enough pool sizes for potential types mapping to SRV/UAV/CBV
-        // SRV can be Sampled Image, Texture Buffer, Uniform Texel Buffer, or Storage Buffer (Read Only)
+                                                                                   
+                                                                                                        
         if (numSrv > 0)
         {
             poolSizes.push_back({ VK_DESCRIPTOR_TYPE_SAMPLED_IMAGE, numSrv });
@@ -37,7 +37,7 @@ class DescriptorSetManager
             poolSizes.push_back({ VK_DESCRIPTOR_TYPE_STORAGE_BUFFER, numSrv });
         }
 
-        // UAV can be Storage Image, Storage Texel Buffer, Storage Buffer
+                                                                         
         if (numUav > 0)
         {
             poolSizes.push_back({ VK_DESCRIPTOR_TYPE_STORAGE_IMAGE, numUav });
@@ -45,7 +45,7 @@ class DescriptorSetManager
             poolSizes.push_back({ VK_DESCRIPTOR_TYPE_STORAGE_BUFFER, numUav });
         }
 
-        // CBV is Uniform Buffer
+                                
         if (numCbv > 0)
         {
             poolSizes.push_back({ VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER, numCbv });

@@ -6,17 +6,16 @@
 #include <hudfix/Hudfix_Dx11.h>
 #include <menu/menu_overlay_dx.h>
 
-#include <misc/DeferredRelease.h>
 #include <magic_enum.hpp>
 
 void Reprojection_Dx12::ReleaseObjects()
 {
     for (size_t i = 0; i < BUFFER_COUNT; i++)
     {
-        DeferredRelease::Release(_uiCommandAllocator[i]);
-        DeferredRelease::Release(_uiCommandList[i]);
-        DeferredRelease::Release(_scCommandAllocator[i]);
-        DeferredRelease::Release(_scCommandList[i]);
+        SAFE_RELEASE(_uiCommandAllocator[i]);
+        SAFE_RELEASE(_uiCommandList[i]);
+        SAFE_RELEASE(_scCommandAllocator[i]);
+        SAFE_RELEASE(_scCommandList[i]);
 
         _scCommandListResetted[i] = false;
         _scAllocatorFenceValues[i] = 0;
@@ -24,8 +23,6 @@ void Reprojection_Dx12::ReleaseObjects()
         _uiCommandListResetted[i] = false;
         _uiAllocatorFenceValues[i] = 0;
     }
-
-    ReleaseFences();
 
     _renderUI.reset();
     _hudlessCompare.reset();
@@ -49,7 +46,7 @@ void Reprojection_Dx12::CreateObjects(ID3D12Device* InDevice)
         _uiCommandListResetted[i] = false;
         _uiAllocatorFenceValues[i] = 0;
 
-        // UI Command List setup
+                                
         InDevice->CreateCommandAllocator(D3D12_COMMAND_LIST_TYPE_DIRECT, IID_PPV_ARGS(&_uiCommandAllocator[i]));
         _uiCommandAllocator[i]->SetName(std::format(L"_uiCommandAllocator[{}]", i).c_str());
 
@@ -64,7 +61,7 @@ void Reprojection_Dx12::CreateObjects(ID3D12Device* InDevice)
             _uiFenceEvent = CreateEvent(nullptr, FALSE, FALSE, nullptr);
         }
 
-        // Swapchain Command List setup
+                                       
         InDevice->CreateCommandAllocator(D3D12_COMMAND_LIST_TYPE_DIRECT, IID_PPV_ARGS(&_scCommandAllocator[i]));
         _scCommandAllocator[i]->SetName(std::format(L"_scCommandAllocator[{}]", i).c_str());
 
@@ -87,10 +84,10 @@ bool Reprojection_Dx12::CreateSwapchainInternal(IDXGIFactory* factory, ID3D12Com
     IDXGISwapChain* realSwapchain {};
     auto result = factory->CreateSwapChain(cmdQueue, desc, &realSwapchain);
 
-    if (SUCCEEDED(result) && swapChain)
+    if (result == S_OK && swapChain)
     {
         auto reprojectionSwapchain =
-            new ReprojectionDXGISwapChain(realSwapchain, cmdQueue, desc->OutputWindow, 0, false);
+            new ReprojectionDXGISwapChain(realSwapchain, _device, desc->OutputWindow, 0, false);
 
         *swapChain = reprojectionSwapchain;
 
@@ -116,9 +113,9 @@ bool Reprojection_Dx12::CreateSwapchain1Internal(IDXGIFactory* factory, ID3D12Co
     auto result = factory2->CreateSwapChainForHwnd(cmdQueue, hwnd, desc, pFullscreenDesc, nullptr, &realSwapchain1);
     factory2->Release();
 
-    if (SUCCEEDED(result) && swapChain)
+    if (result == S_OK && swapChain)
     {
-        auto reprojectionSwapchain1 = new ReprojectionDXGISwapChain(realSwapchain1, cmdQueue, hwnd, 0, false);
+        auto reprojectionSwapchain1 = new ReprojectionDXGISwapChain(realSwapchain1, _device, hwnd, 0, false);
 
         *swapChain = reprojectionSwapchain1;
 
@@ -210,10 +207,10 @@ void Reprojection_Dx12::EvaluateState(ID3D12Device* device, FG_Constants& fgCons
         Hudfix_Dx12::ResetCounters();
         Hudfix_Dx11::ResetCounters();
 
-        // Pause for 10 frames
+                              
         UpdateTarget();
 
-        // Release FG mutex
+                           
         if (Mutex.getOwner() == 2)
             Mutex.unlockThis(2);
     }
@@ -221,7 +218,7 @@ void Reprojection_Dx12::EvaluateState(ID3D12Device* device, FG_Constants& fgCons
 
 std::optional<double> Reprojection_Dx12::ReadGpuTime(void* commandQueue)
 {
-    // In the future we might not be able to use this provided commandQueue
+                                                                           
     if (_reproject && _reproject->IsInit() && commandQueue)
     {
         return _reproject->ReadGpuTime((ID3D12CommandQueue*) commandQueue);
@@ -241,7 +238,7 @@ bool Reprojection_Dx12::Present()
 
     _reprojectionActive = IsActive();
 
-    // 1. Dispatch custom UI and Hudless shaders
+                                                
     if (Config::Instance()->FGDrawUIOverFG.value_or_default())
     {
         auto ui = GetResource(FG_ResourceType::UIColor, fIndex);
@@ -261,13 +258,13 @@ bool Reprojection_Dx12::Present()
         }
     }
 
-    // if (_reproject && _reproject->IsInit() && _gameCommandQueue)
-    //{
-    //     if (auto result = _reproject->ReadGpuTime(_gameCommandQueue))
-    //     {
-    //         LOG_DEBUG("Reprojection GPU time: {} ms", result.value());
-    //     }
-    // }
+                                                                   
+       
+                                                                        
+            
+                                                                         
+            
+        
 
     if (IsActive() && !IsPaused())
     {
@@ -304,7 +301,7 @@ bool Reprojection_Dx12::Present()
                     data.mvWidth = (uint32_t) velocity->width;
                     data.mvHeight = velocity->height;
 
-                    // Not every input provides the size
+                                                        
                     if (velocityResource && (data.mvWidth == 0 || data.mvHeight == 0))
                     {
                         auto mvDesc = velocityResource->GetDesc();
@@ -323,7 +320,7 @@ bool Reprojection_Dx12::Present()
         }
     }
 
-    // 2. Execute the populated command lists
+                                             
     if (_uiCommandListResetted[fIndex])
     {
         if (_uiCommandList[fIndex]->Close() == S_OK)
@@ -333,10 +330,16 @@ bool Reprojection_Dx12::Present()
         _uiCommandListResetted[fIndex] = false;
     }
 
-    SubmitSCCommandList(fIndex);
+    if (_scCommandListResetted[fIndex])
+    {
+        if (_scCommandList[fIndex]->Close() == S_OK)
+            _gameCommandQueue->ExecuteCommandLists(1, (ID3D12CommandList**) &_scCommandList[fIndex]);
 
-    // Returning false usually means "I didn't present, the caller still needs to call original Present",
-    // which aligns with standard pass-through logic if you are purely injecting shaders before Present.
+        _scCommandListResetted[fIndex] = false;
+    }
+
+                                                                                                         
+                                                                                                        
     return false;
 }
 
@@ -355,7 +358,7 @@ bool Reprojection_Dx12::SetResource(Dx12Resource* inputResource)
         if (Config::Instance()->FGDisableHudless.value_or_default())
             return false;
 
-        // Making a copy if it's just valid now to be able to use it later
+                                                                          
         if (IsActive() && inputResource->validity == FG_ResourceValidity::ValidNow)
             inputResource->validity = FG_ResourceValidity::ValidButMakeCopy;
 
@@ -372,7 +375,7 @@ bool Reprojection_Dx12::SetResource(Dx12Resource* inputResource)
     }
     else if (type == FG_ResourceType::Depth || type == FG_ResourceType::Velocity)
     {
-        // Making a copy if it's just valid now to be able to use it later
+                                                                          
         if (IsActive() && inputResource->validity == FG_ResourceValidity::ValidNow)
             inputResource->validity = FG_ResourceValidity::ValidButMakeCopy;
     }
@@ -388,10 +391,6 @@ bool Reprojection_Dx12::SetResource(Dx12Resource* inputResource)
     fResource->left = inputResource->left;
     fResource->width = inputResource->width;
     fResource->height = inputResource->height;
-
-    // A new resource for the slot, its old copy is stale. A re-tag passes the slot itself
-    if (inputResource != fResource)
-        fResource->copy = nullptr;
 
     if (inputResource->cmdList != nullptr && fResource->validity == FG_ResourceValidity::ValidButMakeCopy)
     {

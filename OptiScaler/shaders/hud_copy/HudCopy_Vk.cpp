@@ -21,7 +21,7 @@ HudCopy_Vk::HudCopy_Vk(std::string InName, VkDevice InDevice, VkPhysicalDevice I
 
     LOG_DEBUG("{0} start!", _name);
 
-    // Setup descriptor layouts (0: Params, 1: Hudless, 2: PresentCopy, 3: PresentOut)
+                                                                                      
     CreateSampler(VK_FILTER_NEAREST, VK_SAMPLER_ADDRESS_MODE_CLAMP_TO_EDGE);
     CreateConstantBuffer(InParamsSize);
 
@@ -102,9 +102,12 @@ bool HudCopy_Vk::DispatchShader(VkCommandBuffer InCmdList, const VkImageInfo& In
     SetImageLayout(InCmdList, InHudlessInfo.Image, HudlessState, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL,
                    InHudlessInfo.SubresourceRange);
 
+    if (_mappedConstantBuffer)
+        memcpy(_mappedConstantBuffer, InParams, InParamsSize);
+
     VkDescriptorSet descriptorSet = _descriptorSets[_currentSetIndex];
 
-    const auto bufferInfo = WriteConstants(InParams, InParamsSize);
+    VkDescriptorBufferInfo bufferInfo { _constantBuffer, 0, InParamsSize };
     VkDescriptorImageInfo hudlessInfo { _textureSampler, InHudlessInfo.ImageView,
                                         VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL };
     VkDescriptorImageInfo presentInfo { _textureSampler, InPresentInfo.ImageView,
@@ -125,7 +128,7 @@ bool HudCopy_Vk::DispatchShader(VkCommandBuffer InCmdList, const VkImageInfo& In
     vkUpdateDescriptorSets(_device, static_cast<uint32_t>(descriptorWritesBuffer.size()), descriptorWritesBuffer.data(),
                            0, nullptr);
 
-    // Bind & Dispatch
+                      
     vkCmdBindPipeline(InCmdList, VK_PIPELINE_BIND_POINT_COMPUTE, _pipeline);
     vkCmdBindDescriptorSets(InCmdList, VK_PIPELINE_BIND_POINT_COMPUTE, _pipelineLayout, 0, 1, &descriptorSet, 0,
                             nullptr);
@@ -134,7 +137,7 @@ bool HudCopy_Vk::DispatchShader(VkCommandBuffer InCmdList, const VkImageInfo& In
     uint32_t dispatchHeight = (InPresentInfo.Height + InNumThreadsY - 1) / InNumThreadsY;
     vkCmdDispatch(InCmdList, dispatchWidth, dispatchHeight, 1);
 
-    // 3. Transition and copy the internal computed target back to 'present'
+                                                                            
     SetImageLayout(InCmdList, _intermediateImage, VK_IMAGE_LAYOUT_GENERAL, VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL,
                    copySubresourceRange);
     SetImageLayout(InCmdList, InPresentInfo.Image, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL,
@@ -143,7 +146,7 @@ bool HudCopy_Vk::DispatchShader(VkCommandBuffer InCmdList, const VkImageInfo& In
     vkCmdCopyImage(InCmdList, _intermediateImage, VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL, InPresentInfo.Image,
                    VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, 1, &copyRegion);
 
-    // 4. Restore original resource states
+                                          
     SetImageLayout(InCmdList, InPresentInfo.Image, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, PresentState,
                    copySubresourceRange);
     SetImageLayout(InCmdList, InHudlessInfo.Image, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL, HudlessState,

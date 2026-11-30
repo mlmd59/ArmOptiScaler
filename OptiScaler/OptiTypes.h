@@ -1,21 +1,21 @@
 #pragma once
 #include <string>
 
-/**
- * @brief Common strings and identifiers used internally by OptiScaler
- */
+   
+                                                                      
+   
 namespace OptiKeys
 {
 using CString = const char[];
 
-// Application name provided to upscalers
+                                         
 inline constexpr CString ProjectID = "OptiScaler";
 
-// ID code used for the Vulkan input provider
+                                             
 inline constexpr CString VkProvider = "OptiVk";
-// ID code used for the DX11 input provider
+                                           
 inline constexpr CString Dx11Provider = "OptiDx11";
-// ID code used for the DX12 input provider
+                                           
 inline constexpr CString Dx12Provider = "OptiDx12";
 
 inline constexpr CString FSR_UpscaleWidth = "FSR.upscaleSize.width";
@@ -29,10 +29,7 @@ inline constexpr CString FSR_ViewSpaceToMetersFactor = "FSR.viewSpaceToMetersFac
 inline constexpr CString FSR_TransparencyAndComp = "FSR.transparencyAndComposition";
 inline constexpr CString FSR_Reactive = "FSR.reactive";
 
-// D3D12_RESOURCE_STATES the depth input is in, 0 when unknown
-inline constexpr CString DepthState = "OptiScaler.DepthState";
-
-} // namespace OptiKeys
+}                      
 
 template <typename T> struct EnumConfig;
 
@@ -47,29 +44,31 @@ typedef enum API
 enum class Upscaler
 {
 
-    XeSS, // "xess", used for the native XeSS upscaler backend
+    XeSS,                                                     
 
-    XeSS_on12, // "xess_12", DirectX 12 upscaler with an appropriate compatibility layer
+    XeSS_on12,                                                                          
 
-    FSR21, // "fsr21", used for the native FSR 2.1.x upscaler backend
+    FSR21,                                                           
 
-    FSR21_on12, // "fsr21_12", DirectX 12 upscaler with an appropriate compatibility layer
+    FSR21_on12,                                                                           
 
-    FSR22, // "fsr22", used for the native FSR 2.2.x upscaler backend
+    FSR22,                                                           
 
-    FSR22_on12, // "fsr22_12", DirectX 12 upscaler with an appropriate compatibility layer
+    FSR22_on12,                                                                           
 
-    FSR31, // "fsr31", native DX11 version of FSR 3.1
+    FSR31,                                           
 
-    FFX, // "ffx", used for the native FSR 2.3; 3.1; 4.x
+    FFX,                                                
 
-    FFX_on12, // "ffx_12", DirectX 12 upscaler with an appropriate compatibility layer
+    FFX_on12,                                                                         
 
-    DLSS, // "dlss", used for the DLSS upscaler backend
+    DLSS,                                              
 
-    DLSS_on12, // DX12 dlss using interops
+    DLSS_on12,                            
 
-    DLSSD, // "dlssd", used for the DLSS-D/Ray Reconstruction upscaler+denoiser backend
+    DLSSD,                                                                             
+
+    NSS,
 
     ASR, // "asr", Arm Accuracy Super Resolution, DX12 only
 
@@ -77,30 +76,7 @@ enum class Upscaler
 
     SGSR2, // "sgsr2", Snapdragon Game Super Resolution 2 (temporal), DX12 only
 
-    NSS, // "nss", Arm Neural Super Sampling (D3D12 DP4a port), DX12 only
-
     Reset
-};
-
-template <> struct EnumConfig<Upscaler>
-{
-    static constexpr auto default_value = Upscaler::Reset;
-
-    // CodeToEnum takes the first match by code and EnumToCode the first match by value, so the aliases below are only
-    // read and DLSSD is only written
-    static constexpr std::pair<Upscaler, std::string_view> mapping[] = {
-        { Upscaler::XeSS, "xess" },         { Upscaler::XeSS_on12, "xess_12" },
-        { Upscaler::FSR21, "fsr21" },       { Upscaler::FSR21_on12, "fsr21_12" },
-        { Upscaler::FSR22, "fsr22" },       { Upscaler::FSR22_on12, "fsr22_12" },
-        { Upscaler::FFX, "ffx" },           { Upscaler::FFX_on12, "ffx_12" },
-        { Upscaler::DLSS, "dlss" },         { Upscaler::DLSS_on12, "dlss_12" },
-        { Upscaler::ASR, "asr" },           { Upscaler::SGSR1, "sgsr1" },
-        { Upscaler::SGSR2, "sgsr2" },       { Upscaler::NSS, "nss" },
-        { Upscaler::FSR31, "fsr31" },       // DX11 only, CodeToUpscalerFfx reads it as FFX on DX12 and Vulkan
-        { Upscaler::DLSS, "dlssd" },        // Ray reconstruction is picked by RRUpscaler
-        { Upscaler::FFX_on12, "fsr31_12" }, // From before FSR 3.1 got renamed to FFX
-        { Upscaler::DLSSD, "dlssd" },
-    };
 };
 
 enum class ApiUpscalerInput
@@ -108,8 +84,6 @@ enum class ApiUpscalerInput
     DLSS_DX11,
     DLSS_DX12,
     DLSS_VK,
-    DLSSD_DX12,
-    DLSSD_VK,
     XeSS_DX11,
     XeSS_DX12,
     XeSS_VK,
@@ -127,21 +101,17 @@ enum class SharpenShader
 {
     RCAS,
     DepthAware,
-    DepthAwareDAS,
-    BabaNeural,
-    OptiSharpen
+    LocalContrastDepthAware
 };
 
 template <> struct EnumConfig<SharpenShader>
 {
     static constexpr auto default_value = SharpenShader::RCAS;
 
-    // EnumToCode returns the first match, so "das" is what gets saved; "lcda" is only read from older configs
-    static constexpr std::pair<SharpenShader, std::string_view> mapping[] = {
-        { SharpenShader::RCAS, "rcas" },         { SharpenShader::DepthAware, "da" },
-        { SharpenShader::DepthAwareDAS, "das" }, { SharpenShader::DepthAwareDAS, "lcda" },
-        { SharpenShader::BabaNeural, "baba" },   { SharpenShader::OptiSharpen, "opti" }
-    };
+    static constexpr std::pair<SharpenShader, std::string_view> mapping[] = { { SharpenShader::RCAS, "rcas" },
+                                                                              { SharpenShader::DepthAware, "da" },
+                                                                              { SharpenShader::LocalContrastDepthAware,
+                                                                                "lcda" } };
 };
 
 enum class FSR4Support : uint8_t
@@ -149,18 +119,18 @@ enum class FSR4Support : uint8_t
     None = 0,
     FP8 = 1,
     INT8 = 2,
-    INT8_2 = 3,   // RDNA2 INT8 model
-    INT8Lite = 4, // Smaller INT8 model meant for APUs
+    INT8_2 = 3,                      
+    INT8Lite = 4,                                     
     Count
 };
 
-// FSR 4 network variants, FFX uses the first one in this order that the GPU supports
+                                                                                     
 enum class FSR4Model : uint8_t
 {
     FP8 = 0,
     INT8 = 1,
-    INT8_2 = 2,   // RDNA2 INT8 model
-    INT8Lite = 3, // Smaller INT8 model meant for APUs
+    INT8_2 = 2,                      
+    INT8Lite = 3,                                     
     Count
 };
 
@@ -269,7 +239,7 @@ struct feature_version
     {
         const char* p = version_str;
 
-        // Skip non-digits at front
+                                   
         while (*p)
         {
             if (isdigit((unsigned char) p[0]))
@@ -289,7 +259,7 @@ namespace VendorId
 enum Value : uint32_t
 {
     Invalid = 0,
-    Microsoft = 0x1414, // Software Render Adapter
+    Microsoft = 0x1414,                           
     Nvidia = 0x10DE,
     AMD = 0x1002,
     Intel = 0x8086,
@@ -302,14 +272,17 @@ std::string UpscalerDisplayName(Upscaler upscaler, API api = API::NotSelected);
 std::string UpscalerShortName(Upscaler upscaler);
 bool IsFsr(Upscaler upscaler);
 
-// Native DX12 and Vulkan upscalers that can take the game's ray reconstruction in place of DLSSD
-inline bool IsRRRegularUpscaler(Upscaler upscaler)
-{
-    return upscaler == Upscaler::XeSS || upscaler == Upscaler::FSR21 || upscaler == Upscaler::FSR22 ||
-           upscaler == Upscaler::FFX || upscaler == Upscaler::DLSS;
-}
+                                               
+std::string UpscalerToCode(Upscaler upscaler);
 
-// Enum to String Code
+                                             
+Upscaler CodeToUpscaler(const std::string& code);
+
+                                                       
+                                                
+Upscaler CodeToUpscalerFfx(const std::string& code);
+
+                      
 template <typename T> std::string EnumToCode(T value)
 {
     for (const auto& pair : EnumConfig<T>::mapping)
@@ -322,7 +295,7 @@ template <typename T> std::string EnumToCode(T value)
 
 constexpr char ToLower(char c) { return (c >= 'A' && c <= 'Z') ? static_cast<char>(c - 'A' + 'a') : c; }
 
-// String Code to Enum
+                      
 template <typename T> T CodeToEnum(std::string_view code)
 {
     for (const auto& [value, mappedCode] : EnumConfig<T>::mapping)
@@ -334,14 +307,4 @@ template <typename T> T CodeToEnum(std::string_view code)
     }
 
     return EnumConfig<T>::default_value;
-}
-
-// Upscalers that use FFX got renamed from fsr31 to ffx, on DX11 fsr31 is still the native DX11 FSR 3.1
-// DX11: fsr31 -> fsr31, fsr31_12 -> ffx_12
-// DX12: fsr31 -> ffx
-// VK:   fsr31 -> ffx, fsr31_12 -> ffx_12
-inline Upscaler CodeToUpscalerFfx(std::string_view code)
-{
-    auto upscaler = CodeToEnum<Upscaler>(code);
-    return upscaler == Upscaler::FSR31 ? Upscaler::FFX : upscaler;
 }

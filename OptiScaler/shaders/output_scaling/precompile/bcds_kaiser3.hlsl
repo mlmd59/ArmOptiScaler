@@ -38,7 +38,7 @@ static float Sinc(float x)
     return sin(x) / x;
 }
 
-// Modified Bessel function I0 approximation.
+                                             
 static float I0(float x)
 {
     float ax = abs(x);
@@ -86,10 +86,10 @@ static float Kaiser(float x, float a, float beta, float invI0Beta)
     return Sinc(x) * KaiserWindow(x, a, beta, invI0Beta);
 }
 
-// Radius 3 => taps at {-2,-1,0,1,2,3} (6 taps) around ip
+                                                         
 static const float A_KAISER = 3.0f;
 
-// Good starting point for radius-3 Kaiser in post-TAA pipelines.
+                                                                 
 static const float BETA = 6.0f;
 
 [numthreads(8, 8, 1)]
@@ -109,7 +109,7 @@ void CSMain(uint3 id : SV_DispatchThreadID)
     float2 ip = floor(srcPos);
     float2 f = srcPos - ip;
 
-    // For radius 3, use taps centered around ip with offset -2..+3
+                                                                   
     int2 base = (int2) ip - int2(2, 2);
 
     float invI0Beta = 1.0f / I0(BETA);
@@ -145,7 +145,7 @@ void CSMain(uint3 id : SV_DispatchThreadID)
 
     float3 acc = 0.0f;
 
-    // Keep clamp; helps with any negative-lobe kernels.
+                                                        
     float3 mn = 1e30f;
     float3 mx = -1e30f;
 

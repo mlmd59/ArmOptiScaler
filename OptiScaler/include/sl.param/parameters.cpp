@@ -188,5 +188,5 @@ void destroyInterface()
     Parameters::s_params = {};
 }
 
-} // namespace api
-} // namespace sl
+}                 
+}                

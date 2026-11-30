@@ -43,7 +43,7 @@ enum class Result
     eErrorVulkanAPI,
     eErrorDXGIAPI,
     eErrorD3DAPI,
-    // NRD was removed
+                      
     eErrorNRDAPI,
     eErrorNVAPI,
     eErrorReflexAPI,

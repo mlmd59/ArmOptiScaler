@@ -34,22 +34,22 @@ enum ReflexMode
 
 struct ReflexConstants
 {
-    //! Specifies which mode should be used
+                                           
     ReflexMode mode = eReflexModeOff;
-    //! Specifies if frame limiting is enabled (0 to disable, microseconds otherwise)
+                                                                                     
     uint32_t frameLimitUs = 0;
-    //! Specifies if markers are used or not (this should always be true and markers should be placed correctly)
+                                                                                                                
     bool useMarkersToOptimize = false;
-    //! Specifies the hot-key which should be used instead of custom message for PC latency marker
-    //! Possible values: VK_F13, VK_F14, VK_F15
+                                                                                                  
+                                               
     uint16_t virtualKey = 0;
-    //! Reserved for future expansion, must be set to null
+                                                          
     void* ext = {};
 };
 
 struct ReflexReport
 {
-    //! Various latency related stats
+                                     
     uint64_t frameID{};
     uint64_t inputSampleTime{};
     uint64_t simStartTime{};
@@ -70,17 +70,17 @@ struct ReflexReport
 
 struct ReflexSettings
 {
-    //! Specifies if low-latency mode is available or not
+                                                         
     bool lowLatencyAvailable = false;
-    //! Specifies if latency report is available or not
+                                                       
     bool latencyReportAvailable = false;
-    //! Specifies low latency Windows message id (if ReflexConstants::virtualKey is 0)
+                                                                                      
     uint32_t statsWindowMessage;
-    //! Reflex report per frame
+                               
     ReflexReport frameReport[64];
-    //! Specifies ownership of flash indicator toggle (true = driver, false = application)
+                                                                                          
     bool flashIndicatorDriverControlled = false;    
-    //! Reserved for future expansion, must be set to null
+                                                          
     void* ext = {};
 };
 
@@ -95,7 +95,7 @@ enum ReflexMarker
     eReflexMarkerInputSample,
     eReflexMarkerTriggerFlash,    
     eReflexMarkerPCLatencyPing,
-    //! Special marker
+                      
     eReflexMarkerSleep = 0x1000,
 };
 

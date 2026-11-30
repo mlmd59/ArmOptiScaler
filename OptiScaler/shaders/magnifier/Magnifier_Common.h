@@ -7,18 +7,18 @@ class Magnifier_Common
   protected:
     struct alignas(256) InternalMagnifierParams
     {
-        float ResolutionX; // Screen or texture resolution in pixels
+        float ResolutionX;                                          
         float ResolutionY;
-        int CursorPosX; // Cursor position in pixel coordinates
+        int CursorPosX;                                        
         int CursorPosY;
-        float OffsetX; // Offset of the lens relative to the cursor (in pixels)
+        float OffsetX;                                                         
         float OffsetY;
 
-        float Radius;          // Radius of the magnifying glass (in pixels)
-        int ZoomFactor;        // Integer scaling multiplier (e.g., 2, 3, 4)
-        float BorderThickness; // Thickness of the black border (in pixels)
+        float Radius;                                                       
+        int ZoomFactor;                                                     
+        float BorderThickness;                                             
 
-        float Padding[3]; // Padding to maintain 16-byte alignment
+        float Padding[3];                                         
     };
 
     const std::string shaderCode = R"(

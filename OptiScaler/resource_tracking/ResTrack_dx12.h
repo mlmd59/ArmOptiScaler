@@ -17,7 +17,7 @@
 #include <shared_mutex>
 #include <vector>
 
-// #define DEBUG_TRACKING
+                         
 
 #ifdef DEBUG_TRACKING
 static void TestResource(const ResourceInfo* info)
@@ -31,8 +31,8 @@ static void TestResource(const ResourceInfo* info)
     {
         LOG_TRACK("Resource mismatch: {:X}, info: {:X}", (size_t) info->buffer, (size_t) info);
 
-        // LOG_WARN("Resource mismatch: {:X}, info: {:X}", (size_t) info->buffer, (size_t) info);
-        //__debugbreak();
+                                                                                                 
+                         
     }
 }
 #endif
@@ -41,7 +41,7 @@ static void TestResource(const ResourceInfo* info)
 
 #ifdef USE_SPINLOCK_MUTEX
 
-// #define USE_PERF_SPINLOCK
+                            
 
 #ifdef __cpp_lib_hardware_interference_size
 constexpr size_t CACHE_LINE_SIZE = std::hardware_destructive_interference_size;
@@ -69,27 +69,27 @@ class SpinLock
 
         while (true)
         {
-            // 1. Optimistic Read (TTAS)
-            // Using 'relaxed' because we don't need ordering until we actually acquire.
+                                        
+                                                                                        
             if (!_lock.load(std::memory_order_relaxed))
             {
 
-                // 2. Attempt Acquire
-                // 'acquire' ensures no memory ops move before this lock
+                                     
+                                                                        
                 if (!_lock.exchange(true, std::memory_order_acquire))
                 {
-                    return; // Success
+                    return;           
                 }
             }
 
-            // 3. Pause instruction to help HT and branch prediction
+                                                                    
             _mm_pause();
         }
     }
 
     void unlock()
     {
-        // 'release' ensures all memory ops are finished before unlocking
+                                                                         
         _lock.store(false, std::memory_order_release);
     }
 };
@@ -100,7 +100,7 @@ struct SpinLock
 
     __forceinline void lock()
     {
-        // Fast path: try to grab immediately
+                                             
         if (!_lock.exchange(true, std::memory_order_acquire))
             return;
 
@@ -138,7 +138,7 @@ inline ankerl::unordered_dense::map<ID3D12Resource*, std::vector<TrackedResource
 inline std::mutex _trackedResourcesMutex;
 inline std::mutex _resourceLifetimeMutex;
 
-// Smaller info for descriptor tracking
+                                       
 struct DescriptorResourceInfo
 {
     ID3D12Resource* buffer = nullptr;
@@ -173,7 +173,7 @@ struct DescriptorResourceInfo
 
 struct HeapInfo : public std::enable_shared_from_this<HeapInfo>
 {
-    // Avoiding one lock object per descriptor
+                                              
     static constexpr size_t DESCRIPTOR_LOCK_STRIPE_COUNT = 256;
     static_assert((DESCRIPTOR_LOCK_STRIPE_COUNT & (DESCRIPTOR_LOCK_STRIPE_COUNT - 1)) == 0);
 
@@ -282,7 +282,7 @@ struct HeapInfo : public std::enable_shared_from_this<HeapInfo>
         ClearSlotLocked(index, true);
     }
 
-    // Caller must hold the descriptor stripe exclusively.
+                                                          
     void DetachFromOldResourceLocked(UINT index)
     {
         auto* oldResource = info[index].buffer;
@@ -537,7 +537,7 @@ struct ResourceHeapInfo
     SIZE_T gpuStart = NULL;
 };
 
-// Command list info
+                    
 struct RootSignatureInfo;
 
 struct CommandListBindingState
@@ -595,7 +595,7 @@ struct alignas(CACHE_LINE_SIZE) BindingStateShard
 };
 
 #ifdef USE_SPINLOCK_MUTEX
-// Force each struct to start on a new cache line
+                                                 
 struct alignas(CACHE_LINE_SIZE) CommandListShard
 {
     SpinLock mutex;
@@ -723,7 +723,7 @@ class ResTrack_Dx12
     static std::shared_ptr<HeapInfo> GetHeapByGpuHandleGR(SIZE_T gpuHandle);
     static std::shared_ptr<HeapInfo> GetHeapByGpuHandleCR(SIZE_T gpuHandle);
 
-    // Sharding
+               
     inline static constexpr size_t SHARD_COUNT = 16;
     inline static CommandListShard _hudlessShards[BUFFER_COUNT][SHARD_COUNT];
     inline static BindingStateShard _bindingShards[SHARD_COUNT];

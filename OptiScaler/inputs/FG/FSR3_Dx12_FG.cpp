@@ -28,7 +28,7 @@
 const UINT fgContext = 0x1337;
 using namespace OptiMath;
 
-// Swapchain create
+                   
 typedef FFX_API
     Fsr3::FfxErrorCode (*PFN_ffxReplaceSwapchainForFrameinterpolationDX12)(Fsr3::FfxCommandQueue gameQueue,
                                                                            Fsr3::FfxSwapchain& gameSwapChain);
@@ -52,7 +52,7 @@ typedef FFX_API
 
 typedef FFX_API Fsr3::FfxResource (*PFN_ffxGetFrameinterpolationTextureDX12)(Fsr3::FfxSwapchain gameSwapChain);
 
-// Context
+          
 typedef FFX_API Fsr3::FfxErrorCode (*PFN_ffxFrameInterpolationContextCreate)(
     FfxFrameInterpolationContext* context, FfxFrameInterpolationContextDescription* contextDescription);
 
@@ -68,7 +68,7 @@ typedef FFX_API Fsr3::FfxErrorCode (*PFN_ffxFsr3ConfigureFrameGeneration)(void* 
 typedef FFX_API
     Fsr3::FfxErrorCode (*PFN_ffxSetFrameGenerationConfigToSwapchainDX12)(Fsr3::FfxFrameGenerationConfig const* config);
 
-// Swapchain
+            
 static PFN_ffxReplaceSwapchainForFrameinterpolationDX12 o_ffxReplaceSwapchainForFrameinterpolationDX12 = nullptr;
 static PFN_ffxCreateFrameinterpolationSwapchainDX12 o_ffxCreateFrameinterpolationSwapchainDX12 = nullptr;
 static PFN_ffxCreateFrameinterpolationSwapchainForHwndDX12 o_ffxCreateFrameinterpolationSwapchainForHwndDX12 = nullptr;
@@ -78,7 +78,7 @@ static PFN_ffxGetFrameinterpolationCommandlistDX12 o_ffxGetFrameinterpolationCom
 static PFN_ffxGetFrameinterpolationTextureDX12 o_ffxGetFrameinterpolationTextureDX12 = nullptr;
 static PFN_ffxSetFrameGenerationConfigToSwapchainDX12 o_ffxSetFrameGenerationConfigToSwapchainDX12 = nullptr;
 
-// Context
+          
 static PFN_ffxFrameInterpolationContextCreate o_ffxFrameInterpolationContextCreate = nullptr;
 static PFN_ffxFrameInterpolationDispatch o_ffxFrameInterpolationDispatch = nullptr;
 static PFN_ffxFrameInterpolationContextDestroy o_ffxFrameInterpolationContextDestroy = nullptr;
@@ -262,14 +262,14 @@ Fsr3::FfxResourceDescription GetFfxResourceDescriptionDX12Local(ID3D12Resource* 
 {
     Fsr3::FfxResourceDescription resourceDescription = {};
 
-    // This is valid
+                    
     if (!pResource)
         return resourceDescription;
 
     if (pResource)
     {
 
-        // Set flags properly for resource registration
+                                                       
         D3D12_RESOURCE_DESC desc = pResource->GetDesc();
 
         resourceDescription.flags = Fsr3::FFX_RESOURCE_FLAGS_NONE;
@@ -316,7 +316,7 @@ static bool CreateBufferResource(ID3D12Device* InDevice, ID3D12Resource* InResou
 
         if (bufDesc.Width != inDesc.Width || bufDesc.Height != inDesc.Height || bufDesc.Format != inDesc.Format)
         {
-            // FG can still be using it
+                                       
             DeferredRelease::Release(*OutResource);
             LOG_WARN("Release {}x{}, new one: {}x{}", bufDesc.Width, bufDesc.Height, inDesc.Width, inDesc.Height);
         }
@@ -343,7 +343,7 @@ static bool CreateBufferResource(ID3D12Device* InDevice, ID3D12Resource* InResou
     return true;
 }
 
-// Game's FG context is gone, nothing uses these until it's recreated
+                                                                     
 static void ReleaseBuffers()
 {
     for (size_t i = 0; i < BUFFER_COUNT; i++)
@@ -368,7 +368,7 @@ static void ResourceBarrier(ID3D12GraphicsCommandList* InCommandList, ID3D12Reso
     InCommandList->ResourceBarrier(1, &barrier);
 }
 
-// Hook Methods
+               
 static Fsr3::FfxErrorCode hkffxReplaceSwapchainForFrameinterpolationDX12(Fsr3::FfxCommandQueue gameQueue,
                                                                          Fsr3::FfxSwapchain& gameSwapChain)
 {
@@ -406,7 +406,7 @@ static Fsr3::FfxErrorCode hkffxCreateFrameinterpolationSwapchainDX12(DXGI_SWAP_C
 
     auto result = dxgiFactory->CreateSwapChain(queue, desc, (IDXGISwapChain**) &outGameSwapChain);
 
-    return SUCCEEDED(result) ? Fsr3::FFX_OK : Fsr3::FFX_ERROR_BACKEND_API_ERROR;
+    return result == S_OK ? Fsr3::FFX_OK : Fsr3::FFX_ERROR_BACKEND_API_ERROR;
 }
 
 static Fsr3::FfxErrorCode hkffxCreateFrameinterpolationSwapchainForHwndDX12(
@@ -437,7 +437,7 @@ static Fsr3::FfxErrorCode hkffxCreateFrameinterpolationSwapchainForHwndDX12(
                                             (IDXGISwapChain1**) &outGameSwapChain);
     }
 
-    return SUCCEEDED(result) ? Fsr3::FFX_OK : Fsr3::FFX_ERROR_BACKEND_API_ERROR;
+    return result == S_OK ? Fsr3::FFX_OK : Fsr3::FFX_ERROR_BACKEND_API_ERROR;
 }
 
 static Fsr3::FfxErrorCode hkffxWaitForPresents(Fsr3::FfxSwapchain gameSwapChain) { return Fsr3::FFX_OK; }
@@ -450,7 +450,7 @@ static Fsr3::FfxErrorCode hkffxRegisterFrameinterpolationUiResourceDX12(Fsr3::Ff
     auto& s = State::Instance();
     auto fg = s.currentFG;
 
-    if (fg != nullptr && fg->FrameGenerationContext() != nullptr && uiResource.resource != nullptr)
+    if (fg->FrameGenerationContext() != nullptr && uiResource.resource != nullptr)
     {
         auto fIndex = fg->GetIndexWillBeDispatched();
         if (fIndex < 0)
@@ -463,7 +463,7 @@ static Fsr3::FfxErrorCode hkffxRegisterFrameinterpolationUiResourceDX12(Fsr3::Ff
         height = s.currentSwapchainDesc.BufferDesc.Height;
 
         Dx12Resource ui {};
-        ui.cmdList = nullptr; // Not sure about this
+        ui.cmdList = nullptr;                       
         ui.height = height;
         ui.resource = (ID3D12Resource*) uiResource.resource;
         ui.state = GetD3D12State((Fsr3::FfxResourceStates) uiResource.state);
@@ -502,8 +502,7 @@ static Fsr3::FfxResource hkffxGetFrameinterpolationTextureDX12(Fsr3::FfxSwapchai
 
     auto fg = State::Instance().currentFG;
 
-    // The game's FG context can outlive the FG swapchain
-    if (fg == nullptr || State::Instance().currentFGSwapchain == nullptr)
+    if (fg == nullptr)
         return {};
 
     auto fIndex = fg->GetIndexWillBeDispatched();
@@ -570,7 +569,7 @@ hkffxFrameInterpolationContextCreate(FfxFrameInterpolationContext* context,
     if (uf != nullptr && !uf->LowResMV())
         _fgConst.flags |= FG_Flags::DisplayResolutionMVs;
 
-    if (uf != nullptr && uf->JitteredMV())
+    if (uf != nullptr && !uf->JitteredMV())
         _fgConst.flags |= FG_Flags::JitteredMVs;
 
     if ((contextDescription->flags & FFX_FRAMEINTERPOLATION_ENABLE_DEPTH_INVERTED) > 0)
@@ -591,15 +590,6 @@ hkffxFrameInterpolationContextCreate(FfxFrameInterpolationContext* context,
     Config::Instance()->SaveXeFG();
 
     _device = State::Instance().currentD3D12Device;
-
-    // No game swapchain yet, only trust the backend device if it is a known D3D12 device
-    if (_device == nullptr)
-    {
-        auto backendDevice = (ID3D12Device*) contextDescription->backendInterface.device;
-
-        if (State::Instance().IsD3D12Device(backendDevice))
-            _device = backendDevice;
-    }
 
     State::Instance().currentFG->CreateContext(_device, _fgConst);
 
@@ -739,7 +729,7 @@ static Fsr3::FfxErrorCode hkffxFsr3ConfigureFrameGeneration(void* context, Fsr3:
         }
         else if (!config->frameGenerationEnabled && fg->IsActive())
         {
-            fg->Disable();
+            fg->Deactivate();
             fg->ResetCounters();
         }
 
@@ -762,7 +752,7 @@ static Fsr3::FfxErrorCode hkffxFsr3ConfigureFrameGeneration(void* context, Fsr3:
         if (config->HUDLessColor.resource != nullptr)
         {
             Dx12Resource ui {};
-            ui.cmdList = nullptr; // Not sure about this
+            ui.cmdList = nullptr;                       
             ui.height = height;
             ui.resource = (ID3D12Resource*) config->HUDLessColor.resource;
             ui.state = GetD3D12State((Fsr3::FfxResourceStates) config->HUDLessColor.state);
@@ -771,6 +761,8 @@ static Fsr3::FfxErrorCode hkffxFsr3ConfigureFrameGeneration(void* context, Fsr3:
             ui.width = width;
             ui.left = left;
             ui.top = top;
+
+            _uiRes[fg->GetIndex()] = ui;
 
             fg->SetResource(&ui);
         }
@@ -821,7 +813,7 @@ static Fsr3::FfxErrorCode hkffxSetFrameGenerationConfigToSwapchainDX12(Fsr3::Ffx
         }
         else if (!config->frameGenerationEnabled && fg->IsActive())
         {
-            fg->Disable();
+            fg->Deactivate();
             fg->ResetCounters();
         }
 
@@ -844,7 +836,7 @@ static Fsr3::FfxErrorCode hkffxSetFrameGenerationConfigToSwapchainDX12(Fsr3::Ffx
         if (config->HUDLessColor.resource != nullptr && !fg->GetResource(FG_ResourceType::HudlessColor))
         {
             Dx12Resource ui {};
-            ui.cmdList = nullptr; // Not sure about this
+            ui.cmdList = nullptr;                       
             ui.height = height;
             ui.resource = (ID3D12Resource*) config->HUDLessColor.resource;
             ui.state = GetD3D12State((Fsr3::FfxResourceStates) config->HUDLessColor.state);
@@ -853,6 +845,8 @@ static Fsr3::FfxErrorCode hkffxSetFrameGenerationConfigToSwapchainDX12(Fsr3::Ffx
             ui.width = width;
             ui.left = left;
             ui.top = top;
+
+            _uiRes[fg->GetIndex()] = ui;
 
             fg->SetResource(&ui);
         }
@@ -879,7 +873,7 @@ void FSR3FG::HookFSR3FGExeInputs()
 
     LOG_INFO("Trying to hook FSR3-FG exe methods");
 
-    // Swapchain
+                
     o_ffxReplaceSwapchainForFrameinterpolationDX12 =
         (PFN_ffxReplaceSwapchainForFrameinterpolationDX12) KernelBaseProxy::GetProcAddress_()(
             exeModule, "ffxReplaceSwapchainForFrameinterpolationDX12");
@@ -903,7 +897,7 @@ void FSR3FG::HookFSR3FGExeInputs()
         (PFN_ffxSetFrameGenerationConfigToSwapchainDX12) KernelBaseProxy::GetProcAddress_()(
             exeModule, "ffxSetFrameGenerationConfigToSwapchainDX12");
 
-    // Context
+              
     o_ffxFrameInterpolationContextCreate = (PFN_ffxFrameInterpolationContextCreate) KernelBaseProxy::GetProcAddress_()(
         exeModule, "ffxFrameInterpolationContextCreate");
     o_ffxFrameInterpolationDispatch = (PFN_ffxFrameInterpolationDispatch) KernelBaseProxy::GetProcAddress_()(
@@ -980,8 +974,7 @@ void FSR3FG::HookFSR3FGExeInputs()
     }
     else
     {
-        if (o_ffxReplaceSwapchainForFrameinterpolationDX12 != nullptr)
-            State::Instance().fsrHooks = true;
+        State::Instance().fsrHooks = o_ffxReplaceSwapchainForFrameinterpolationDX12 != nullptr;
     }
 }
 
@@ -1006,7 +999,7 @@ void FSR3FG::HookFSR3FGInputs()
         return;
     }
 
-    // Swapchain
+                
     o_ffxReplaceSwapchainForFrameinterpolationDX12 =
         (PFN_ffxReplaceSwapchainForFrameinterpolationDX12) KernelBaseProxy::GetProcAddress_()(
             backend, "ffxReplaceSwapchainForFrameinterpolationDX12");
@@ -1030,7 +1023,7 @@ void FSR3FG::HookFSR3FGInputs()
         (PFN_ffxSetFrameGenerationConfigToSwapchainDX12) KernelBaseProxy::GetProcAddress_()(
             backend, "ffxSetFrameGenerationConfigToSwapchainDX12");
 
-    // Context
+              
     o_ffxFrameInterpolationContextCreate = (PFN_ffxFrameInterpolationContextCreate) KernelBaseProxy::GetProcAddress_()(
         fg, "ffxFrameInterpolationContextCreate");
     o_ffxFrameInterpolationDispatch =
@@ -1107,8 +1100,7 @@ void FSR3FG::HookFSR3FGInputs()
     }
     else
     {
-        if (o_ffxReplaceSwapchainForFrameinterpolationDX12 != nullptr)
-            State::Instance().fsrHooks = true;
+        State::Instance().fsrHooks = o_ffxReplaceSwapchainForFrameinterpolationDX12 != nullptr;
     }
 }
 
@@ -1333,7 +1325,7 @@ void FSR3FG::SetUpscalerInputs(ID3D12GraphicsCommandList* InCmdList, NVSDK_NGX_P
 
     fg->EvaluateState(_device, _fgConst);
 
-    // Not needed while FG or the option is off, its destructor defers the buffer release
+                                                                                         
     if (DepthScale != nullptr &&
         (!Config::Instance()->IsFGEnabled() || !Config::Instance()->FGEnableDepthScale.value_or_default()))
     {
@@ -1346,7 +1338,7 @@ void FSR3FG::SetUpscalerInputs(ID3D12GraphicsCommandList* InCmdList, NVSDK_NGX_P
     float jitterX = 0.0f;
     float jitterY = 0.0f;
 
-    // FSR Camera values
+                        
     auto camera = UpscalerInputs::GetCameraValues(*InParameters, feature);
 
     int reset = 0;
@@ -1365,18 +1357,18 @@ void FSR3FG::SetUpscalerInputs(ID3D12GraphicsCommandList* InCmdList, NVSDK_NGX_P
     fg->SetReset(reset);
     fg->SetInterpolationRect(feature->DisplayWidth(), feature->DisplayHeight());
 
-    // FG Prepare
+                 
     UINT frameIndex;
     if (!State::Instance().isShuttingDown && fg->IsActive() && Config::Instance()->IsFGEnabled() && !fg->IsPaused() &&
         State::Instance().currentSwapchain != nullptr)
     {
-        //// Wait for present
-        // if (fg->Mutex.getOwner() == 2)
-        //{
-        //     LOG_TRACE("Waiting for present!");
-        //     fg->Mutex.lock(4);
-        //     fg->Mutex.unlockThis(4);
-        // }
+                             
+                                         
+           
+                                                 
+                                 
+                                       
+            
 
         bool allocatorReset = false;
         frameIndex = fg->GetIndex();

@@ -7,13 +7,15 @@
 
 void DLSSDFeature::ProcessEvaluateParams(NVSDK_NGX_Parameter* InParameters)
 {
-    // override sharpness, _sharpness is zeroed by the base when RCAS runs this frame
+                         
     if (Config::Instance()->OverrideSharpness.value_or_default() && !Config::Instance()->RcasEnabled.value_or_default())
     {
-        InParameters->Set(NVSDK_NGX_Parameter_Sharpness, _sharpness);
+        auto sharpness = Config::Instance()->Sharpness.value_or_default();
+        sharpness = std::min(sharpness, 1.0f);
+        InParameters->Set(NVSDK_NGX_Parameter_Sharpness, sharpness);
     }
-    // rcas enabled
-    else if (Config::Instance()->RcasEnabled.value_or_default())
+                   
+    else
     {
         InParameters->Set(NVSDK_NGX_Parameter_Sharpness, 0.0f);
     }
@@ -22,7 +24,7 @@ void DLSSDFeature::ProcessEvaluateParams(NVSDK_NGX_Parameter* InParameters)
     InParameters->Get("DLSS.Use.HW.Depth", &hwDepth);
     _depthLinear = hwDepth == 0;
 
-    // Read render resolution
+                             
     unsigned int width;
     unsigned int height;
     GetRenderResolution(InParameters, &width, &height);
@@ -30,7 +32,7 @@ void DLSSDFeature::ProcessEvaluateParams(NVSDK_NGX_Parameter* InParameters)
 
 void DLSSDFeature::ProcessInitParams(NVSDK_NGX_Parameter* InParameters)
 {
-    // Create flags -----------------------------
+                                                 
     unsigned int featureFlags = 0;
 
     if (DepthInverted())
@@ -53,7 +55,7 @@ void DLSSDFeature::ProcessInitParams(NVSDK_NGX_Parameter* InParameters)
 
     InParameters->Set(NVSDK_NGX_Parameter_DLSS_Feature_Create_Flags, featureFlags);
 
-    // Resolution -----------------------------
+                                               
     if (Config::Instance()->OutputScalingEnabled.value_or_default() && (LowResMV() || RenderWidth() == DisplayWidth()))
     {
         float ssMulti = Config::Instance()->OutputScalingMultiplier.value_or_default();
@@ -78,13 +80,13 @@ void DLSSDFeature::ProcessInitParams(NVSDK_NGX_Parameter* InParameters)
         _targetHeight = DisplayHeight();
     }
 
-    // extended limits changes how resolution
+                                             
     if (Config::Instance()->ExtendedLimits.value_or_default() && RenderWidth() > DisplayWidth())
     {
         _targetWidth = RenderWidth();
         _targetHeight = RenderHeight();
 
-        // enable output scaling to restore image
+                                                 
         if (LowResMV())
         {
             Config::Instance()->OutputScalingMultiplier.set_volatile_value(1.0f);
@@ -193,7 +195,7 @@ void DLSSDFeature::ProcessInitParams(NVSDK_NGX_Parameter* InParameters)
         }
         else
         {
-            if (State::Instance().dlssdPresetsOverriddenExternally)
+            if (State::Instance().dlssPresetsOverriddenExternally)
             {
                 InParameters->Set("RayReconstruction.Hint.Render.Preset.DLAA",
                                   State::Instance().dlssdRenderPresetExternal);
@@ -256,15 +258,6 @@ void DLSSDFeature::ProcessInitParams(NVSDK_NGX_Parameter* InParameters)
 void DLSSDFeature::ReadVersion()
 {
     LOG_FUNC();
-
-    if (_custom != nullptr)
-    {
-        if (auto version = Util::GetFileVersionString(_custom->ngx.filePath); !version.empty())
-            _version.parse_version(version.c_str());
-
-        LOG_INFO("Custom DLSSD v{0}.{1}.{2} loaded.", _version.major, _version.minor, _version.patch);
-        return;
-    }
 
     std::vector<std::string> possibleDlls;
 

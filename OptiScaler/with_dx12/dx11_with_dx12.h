@@ -15,8 +15,8 @@
 
 #define DX11_WITH_DX12_CACHED_FRAMES 2
 
-// FG reads after the upscaler is done (MV, depth). FG and SL can consume them a few frames late,
-// so they get one set per FG frame instead of being rewritten by D3D11 every frame
+                                                                                                 
+                                                                                   
 #define DX11_WITH_DX12_INPUT_FRAMES BUFFER_COUNT
 
 class Dx11WithDx12
@@ -34,9 +34,9 @@ class Dx11WithDx12
     inline static HANDLE Dx12TextureCopyEvent = NULL;
     inline static UINT64 TextureCopyFenceValue = 1;
 
-    // Sync objects are tied to the current D3D11 device, D3D12 device and D3D12 queue.
-    // Backend switching can reset resource caches while FG input is still using the bridge,
-    // so fence lifetime must be protected and validated separately from texture-cache lifetime.
+                                                                                       
+                                                                                            
+                                                                                                
     inline static std::mutex SyncMutex = {};
     inline static ID3D11Device5* SyncDx11Device = nullptr;
     inline static ID3D12Device* SyncDx12Device = nullptr;
@@ -70,7 +70,7 @@ class Dx11WithDx12
         bool MissingReactive = false;
     };
 
-    // Dx11w12 part
+                   
     using D3D11_TEXTURE2D_DESC_C = struct D3D11_TEXTURE2D_DESC_C
     {
         UINT Width = 0;
@@ -106,7 +106,7 @@ class Dx11WithDx12
         bool LastPreparedCopy = false;
         bool LastPreparedDepth = false;
 
-        // Owned, used when depth needs a format conversion before sharing
+                                                                          
         DepthTransfer_Dx11* DepthTransfer = nullptr;
         D3D11_TEXTURE2D_DESC DepthTransferSourceDesc = {};
     };
@@ -121,7 +121,7 @@ class Dx11WithDx12
         D3D11_TEXTURE2D_RESOURCE_C Output[DX11_WITH_DX12_CACHED_FRAMES] = {};
         ID3D11Resource* ParamOutput[DX11_WITH_DX12_CACHED_FRAMES] = {};
         UINT64 frameId = 0;
-        UINT FrameIndex = 0; // Not wrapped, use the helpers below
+        UINT FrameIndex = 0;                                      
 
         D3D11_TEXTURE2D_RESOURCE_C& CurrentMv() { return Mv[FrameIndex % DX11_WITH_DX12_INPUT_FRAMES]; }
         D3D11_TEXTURE2D_RESOURCE_C& CurrentDepth() { return Depth[FrameIndex % DX11_WITH_DX12_INPUT_FRAMES]; }
@@ -135,10 +135,10 @@ class Dx11WithDx12
         UINT64 Generation = 0;
     };
 
-    // Each upscaler feature owns its own cache, games can run more than one at the same time
+                                                                                             
     inline static UINT64 UpscalerLocalFrameId = 0;
 
-    // Bumped when the devices change, caches from an older generation get released on next use
+                                                                                               
     inline static UINT64 CacheGeneration = 1;
 
     static bool CopyTextureFrom11To12(ID3D11Resource* InResource, D3D11_TEXTURE2D_RESOURCE_C* OutResource, bool InCopy,
@@ -159,9 +159,7 @@ class Dx11WithDx12
 
     static bool SyncDx11ToDx12();
     static bool SyncDx12ToDx11();
-    // InView: rectangle of the shared output copied to InDstX/InDstY, nullptr copies the whole texture
-    static bool CopyUpscalerOutputToDx11(D3D11_UPSCALER_RESOURCE_CACHE_C& cache, UINT frameIndex,
-                                         const D3D11_BOX* InView = nullptr, UINT InDstX = 0, UINT InDstY = 0);
+    static bool CopyUpscalerOutputToDx11(D3D11_UPSCALER_RESOURCE_CACHE_C& cache, UINT frameIndex);
 
     static bool CheckMask(ResourceMask mask, ResourceMask resource);
 

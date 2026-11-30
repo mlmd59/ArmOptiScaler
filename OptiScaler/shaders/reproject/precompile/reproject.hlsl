@@ -17,7 +17,7 @@ cbuffer Params : register(b0)
     uint EdgeMode;
     uint ShowStaticElements;
     uint InvertedDepth;
-    uint FakeFrame; // need to provide fakePresent
+    uint FakeFrame;                               
 
     float TanHalfFovX;
     float TanHalfFovY;
@@ -27,7 +27,7 @@ cbuffer Params : register(b0)
     float4 CameraRight;
     float4 CameraUp;
     float4 CameraForward;
-    float4 Calibration; // yawFromX, yawFromY, pitchFromX, pitchFromY
+    float4 Calibration;                                              
 
     float PixelAngle;
     float YawSign;
@@ -37,10 +37,10 @@ cbuffer Params : register(b0)
     int2 MouseDelta;
     int2 SimStartMouse;
 
-    float4 CameraDelta; // xyz = camera position - cache origin, zero when parallax correction is off
+    float4 CameraDelta;                                                                              
 
     float CameraNear;
-    float CameraFar; // 0 = infinite
+    float CameraFar;                
     uint CacheSize;
     float InvCacheSize;
 
@@ -49,18 +49,18 @@ cbuffer Params : register(b0)
     float CacheDecay;
     float CacheMaxDistance;
 
-    // Motion vector statistics, see reproject_stats.hlsl
-    float4 PrevViewX; // rows of the rotation from the current view to the view of the previous rendered frame
+                                                         
+    float4 PrevViewX;                                                                                         
     float4 PrevViewY;
     float4 PrevViewZ;
-    float4 PrevViewMove; // xyz = camera movement since the previous rendered frame in its view space, world units
-                         // w = world units -> depth units (1 / parallax scale), 0 when not known
+    float4 PrevViewMove;                                                                                          
+                                                                                                 
 
-    float2 MvToUv; // motion vector -> uv offset to the previous frame
+    float2 MvToUv;                                                    
     uint MvWidth;
     uint MvHeight;
 
-    float OrbitPivotDepth; // distance to the pivot of an orbiting camera in depth units, 0 when there is none
+    float OrbitPivotDepth;                                                                                    
     float3 _Pad1;
 };
 
@@ -70,7 +70,7 @@ Texture2D<float> Depth : register(t2);
 Texture2D<float3> FakePresent : register(t3);
 Texture2D<float> DepthMask : register(t4);
 
-// Direction cache, see reproject_cache.hlsl
+                                            
 TextureCube<float3> CacheColor : register(t8);
 TextureCube<float2> CacheGeo : register(t9);
 
@@ -79,7 +79,7 @@ TextureCube<float2> CacheGeo : register(t9);
 #endif
 RWTexture2D<float3> Present : register(u0);
 
-// Rows of the reprojection rotation, written once per dispatch by the latch pass
+                                                                                 
 RWStructuredBuffer<float4> Latched : register(u3);
 SamplerState LinearClampSampler : register(s0);
 SamplerState BilinearClampSampler : register(s1);
@@ -106,14 +106,14 @@ float HashNoise(uint2 p)
     return n * (1.0f / 4294967295.0f);
 }
 
-// Depth cutout mask is built by the reproject_mask_h/reproject_mask_v prepass (already expanded by CutoffExpandPx)
+                                                                                                                   
 bool IsDepthCutout(float2 uv)
 {
     int2 maskPixel = int2(uv * float2(DepthWidth - 1, DepthHeight - 1));
     return DepthMask.Load(int3(maskPixel, 0)) > 0.5f;
 }
 
-// Returns how much the cache can be trusted in that direction, color is only valid when > 0
+                                                                                            
 float SampleCache(float3 dir, out float3 color)
 {
     color = 0.0f;
@@ -128,7 +128,7 @@ float SampleCache(float3 dir, out float3 color)
 
     color = CacheColor.SampleLevel(BilinearClampSampler, dir, 0.0f) / geo.y;
 
-    // Fades out old data and softens the border of the area the cache knows about
+                                                                                  
     return smoothstep(0.0f, 0.3f, geo.y);
 }
 
@@ -156,14 +156,14 @@ float3 SourceBilinear(float2 uv)
     return color;
 }
 
-// Camera ray (un-normalized) through a screen uv
+                                                 
 float3 RayFromUV(float2 uv)
 {
     float2 ndc = uv * float2(2.0f, -2.0f) + float2(-1.0f, 1.0f);
     return float3(ndc * float2(TanHalfFovX, TanHalfFovY), 1.0f);
 }
 
-// Perspective divide, false when the ray points behind the camera
+                                                                  
 bool ProjectRay(float3 ray, out float2 uv)
 {
     uv = 0.0f;
@@ -176,7 +176,7 @@ bool ProjectRay(float3 ray, out float2 uv)
     return true;
 }
 
-// Source landed on the hands, take the nearest scene pixel past them along the reprojection
+                                                                                            
 bool StepPastCutout(float2 src, float2 uv, out float3 color)
 {
     color = 0.0f;
@@ -204,8 +204,8 @@ bool StepPastCutout(float2 src, float2 uv, out float3 color)
     return false;
 }
 
-// Outside the rendered frame, a blur of the pixels along the edge that widens with the distance past it
-// Neighbouring rows get mixed so there are no streaks, hands are mostly left out so they don't smear into the edge
+                                                                                                        
+                                                                                                                   
 float3 SoftEdge(float2 src)
 {
     const float2 px = float2(ScreenWidth, ScreenHeight);
@@ -241,9 +241,9 @@ float3 SoftEdge(float2 src)
     return color / total;
 }
 
-// How well the cache covers the strip past an edge of the rendered frame around beyond, along is one pixel along the edge
-// The least covered spot counts and only solid coverage does, the border of what the cache knows is patchy
-// and following it closely would make the dithering come and go in streaks along the edge
+                                                                                                                          
+                                                                                                           
+                                                                                          
 float CacheCoverage(float2 beyond, float2 along)
 {
     float coverage = 1.0f;
@@ -261,19 +261,19 @@ float CacheCoverage(float2 beyond, float2 along)
     return smoothstep(0.5f, 1.0f, coverage);
 }
 
-// Fill for the parts of the screen the rendered frame doesn't cover, the direction cache goes over it where it can
+                                                                                                                   
 float3 EdgeFill(float2 src, float3 hudless)
 {
-    if (EdgeMode == 0) // Debug
+    if (EdgeMode == 0)         
         return float3(0.0f, 1.0f, 0.0f);
 
-    if (EdgeMode == 1) // Strech
+    if (EdgeMode == 1)          
         return SourcePoint(saturate(src));
 
-    if (EdgeMode == 4) // Soft edge
+    if (EdgeMode == 4)             
         return SoftEdge(src);
 
-    // Dithering and noise, the unprojected image
+                                                 
     return hudless;
 }
 
@@ -285,17 +285,17 @@ void CSMain(uint3 dispatchThreadID : SV_DispatchThreadID)
     if (pixelCoord.x >= ScreenWidth || pixelCoord.y >= ScreenHeight)
         return;
 
-    // Screen UV calculation
+                            
     float2 uv = (float2(pixelCoord) + 0.5f) * float2(InvScreenWidth, InvScreenHeight);
 
-    // UI Mask extraction
+                         
     float3 hudless = Hudless.Load(int3(pixelCoord, 0));
     float3 present = PresentCopy.Load(int3(pixelCoord, 0));
     float3 diff = abs(hudless - present);
     float delta = max(diff.x, max(diff.y, diff.z));
     float uiMask = smoothstep(UiDiffThreshold, UiDiffThreshold * 2.0f, delta);
 
-    // Add depth cutout mask to the uiMask
+                                          
     bool isCutout = IsDepthCutout(uv);
     uiMask = max(uiMask, isCutout ? 1.0f : 0.0f);
 
@@ -306,43 +306,43 @@ void CSMain(uint3 dispatchThreadID : SV_DispatchThreadID)
     if (FakeFrame == 1)
         hudless = FakePresent.Load(int3(pixelCoord, 0));
 
-    // src is the reprojected position of the pixel that we want
+                                                                
     float3 sourceRay = RayFromUV(uv);
     sourceRay = sourceRay.x * Latched[0].xyz + sourceRay.y * Latched[1].xyz + sourceRay.z * Latched[2].xyz;
 
     float2 src;
     bool valid = ProjectRay(sourceRay, src);
 
-    // World direction of the pixel that we want, for the direction cache
+                                                                         
     float3 worldDir = normalize(sourceRay.x * CameraRight.xyz + sourceRay.y * CameraUp.xyz + sourceRay.z * CameraForward.xyz);
 
     float3 cacheColor;
     float cacheWeight = SampleCache(worldDir, cacheColor);
 
-    // Tint cache fills in debug mode
+                                     
     if (EdgeMode == 0)
         cacheColor = lerp(cacheColor, blue, 0.3f);
 
-    // Dithering and noise blend the reprojection into the unprojected image around the edges
+                                                                                             
     bool modeWithBackground = EdgeMode == 2 || EdgeMode == 3;
 
-    float3 reprojectedGame = 0.0f; // Black
+    float3 reprojectedGame = 0.0f;         
 
     if (!valid)
     {
-        // Behind the rendered camera
+                                     
         reprojectedGame = lerp(EdgeMode == 0 ? green : reprojectedGame, cacheColor, cacheWeight);
     }
     else if (all(src >= 0.0f) && all(src <= 1.0f))
     {
         if (!IsDepthCutout(src))
         {
-            // the fun part
+                           
             reprojectedGame = SourcePoint(src);
 
             if (modeWithBackground)
             {
-                // Only measure distance to reprojected edges that fall inside the screen bounds
+                                                                                                
                 float distLeft = (src.x < uv.x) ? src.x * ScreenWidth : DitherWidthPx;
                 float distRight = (src.x > uv.x) ? (1.0f - src.x) * ScreenWidth : DitherWidthPx;
                 float distTop = (src.y < uv.y) ? src.y * ScreenHeight : DitherWidthPx;
@@ -351,8 +351,8 @@ void CSMain(uint3 dispatchThreadID : SV_DispatchThreadID)
                 float edgeDistancePx = min(min(distLeft, distRight), min(distTop, distBottom));
                 float projectedProbability = smoothstep(0.0f, DitherWidthPx, edgeDistancePx);
 
-                // Where the cache continues the image past that edge there is no seam to hide
-                // The cache at this pixel itself is no help, it always holds the same view as the reprojection
+                                                                                              
+                                                                                                               
                 if (edgeDistancePx < DitherWidthPx && CacheEnabled != 0)
                 {
                     const float past = 0.125f * DitherWidthPx;
@@ -389,7 +389,7 @@ void CSMain(uint3 dispatchThreadID : SV_DispatchThreadID)
         }
         else
         {
-            // Landed on the hands, what's behind them was never rendered
+                                                                         
             float3 fill = green;
             if (EdgeMode != 0 && (modeWithBackground || !StepPastCutout(src, uv, fill)))
                 fill = hudless;
@@ -399,14 +399,14 @@ void CSMain(uint3 dispatchThreadID : SV_DispatchThreadID)
     }
     else
     {
-        // Outside the rendered frame
+                                     
         reprojectedGame = lerp(EdgeFill(src, hudless), cacheColor, cacheWeight);
     }
 
-    // Final UI Blend
+                     
     float3 composedImage = lerp(reprojectedGame, present, uiMask);
 
-    // Pink line on fake frames
+                               
     if (FakeFrame == 1 && EdgeMode == 0)
         composedImage = lerp(composedImage, pink, uv.x < 0.02);
 

@@ -17,7 +17,7 @@ cbuffer Params : register(b0)
     uint EdgeMode;
     uint ShowStaticElements;
     uint InvertedDepth;
-    uint FakeFrame; // need to provide fakePresent
+    uint FakeFrame;                               
 
     float TanHalfFovX;
     float TanHalfFovY;
@@ -27,7 +27,7 @@ cbuffer Params : register(b0)
     float4 CameraRight;
     float4 CameraUp;
     float4 CameraForward;
-    float4 Calibration; // yawFromX, yawFromY, pitchFromX, pitchFromY
+    float4 Calibration;                                              
 
     float PixelAngle;
     float YawSign;
@@ -37,10 +37,10 @@ cbuffer Params : register(b0)
     int2 MouseDelta;
     int2 SimStartMouse;
 
-    float4 CameraDelta; // xyz = camera position - cache origin, zero when parallax correction is off
+    float4 CameraDelta;                                                                              
 
     float CameraNear;
-    float CameraFar; // 0 = infinite
+    float CameraFar;                
     uint CacheSize;
     float InvCacheSize;
 
@@ -49,18 +49,18 @@ cbuffer Params : register(b0)
     float CacheDecay;
     float CacheMaxDistance;
 
-    // Motion vector statistics, see reproject_stats.hlsl
-    float4 PrevViewX; // rows of the rotation from the current view to the view of the previous rendered frame
+                                                         
+    float4 PrevViewX;                                                                                         
     float4 PrevViewY;
     float4 PrevViewZ;
-    float4 PrevViewMove; // xyz = camera movement since the previous rendered frame in its view space, world units
-                         // w = world units -> depth units (1 / parallax scale), 0 when not known
+    float4 PrevViewMove;                                                                                          
+                                                                                                 
 
-    float2 MvToUv; // motion vector -> uv offset to the previous frame
+    float2 MvToUv;                                                    
     uint MvWidth;
     uint MvHeight;
 
-    float OrbitPivotDepth; // distance to the pivot of an orbiting camera in depth units, 0 when there is none
+    float OrbitPivotDepth;                                                                                    
     float3 _Pad1;
 };
 
@@ -70,9 +70,9 @@ Texture2D<float> DepthMask : register(t4);
 TextureCube<float3> PrevCacheColor : register(t6);
 TextureCube<float2> PrevCacheGeo : register(t7);
 
-// Direction cache, a world space cubemap centered on the camera of the newest rendered frame
-// Color and distance are premultiplied by the confidence stored in Geo.y,
-// so bilinear filtering ignores texels that were never written
+                                                                                             
+                                                                          
+                                                               
 #ifdef VK_MODE
 [[vk::image_format("rgba16f")]]
 #endif
@@ -84,7 +84,7 @@ RWTexture2DArray<float2> CacheGeoOut : register(u5);
 
 SamplerState BilinearClampSampler : register(s1);
 
-// Same as reproject.hlsl
+                         
 bool IsDepthCutout(float2 uv)
 {
     int2 maskPixel = int2(uv * float2(DepthWidth - 1, DepthHeight - 1));
@@ -110,7 +110,7 @@ float LinearViewZ(float2 uv)
     return CameraNear * CameraFar / (CameraFar - d * (CameraFar - CameraNear));
 }
 
-// D3D cube face layout
+                       
 float3 CubeTexelDir(uint3 id)
 {
     float2 st = (float2(id.xy) + 0.5f) * InvCacheSize * 2.0f - 1.0f;
@@ -153,16 +153,16 @@ bool SamplePrev(float3 dir, out float3 color, out float dist, out float weight)
 
 void WriteCache(uint3 id, float3 color, float dist, float weight)
 {
-    // Also catches NaN and inf from the depth linearization
+                                                            
     dist = (dist >= 0.0f && dist < CacheMaxDistance) ? dist : CacheMaxDistance;
 
     CacheColorOut[id] = color * weight;
     CacheGeoOut[id] = float2(dist * weight, weight);
 }
 
-// Runs once per rendered frame, before the reprojection
-// Texels visible in the new frame get its color, the rest is carried over from the previous cache
-// and moved to the new camera position using the stored distance
+                                                        
+                                                                                                  
+                                                                 
 [numthreads(8, 8, 1)]
 void CSMain(uint3 id : SV_DispatchThreadID)
 {
@@ -171,7 +171,7 @@ void CSMain(uint3 id : SV_DispatchThreadID)
 
     float3 dir = CubeTexelDir(id);
 
-    // Camera basis is orthonormal so this is the inverse of the view to world used by the reprojection
+                                                                                                       
     float3 view = float3(dot(dir, CameraRight.xyz), dot(dir, CameraUp.xyz), dot(dir, CameraForward.xyz));
 
     if (view.z > 0.0001f)
@@ -179,7 +179,7 @@ void CSMain(uint3 id : SV_DispatchThreadID)
         float2 ndc = (view.xy / view.z) * float2(InvTanHalfFovX, InvTanHalfFovY);
         float2 uv = ndc * float2(0.5f, -0.5f) + 0.5f;
 
-        // Hands and guns stay out of the cache, the area under them is what we need it for
+                                                                                           
         if (all(uv > 0.0f) && all(uv < 1.0f) && !IsDepthCutout(uv))
         {
             float3 color = Hudless.SampleLevel(BilinearClampSampler, uv, 0.0f);
@@ -204,8 +204,8 @@ void CSMain(uint3 id : SV_DispatchThreadID)
         return;
     }
 
-    // Find the surface along dir from the new camera position
-    // Start with the distance stored in the same direction, then refine it against the old cache
+                                                              
+                                                                                                 
     float t = dist;
     float3 prevDir = dir;
 
@@ -224,9 +224,9 @@ void CSMain(uint3 id : SV_DispatchThreadID)
         t = max(dot(surface, dir), CameraNear);
     }
 
-    // Real parallax is tiny between two frames, a big jump means the distance doesn't match the camera units
-    // Dropping the texel is better than smearing it somewhere it doesn't belong
-    if (dot(prevDir, dir) < 0.996f) // ~5 degrees
+                                                                                                             
+                                                                                
+    if (dot(prevDir, dir) < 0.996f)              
     {
         WriteCache(id, 0.0f, 0.0f, 0.0f);
         return;

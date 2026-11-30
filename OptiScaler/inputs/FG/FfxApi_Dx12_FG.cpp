@@ -15,22 +15,22 @@
 struct ffxQueryFrameGenerationSwapChainGetGPUMemoryUsageDX12V2
 {
     ffxQueryDescHeader header;
-    void* device; ///< For DX12: pointer to ID3D12Device. App needs to fill out before Query() call.
-    struct FfxApiDimensions2D displaySize; ///< App needs to fill out before Query() call.
-    uint32_t backBufferFormat; ///< The surface format for the backbuffer. One of the values from FfxApiSurfaceFormat.
-                               ///< App needs to fill out before Query() call.
+    void* device;                                                                                   
+    struct FfxApiDimensions2D displaySize;                                                
+    uint32_t backBufferFormat;                                                                                        
+                                                                              
     uint32_t
-        backBufferCount; ///< The number of backbuffers in the swapchain. App needs to fill out before Query() call.
-    struct FfxApiDimensions2D uiResourceSize; ///< This is the resolution of the resource that will be used for UI
-                                              ///< composition. Set to (0,0) if providing null uiResource in
-                                              ///< ffxConfigureDescFrameGenerationSwapChainRegisterUiResourceDX12. App
-                                              ///< needs to fill out before Query() call.
-    uint32_t uiResourceFormat; ///< The surface format for the uiResource. One of the values from FfxApiSurfaceFormat.
-                               ///< Set to FFX_API_SURFACE_FORMAT_UNKNOWN(0) if providing null uiResource in
-                               ///< ffxConfigureDescFrameGenerationSwapChainRegisterUiResourceDX12. App needs to fill
-                               ///< out before Query() call.
-    uint32_t flags; ///< Zero or combination of values from FfxApiUiCompositionFlags. App needs to fill out before
-                    ///< Query() call.
+        backBufferCount;                                                                                            
+    struct FfxApiDimensions2D uiResourceSize;                                                                     
+                                                                                                            
+                                                                                                                      
+                                                                                         
+    uint32_t uiResourceFormat;                                                                                        
+                                                                                                            
+                                                                                                                     
+                                                            
+    uint32_t flags;                                                                                               
+                                      
     struct FfxApiEffectMemoryUsage* gpuMemoryUsageFrameGenerationSwapchain;
 };
 
@@ -38,30 +38,30 @@ struct ffxQueryFrameGenerationSwapChainGetGPUMemoryUsageDX12V2
 struct ffxDispatchDescFrameGenerationPrepareV2
 {
     ffxDispatchDescHeader header;
-    uint64_t frameID; ///< Identifier used to select internal resources when async support is enabled. Must increment by
-                      ///< exactly one (1) for each frame. Any non-exactly-one difference will reset the frame
-                      ///< generation logic.
-    uint32_t flags;   ///< Zero or combination of values from FfxApiDispatchFrameGenerationFlags.
-    void* commandList;                            ///< A command list to record frame generation commands into.
-    struct FfxApiDimensions2D renderSize;         ///< The dimensions used to render game content, dilatedDepth,
-                                                  ///< dilatedMotionVectors are expected to be of ths size.
-    struct FfxApiFloatCoords2D jitterOffset;      ///< The subpixel jitter offset applied to the camera.
-    struct FfxApiFloatCoords2D motionVectorScale; ///< The scale factor to apply to motion vectors.
+    uint64_t frameID;                                                                                                   
+                                                                                                              
+                                            
+    uint32_t flags;                                                                              
+    void* commandList;                                                                                         
+    struct FfxApiDimensions2D renderSize;                                                                       
+                                                                                                           
+    struct FfxApiFloatCoords2D jitterOffset;                                                            
+    struct FfxApiFloatCoords2D motionVectorScale;                                                  
 
-    float frameTimeDelta; ///< Time elapsed in milliseconds since the last frame.
-    bool reset; ///< A boolean value which when set to true, indicates FrameGeneration will be called in reset mode
-    float cameraNear; ///< The distance to the near plane of the camera.
-    float cameraFar;  ///< The distance to the far plane of the camera. This is used only used in case of non infinite
-                      ///< depth.
-    float cameraFovAngleVertical;  ///< The camera angle field of view in the vertical direction (expressed in radians).
-    float viewSpaceToMetersFactor; ///< The scale factor to convert view space units to meters
-    struct FfxApiResource depth;   ///< The depth buffer data
-    struct FfxApiResource motionVectors; ///< The motion vector data
+    float frameTimeDelta;                                                        
+    bool reset;                                                                                                    
+    float cameraNear;                                                   
+    float cameraFar;                                                                                                  
+                                 
+    float cameraFovAngleVertical;                                                                                       
+    float viewSpaceToMetersFactor;                                                            
+    struct FfxApiResource depth;                             
+    struct FfxApiResource motionVectors;                            
 
-    float cameraPosition[3]; ///< The camera position in world space
-    float cameraUp[3];       ///< The camera up normalized vector in world space
-    float cameraRight[3];    ///< The camera right normalized vector in world space
-    float cameraForward[3];  ///< The camera forward normalized vector in world space
+    float cameraPosition[3];                                        
+    float cameraUp[3];                                                          
+    float cameraRight[3];                                                          
+    float cameraForward[3];                                                          
 };
 
 static ID3D12Device* _device = nullptr;
@@ -80,7 +80,7 @@ static ID3D12Resource* _interpolation[BUFFER_COUNT] = {};
 static Dx12Resource _uiRes[BUFFER_COUNT] = {};
 static bool _uiIndex[BUFFER_COUNT] = {};
 
-// #define PASSTHRU
+                   
 
 std::mutex _frameBoundaryMutex;
 
@@ -190,7 +190,7 @@ static bool CreateBufferResource(ID3D12Device* InDevice, ID3D12Resource* InResou
 
         if (bufDesc.Width != inDesc.Width || bufDesc.Height != inDesc.Height || bufDesc.Format != inDesc.Format)
         {
-            // FG can still be using it
+                                       
             DeferredRelease::Release(*OutResource);
             LOG_WARN("Release {}x{}, new one: {}x{}", bufDesc.Width, bufDesc.Height, inDesc.Width, inDesc.Height);
         }
@@ -217,7 +217,7 @@ static bool CreateBufferResource(ID3D12Device* InDevice, ID3D12Resource* InResou
     return true;
 }
 
-// Game's FG context is gone, nothing uses these until it's recreated
+                                                                     
 static void ReleaseBuffers()
 {
     for (size_t i = 0; i < BUFFER_COUNT; i++)
@@ -280,14 +280,6 @@ ffxReturnCode_t ffxCreateContext_Dx12FG(ffxContext* context, ffxCreateContextDes
                 s.currentFG->DestroyFGContext();
             }
 
-            // A new context can start its frame ids from a lower value
-            {
-                std::scoped_lock lock(_frameBoundaryMutex);
-                _currentFrameId = 0;
-                _currentIndex = -1;
-                std::fill(std::begin(_frameIdIndex), std::end(_frameIdIndex), UINT64_MAX);
-            }
-
             auto ccDesc = (ffxCreateContextDescFrameGeneration*) desc;
 
             _fgConst = {};
@@ -333,7 +325,7 @@ ffxReturnCode_t ffxCreateContext_Dx12FG(ffxContext* context, ffxCreateContextDes
 
         if (s.currentFG != nullptr && s.currentFGSwapchain != nullptr)
         {
-            *context = (ffxContext) scContext; // s.currentFG->SwapchainContext();
+            *context = (ffxContext) scContext;                                    
             *cDesc->swapchain = (IDXGISwapChain4*) s.currentFGSwapchain;
             return FFX_API_RETURN_OK;
         }
@@ -363,7 +355,7 @@ ffxReturnCode_t ffxCreateContext_Dx12FG(ffxContext* context, ffxCreateContextDes
         auto result =
             cDesc->dxgiFactory->CreateSwapChain(cDesc->gameQueue, cDesc->desc, (IDXGISwapChain**) cDesc->swapchain);
 
-        if (SUCCEEDED(result))
+        if (result == S_OK)
         {
             LOG_INFO("Swapchain created");
 
@@ -413,7 +405,7 @@ ffxReturnCode_t ffxCreateContext_Dx12FG(ffxContext* context, ffxCreateContextDes
         auto result = factory->CreateSwapChainForHwnd(cDesc->gameQueue, cDesc->hwnd, cDesc->desc, cDesc->fullscreenDesc,
                                                       nullptr, (IDXGISwapChain1**) cDesc->swapchain);
 
-        if (SUCCEEDED(result))
+        if (result == S_OK)
         {
             LOG_INFO("Swapchain created");
 
@@ -436,7 +428,7 @@ ffxReturnCode_t ffxCreateContext_Dx12FG(ffxContext* context, ffxCreateContextDes
         return FFX_API_RETURN_ERROR_PARAMETER;
     }
 
-    return PASSTHRU_RETURN_CODE; // rcContinue;
+    return PASSTHRU_RETURN_CODE;               
 }
 
 ffxReturnCode_t ffxDestroyContext_Dx12FG(ffxContext* context, const ffxAllocationCallbacks* memCb)
@@ -475,7 +467,7 @@ ffxReturnCode_t ffxDestroyContext_Dx12FG(ffxContext* context, const ffxAllocatio
         return FFX_API_RETURN_OK;
     }
 
-    return PASSTHRU_RETURN_CODE; // rcContinue;
+    return PASSTHRU_RETURN_CODE;               
 }
 
 ffxReturnCode_t ffxConfigure_Dx12FG(ffxContext* context, ffxConfigureDescHeader* desc)
@@ -548,7 +540,7 @@ ffxReturnCode_t ffxConfigure_Dx12FG(ffxContext* context, ffxConfigureDescHeader*
         }
         else if (!cDesc->frameGenerationEnabled && fg->IsActive())
         {
-            fg->Disable();
+            fg->Deactivate();
             fg->ResetCounters();
         }
 
@@ -582,12 +574,12 @@ ffxReturnCode_t ffxConfigure_Dx12FG(ffxContext* context, ffxConfigureDescHeader*
                 if (fg->FrameGenerationContext() != nullptr && crDesc->distortionField.resource != nullptr)
                 {
                     Dx12Resource dfr {};
-                    dfr.cmdList = nullptr; // Not sure about this
+                    dfr.cmdList = nullptr;                       
                     dfr.height = height;
                     dfr.resource = (ID3D12Resource*) crDesc->distortionField.resource;
                     dfr.state = GetD3D12State((FfxApiResourceState) crDesc->distortionField.state);
                     dfr.type = FG_ResourceType::Distortion;
-                    dfr.validity = FG_ResourceValidity::UntilPresent; // Not sure about this
+                    dfr.validity = FG_ResourceValidity::UntilPresent;                       
                     dfr.width = width;
                     dfr.left = left;
                     dfr.top = top;
@@ -604,24 +596,24 @@ ffxReturnCode_t ffxConfigure_Dx12FG(ffxContext* context, ffxConfigureDescHeader*
                 if (fg->FrameGenerationContext() != nullptr && crDesc->uiResource.resource != nullptr)
                 {
                     auto validity = FG_ResourceValidity::UntilPresent;
-                    // if ((crDesc->flags & FFX_FRAMEGENERATION_UI_COMPOSITION_FLAG_ENABLE_INTERNAL_UI_DOUBLE_BUFFERING)
-                    // >
-                    //     0)
-                    //{
-                    //     LOG_WARN("FFX_FRAMEGENERATION_UI_COMPOSITION_FLAG_ENABLE_INTERNAL_UI_DOUBLE_BUFFERING is
-                    //     set!");
+                                                                                                                        
+                        
+                             
+                       
+                                                                                                                   
+                                  
 
-                    //    // Not sure which cmdList to use
-                    //     validity = FG_ResourceValidity::ValidButMakeCopy;
-                    //}
+                                                          
+                                                                            
+                       
 
                     Dx12Resource ui {};
-                    ui.cmdList = nullptr; // Not sure about this
+                    ui.cmdList = nullptr;                       
                     ui.height = height;
                     ui.resource = (ID3D12Resource*) crDesc->uiResource.resource;
                     ui.state = GetD3D12State((FfxApiResourceState) crDesc->uiResource.state);
                     ui.type = FG_ResourceType::UIColor;
-                    ui.validity = validity; // Not sure about this
+                    ui.validity = validity;                       
                     ui.width = width;
                     ui.left = left;
                     ui.top = top;
@@ -639,14 +631,14 @@ ffxReturnCode_t ffxConfigure_Dx12FG(ffxContext* context, ffxConfigureDescHeader*
             !Config::Instance()->FSRFGSkipConfigForHudless.value_or_default())
         {
             Dx12Resource hudless {};
-            hudless.cmdList = nullptr; // Not sure about this
+            hudless.cmdList = nullptr;                       
             hudless.height = height;
             hudless.resource = (ID3D12Resource*) cDesc->HUDLessColor.resource;
             hudless.state = GetD3D12State((FfxApiResourceState) cDesc->HUDLessColor.state);
             hudless.type = FG_ResourceType::HudlessColor;
             hudless.validity = Config::Instance()->FGHudlessValidNow.value_or_default()
                                    ? FG_ResourceValidity::ValidNow
-                                   : FG_ResourceValidity::UntilPresent; // Not sure about this
+                                   : FG_ResourceValidity::UntilPresent;                       
             hudless.width = width;
             hudless.left = left;
             hudless.top = top;
@@ -678,15 +670,15 @@ ffxReturnCode_t ffxConfigure_Dx12FG(ffxContext* context, ffxConfigureDescHeader*
             LOG_DEBUG("allowAsyncWorkloads: {}, onlyPresentGenerated: {}", cDesc->allowAsyncWorkloads,
                       cDesc->onlyPresentGenerated);
 
-        // Not used:
-        //   cDesc->allowAsyncWorkloads
-        //   cDesc->onlyPresentGenerated
-        //   cDesc->frameID
-        //   cDesc->frameGenerationCallback
-        //   cDesc->frameGenerationCallbackUserContext
-        //   cDesc->presentCallback
-        //   cDesc->presentCallbackUserContext
-        //   cDesc->swapChain
+                    
+                                       
+                                        
+                           
+                                           
+                                                      
+                                   
+                                              
+                             
 
         LOG_DEBUG("FFX_API_CONFIGURE_DESC_TYPE_FRAMEGENERATION done");
 
@@ -719,7 +711,7 @@ ffxReturnCode_t ffxConfigure_Dx12FG(ffxContext* context, ffxConfigureDescHeader*
                 left = 0;
             }
 
-            // Check for FFX_API_CONFIGURE_DESC_TYPE_FRAMEGENERATIONSWAPCHAIN_REGISTERUIRESOURCE_DX12
+                                                                                                     
             ffxConfigureDescHeader* next = nullptr;
             next = desc;
             while (next->pNext != nullptr)
@@ -741,17 +733,17 @@ ffxReturnCode_t ffxConfigure_Dx12FG(ffxContext* context, ffxConfigureDescHeader*
                             LOG_WARN(
                                 "FFX_FRAMEGENERATION_UI_COMPOSITION_FLAG_ENABLE_INTERNAL_UI_DOUBLE_BUFFERING is set!");
 
-                            // Not sure which cmdList to use
-                            // validity = FG_ResourceValidity::ValidNow;
+                                                            
+                                                                        
                         }
 
                         Dx12Resource ui {};
-                        ui.cmdList = nullptr; // Not sure about this
+                        ui.cmdList = nullptr;                       
                         ui.height = height;
                         ui.resource = (ID3D12Resource*) uiDesc->uiResource.resource;
                         ui.state = GetD3D12State((FfxApiResourceState) uiDesc->uiResource.state);
                         ui.type = FG_ResourceType::UIColor;
-                        ui.validity = validity; // Not sure about this
+                        ui.validity = validity;                       
                         ui.width = width;
                         ui.left = left;
                         ui.top = top;
@@ -766,12 +758,12 @@ ffxReturnCode_t ffxConfigure_Dx12FG(ffxContext* context, ffxConfigureDescHeader*
             }
 
             Dx12Resource dfr {};
-            dfr.cmdList = nullptr; // Not sure about this
+            dfr.cmdList = nullptr;                       
             dfr.height = height;
             dfr.resource = (ID3D12Resource*) crDesc->distortionField.resource;
             dfr.state = GetD3D12State((FfxApiResourceState) crDesc->distortionField.state);
             dfr.type = FG_ResourceType::Distortion;
-            dfr.validity = FG_ResourceValidity::UntilPresent; // Not sure about this
+            dfr.validity = FG_ResourceValidity::UntilPresent;                       
             dfr.width = width;
             dfr.left = left;
             dfr.top = top;
@@ -809,7 +801,7 @@ ffxReturnCode_t ffxConfigure_Dx12FG(ffxContext* context, ffxConfigureDescHeader*
                 left = 0;
             }
 
-            // Check for FFX_API_CONFIGURE_DESC_TYPE_FRAMEGENERATION_REGISTERDISTORTIONRESOURCE
+                                                                                               
             ffxConfigureDescHeader* next = nullptr;
             next = desc;
             while (next->pNext != nullptr)
@@ -824,12 +816,12 @@ ffxReturnCode_t ffxConfigure_Dx12FG(ffxContext* context, ffxConfigureDescHeader*
                     if (fg->FrameGenerationContext() != nullptr && crDesc->distortionField.resource != nullptr)
                     {
                         Dx12Resource dfr {};
-                        dfr.cmdList = nullptr; // Not sure about this
+                        dfr.cmdList = nullptr;                       
                         dfr.height = height;
                         dfr.resource = (ID3D12Resource*) crDesc->distortionField.resource;
                         dfr.state = GetD3D12State((FfxApiResourceState) crDesc->distortionField.state);
                         dfr.type = FG_ResourceType::Distortion;
-                        dfr.validity = FG_ResourceValidity::UntilPresent; // Not sure about this
+                        dfr.validity = FG_ResourceValidity::UntilPresent;                       
                         dfr.width = width;
                         dfr.left = left;
                         dfr.top = top;
@@ -841,12 +833,12 @@ ffxReturnCode_t ffxConfigure_Dx12FG(ffxContext* context, ffxConfigureDescHeader*
             }
 
             Dx12Resource ui {};
-            ui.cmdList = nullptr; // Not sure about this
+            ui.cmdList = nullptr;                       
             ui.height = height;
             ui.resource = (ID3D12Resource*) crDesc->uiResource.resource;
             ui.state = GetD3D12State((FfxApiResourceState) crDesc->uiResource.state);
             ui.type = FG_ResourceType::UIColor;
-            ui.validity = FG_ResourceValidity::UntilPresent; // Not sure about this
+            ui.validity = FG_ResourceValidity::UntilPresent;                       
             ui.width = width;
             ui.left = left;
             ui.top = top;
@@ -873,7 +865,7 @@ ffxReturnCode_t ffxConfigure_Dx12FG(ffxContext* context, ffxConfigureDescHeader*
         return FFX_API_RETURN_OK;
     }
 
-    return PASSTHRU_RETURN_CODE; // rcContinue;
+    return PASSTHRU_RETURN_CODE;               
 }
 
 ffxReturnCode_t ffxQuery_Dx12FG(ffxContext* context, ffxQueryDescHeader* desc)
@@ -919,9 +911,7 @@ ffxReturnCode_t ffxQuery_Dx12FG(ffxContext* context, ffxQueryDescHeader* desc)
     else if (desc->type == FFX_API_QUERY_DESC_TYPE_FRAMEGENERATIONSWAPCHAIN_INTERPOLATIONTEXTURE_DX12)
     {
         auto fg = State::Instance().currentFG;
-
-        // The game's FG context can outlive the FG swapchain
-        if (fg != nullptr && State::Instance().currentFGSwapchain != nullptr)
+        if (fg != nullptr)
         {
             auto cDesc = (ffxQueryDescFrameGenerationSwapChainInterpolationTextureDX12*) desc;
             auto fIndex = fg->GetIndexWillBeDispatched();
@@ -983,7 +973,7 @@ ffxReturnCode_t ffxQuery_Dx12FG(ffxContext* context, ffxQueryDescHeader* desc)
         return FFX_API_RETURN_OK;
     }
 
-    return PASSTHRU_RETURN_CODE; // rcContinue;
+    return PASSTHRU_RETURN_CODE;               
 }
 
 ffxReturnCode_t ffxDispatch_Dx12FG(ffxContext* context, ffxDispatchDescHeader* desc)
@@ -1074,7 +1064,7 @@ ffxReturnCode_t ffxDispatch_Dx12FG(ffxContext* context, ffxDispatchDescHeader* d
         if (!fg->IsActive() || fg->IsPaused())
             return FFX_API_RETURN_OK;
 
-        //  Camera Data
+                       
         bool cameraDataFound = false;
         ffxDispatchDescHeader* next = nullptr;
         next = desc;
@@ -1094,7 +1084,7 @@ ffxReturnCode_t ffxDispatch_Dx12FG(ffxContext* context, ffxDispatchDescHeader* d
             }
         }
 
-        // Camera Values
+                        
         UINT64 dispWidth = 0;
         UINT dispHeight = 0;
         fg->GetInterpolationRect(dispWidth, dispHeight, fIndex);
@@ -1102,7 +1092,7 @@ ffxReturnCode_t ffxDispatch_Dx12FG(ffxContext* context, ffxDispatchDescHeader* d
         fg->SetCameraValues(cdDesc->cameraNear, cdDesc->cameraFar, cdDesc->cameraFovAngleVertical, aspectRatio, 0.0f,
                             fIndex);
 
-        // Other values
+                       
         fg->SetFrameTimeDelta(cdDesc->frameTimeDelta, fIndex);
         fg->SetJitter(cdDesc->jitterOffset.x, cdDesc->jitterOffset.y, fIndex);
         fg->SetMVScale(cdDesc->motionVectorScale.x, cdDesc->motionVectorScale.y, fIndex);
@@ -1112,7 +1102,7 @@ ffxReturnCode_t ffxDispatch_Dx12FG(ffxContext* context, ffxDispatchDescHeader* d
         {
             Dx12Resource depth {};
             depth.cmdList = (ID3D12GraphicsCommandList*) cdDesc->commandList;
-            depth.height = cdDesc->renderSize.height; // cdDesc->depth.description.width;
+            depth.height = cdDesc->renderSize.height;                                    
             depth.resource = (ID3D12Resource*) cdDesc->depth.resource;
             depth.state = GetD3D12State((FfxApiResourceState) cdDesc->depth.state);
             depth.type = FG_ResourceType::Depth;
@@ -1122,7 +1112,7 @@ ffxReturnCode_t ffxDispatch_Dx12FG(ffxContext* context, ffxDispatchDescHeader* d
             else
                 depth.validity = FG_ResourceValidity::UntilPresent;
 
-            depth.width = cdDesc->renderSize.width; // cdDesc->depth.description.height;
+            depth.width = cdDesc->renderSize.width;                                     
             depth.frameIndex = fIndex;
 
             fg->SetResource(&depth);
@@ -1146,7 +1136,7 @@ ffxReturnCode_t ffxDispatch_Dx12FG(ffxContext* context, ffxDispatchDescHeader* d
 
             Dx12Resource velocity {};
             velocity.cmdList = (ID3D12GraphicsCommandList*) cdDesc->commandList;
-            velocity.height = height; // cdDesc->motionVectors.description.width;
+            velocity.height = height;                                            
             velocity.resource = (ID3D12Resource*) cdDesc->motionVectors.resource;
             velocity.state = GetD3D12State((FfxApiResourceState) cdDesc->motionVectors.state);
             velocity.type = FG_ResourceType::Velocity;
@@ -1156,7 +1146,7 @@ ffxReturnCode_t ffxDispatch_Dx12FG(ffxContext* context, ffxDispatchDescHeader* d
             else
                 velocity.validity = FG_ResourceValidity::UntilPresent;
 
-            velocity.width = width; // cdDesc->motionVectors.description.height;
+            velocity.width = width;                                             
             velocity.frameIndex = fIndex;
 
             fg->SetResource(&velocity);
@@ -1179,14 +1169,14 @@ ffxReturnCode_t ffxDispatch_Dx12FG(ffxContext* context, ffxDispatchDescHeader* d
         if (!fg->IsActive() || fg->IsPaused())
             return FFX_API_RETURN_OK;
 
-        //  Camera Data
+                       
         bool cameraDataFound = true;
 
         fg->SetCameraData(cdDesc->cameraPosition, cdDesc->cameraUp, cdDesc->cameraRight, cdDesc->cameraForward, fIndex);
 
         cameraDataFound = true;
 
-        // Camera Values
+                        
         UINT64 dispWidth = 0;
         UINT dispHeight = 0;
         fg->GetInterpolationRect(dispWidth, dispHeight, fIndex);
@@ -1194,7 +1184,7 @@ ffxReturnCode_t ffxDispatch_Dx12FG(ffxContext* context, ffxDispatchDescHeader* d
         fg->SetCameraValues(cdDesc->cameraNear, cdDesc->cameraFar, cdDesc->cameraFovAngleVertical, aspectRatio, 0.0f,
                             fIndex);
 
-        // Other values
+                       
         fg->SetFrameTimeDelta(cdDesc->frameTimeDelta, fIndex);
         fg->SetJitter(cdDesc->jitterOffset.x, cdDesc->jitterOffset.y, fIndex);
         fg->SetMVScale(cdDesc->motionVectorScale.x, cdDesc->motionVectorScale.y, fIndex);
@@ -1204,7 +1194,7 @@ ffxReturnCode_t ffxDispatch_Dx12FG(ffxContext* context, ffxDispatchDescHeader* d
         {
             Dx12Resource depth {};
             depth.cmdList = (ID3D12GraphicsCommandList*) cdDesc->commandList;
-            depth.height = cdDesc->renderSize.height; // cdDesc->depth.description.width;
+            depth.height = cdDesc->renderSize.height;                                    
             depth.resource = (ID3D12Resource*) cdDesc->depth.resource;
             depth.state = GetD3D12State((FfxApiResourceState) cdDesc->depth.state);
             depth.type = FG_ResourceType::Depth;
@@ -1214,7 +1204,7 @@ ffxReturnCode_t ffxDispatch_Dx12FG(ffxContext* context, ffxDispatchDescHeader* d
             else
                 depth.validity = FG_ResourceValidity::UntilPresent;
 
-            depth.width = cdDesc->renderSize.width; // cdDesc->depth.description.height;
+            depth.width = cdDesc->renderSize.width;                                     
             depth.frameIndex = fIndex;
 
             fg->SetResource(&depth);
@@ -1238,7 +1228,7 @@ ffxReturnCode_t ffxDispatch_Dx12FG(ffxContext* context, ffxDispatchDescHeader* d
 
             Dx12Resource velocity {};
             velocity.cmdList = (ID3D12GraphicsCommandList*) cdDesc->commandList;
-            velocity.height = height; // cdDesc->motionVectors.description.width;
+            velocity.height = height;                                            
             velocity.resource = (ID3D12Resource*) cdDesc->motionVectors.resource;
             velocity.state = GetD3D12State((FfxApiResourceState) cdDesc->motionVectors.state);
             velocity.type = FG_ResourceType::Velocity;
@@ -1248,7 +1238,7 @@ ffxReturnCode_t ffxDispatch_Dx12FG(ffxContext* context, ffxDispatchDescHeader* d
             else
                 velocity.validity = FG_ResourceValidity::UntilPresent;
 
-            velocity.width = width; // cdDesc->motionVectors.description.height;
+            velocity.width = width;                                             
             velocity.frameIndex = fIndex;
 
             fg->SetResource(&velocity);
@@ -1283,13 +1273,13 @@ void ffxPresentCallback()
     if (fg == nullptr || fg->FrameGenerationContext() == nullptr || fg->SwapchainContext() == nullptr)
         return;
 
-    // if (_lastCallbackFrameId == 0 || _lastCallbackFrameId > _callbackFrameId ||
-    //     (_callbackFrameId - _lastCallbackFrameId) > 2)
-    //{
-    //     _lastCallbackFrameId = _callbackFrameId - 1;
-    // }
+                                                                                  
+                                                         
+       
+                                                       
+        
 
-    //_lastCallbackFrameId++;
+                             
 
     auto fIndex = fg->GetIndexWillBeDispatched();
 

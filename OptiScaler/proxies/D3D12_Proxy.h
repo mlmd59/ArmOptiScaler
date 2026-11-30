@@ -32,7 +32,7 @@ class D3d12Proxy
         {
             _dll = KernelBaseProxy::GetModuleHandleW_()(L"d3d12.dll");
 
-            // Doing this in games with Agility SDK before they are set up will crash
+                                                                                     
             if (_dll == nullptr)
                 _dll = NtdllProxy::LoadLibraryExW_Ldr(L"d3d12.dll", NULL, 0);
         }
@@ -65,7 +65,7 @@ class D3d12Proxy
 
     static HMODULE Module() { return _dll; }
 
-    // Original methods
+                       
     static PFN_D3D12CreateDevice D3D12CreateDevice_() { return _D3D12CreateDevice; }
     static PFN_D3D12SerializeRootSignature D3D12SerializeRootSignature_() { return _D3D12SerializeRootSignature; }
     static PFN_D3D12CreateRootSignatureDeserializer D3D12CreateRootSignatureDeserializer_()
@@ -87,7 +87,7 @@ class D3d12Proxy
     }
     static PFN_D3D12GetInterface D3D12GetInterface_() { return _D3D12GetInterface; }
 
-    // Hooked methods
+                     
     static PFN_D3D12CreateDevice D3D12CreateDevice_Hooked()
     {
         return (PFN_D3D12CreateDevice) KernelBaseProxy::GetProcAddress_()(_dll, "D3D12CreateDevice");
@@ -126,7 +126,7 @@ class D3d12Proxy
         return (PFN_D3D12GetInterface) KernelBaseProxy::GetProcAddress_()(_dll, "D3D12GetInterface");
     }
 
-    // Hook methods
+                   
     static PFN_D3D12CreateDevice Hook_D3D12CreateDevice(PVOID method)
     {
         auto addr = D3D12CreateDevice_ForHook();
@@ -141,10 +141,7 @@ class D3d12Proxy
             return nullptr;
         }
 
-        // As the proxy dll we hooked our own export, its trampoline would call back into the proxy
-        if (HookModule() == _dll)
-            _D3D12CreateDevice = addr;
-
+                                    
         return addr;
     }
 
@@ -162,10 +159,7 @@ class D3d12Proxy
             return nullptr;
         }
 
-        // As the proxy dll we hooked our own export, its trampoline would call back into the proxy
-        if (HookModule() == _dll)
-            _D3D12SerializeRootSignature = addr;
-
+                                              
         return addr;
     }
 
@@ -183,10 +177,7 @@ class D3d12Proxy
             return nullptr;
         }
 
-        // As the proxy dll we hooked our own export, its trampoline would call back into the proxy
-        if (HookModule() == _dll)
-            _D3D12CreateRootSignatureDeserializer = addr;
-
+                                                       
         return addr;
     }
 
@@ -204,10 +195,7 @@ class D3d12Proxy
             return nullptr;
         }
 
-        // As the proxy dll we hooked our own export, its trampoline would call back into the proxy
-        if (HookModule() == _dll)
-            _D3D12SerializeVersionedRootSignature = addr;
-
+                                                       
         return addr;
     }
 
@@ -226,10 +214,7 @@ class D3d12Proxy
             return nullptr;
         }
 
-        // As the proxy dll we hooked our own export, its trampoline would call back into the proxy
-        if (HookModule() == _dll)
-            _D3D12CreateVersionedRootSignatureDeserializer = addr;
-
+                                                                
         return addr;
     }
 
@@ -247,10 +232,7 @@ class D3d12Proxy
             return nullptr;
         }
 
-        // As the proxy dll we hooked our own export, its trampoline would call back into the proxy
-        if (HookModule() == _dll)
-            _D3D12GetDebugInterface = addr;
-
+                                         
         return addr;
     }
 
@@ -268,10 +250,7 @@ class D3d12Proxy
             return nullptr;
         }
 
-        // As the proxy dll we hooked our own export, its trampoline would call back into the proxy
-        if (HookModule() == _dll)
-            _D3D12EnableExperimentalFeatures = addr;
-
+                                                  
         return addr;
     }
 
@@ -289,10 +268,7 @@ class D3d12Proxy
             return nullptr;
         }
 
-        // As the proxy dll we hooked our own export, its trampoline would call back into the proxy
-        if (HookModule() == _dll)
-            _D3D12GetInterface = addr;
-
+                                    
         return addr;
     }
 

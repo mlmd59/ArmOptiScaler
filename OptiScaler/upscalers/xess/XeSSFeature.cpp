@@ -38,7 +38,7 @@ bool XeSSFeature::InitXeSS(ID3D12Device* device, const NVSDK_NGX_Parameter* InPa
     {
 #ifndef DONT_USE_XMX
         ScopedSkipSpoofingGlobal skipSpoofingGlobal {};
-#endif // !DONT_USE_XMX
+#endif                 
 
         auto ret = XeSSProxy::D3D12CreateContext()(device, &_xessContext);
 
@@ -88,9 +88,7 @@ bool XeSSFeature::InitXeSS(ID3D12Device* device, const NVSDK_NGX_Parameter* InPa
             xessParams.initFlags |= XESS_INIT_FLAG_HIGH_RES_MV;
 
         int responsiveMask = 0;
-        // Evaluate disables the mask when none comes, the flag must stay off after its recreate
-        if (!Config::Instance()->DisableReactiveMask.value_or(false) &&
-            InParameters->Get("XeSS.ResponsivePixelMask", &responsiveMask) == NVSDK_NGX_Result_Success &&
+        if (InParameters->Get("XeSS.ResponsivePixelMask", &responsiveMask) == NVSDK_NGX_Result_Success &&
             responsiveMask > 0)
             xessParams.initFlags |= XESS_INIT_FLAG_RESPONSIVE_PIXEL_MASK;
 
@@ -106,7 +104,7 @@ bool XeSSFeature::InitXeSS(ID3D12Device* device, const NVSDK_NGX_Parameter* InPa
         switch (PerfQualityValue())
         {
         case NVSDK_NGX_PerfQuality_Value_UltraPerformance:
-            if (Version() >= feature_version { 1, 3, 0 })
+            if (Version().major >= 1 && Version().minor >= 3)
                 xessParams.qualitySetting = XESS_QUALITY_SETTING_ULTRA_PERFORMANCE;
             else
                 xessParams.qualitySetting = XESS_QUALITY_SETTING_PERFORMANCE;
@@ -114,7 +112,7 @@ bool XeSSFeature::InitXeSS(ID3D12Device* device, const NVSDK_NGX_Parameter* InPa
             break;
 
         case NVSDK_NGX_PerfQuality_Value_MaxPerf:
-            if (Version() >= feature_version { 1, 3, 0 })
+            if (Version().major >= 1 && Version().minor >= 3)
                 xessParams.qualitySetting = XESS_QUALITY_SETTING_BALANCED;
             else
                 xessParams.qualitySetting = XESS_QUALITY_SETTING_PERFORMANCE;
@@ -122,7 +120,7 @@ bool XeSSFeature::InitXeSS(ID3D12Device* device, const NVSDK_NGX_Parameter* InPa
             break;
 
         case NVSDK_NGX_PerfQuality_Value_Balanced:
-            if (Version() >= feature_version { 1, 3, 0 })
+            if (Version().major >= 1 && Version().minor >= 3)
                 xessParams.qualitySetting = XESS_QUALITY_SETTING_QUALITY;
             else
                 xessParams.qualitySetting = XESS_QUALITY_SETTING_BALANCED;
@@ -130,7 +128,7 @@ bool XeSSFeature::InitXeSS(ID3D12Device* device, const NVSDK_NGX_Parameter* InPa
             break;
 
         case NVSDK_NGX_PerfQuality_Value_MaxQuality:
-            if (Version() >= feature_version { 1, 3, 0 })
+            if (Version().major >= 1 && Version().minor >= 3)
                 xessParams.qualitySetting = XESS_QUALITY_SETTING_ULTRA_QUALITY;
             else
                 xessParams.qualitySetting = XESS_QUALITY_SETTING_QUALITY;
@@ -138,7 +136,7 @@ bool XeSSFeature::InitXeSS(ID3D12Device* device, const NVSDK_NGX_Parameter* InPa
             break;
 
         case NVSDK_NGX_PerfQuality_Value_UltraQuality:
-            if (Version() >= feature_version { 1, 3, 0 })
+            if (Version().major >= 1 && Version().minor >= 3)
                 xessParams.qualitySetting = XESS_QUALITY_SETTING_ULTRA_QUALITY_PLUS;
             else
                 xessParams.qualitySetting = XESS_QUALITY_SETTING_ULTRA_QUALITY;
@@ -146,7 +144,7 @@ bool XeSSFeature::InitXeSS(ID3D12Device* device, const NVSDK_NGX_Parameter* InPa
             break;
 
         case NVSDK_NGX_PerfQuality_Value_DLAA:
-            if (Version() >= feature_version { 1, 3, 0 })
+            if (Version().major >= 1 && Version().minor >= 3)
                 xessParams.qualitySetting = XESS_QUALITY_SETTING_AA;
             else
                 xessParams.qualitySetting = XESS_QUALITY_SETTING_ULTRA_QUALITY;
@@ -154,8 +152,8 @@ bool XeSSFeature::InitXeSS(ID3D12Device* device, const NVSDK_NGX_Parameter* InPa
             break;
 
         default:
-            xessParams.qualitySetting = XESS_QUALITY_SETTING_BALANCED; // Set out-of-range value for non-existing
-                                                                       // XESS_QUALITY_SETTING_BALANCED mode
+            xessParams.qualitySetting = XESS_QUALITY_SETTING_BALANCED;                                           
+                                                                                                            
             break;
         }
 
@@ -189,7 +187,7 @@ bool XeSSFeature::InitXeSS(ID3D12Device* device, const NVSDK_NGX_Parameter* InPa
             _targetWidth = RenderWidth();
             _targetHeight = RenderHeight();
 
-            // enable output scaling to restore image
+                                                     
             if (LowResMV())
             {
                 Config::Instance()->OutputScalingMultiplier = 1.0f;
@@ -200,7 +198,7 @@ bool XeSSFeature::InitXeSS(ID3D12Device* device, const NVSDK_NGX_Parameter* InPa
         xessParams.outputResolution.x = TargetWidth();
         xessParams.outputResolution.y = TargetHeight();
 
-        // create heaps to prevent create heap errors of xess
+                                                             
         if (Config::Instance()->CreateHeaps.value_or_default())
         {
             HRESULT hr;
@@ -243,7 +241,7 @@ bool XeSSFeature::InitXeSS(ID3D12Device* device, const NVSDK_NGX_Parameter* InPa
                     }
                     else
                     {
-                        SAFE_RELEASE(_localBufferHeap);
+                        _localBufferHeap->Release();
                         LOG_ERROR("CreateHeap textureHeapDesc failed {0:x}!", (UINT) hr);
                     }
                 }
@@ -258,7 +256,7 @@ bool XeSSFeature::InitXeSS(ID3D12Device* device, const NVSDK_NGX_Parameter* InPa
             }
         }
 
-        // try to build pipelines with local pipeline object
+                                                            
         if (Config::Instance()->BuildPipelines.value_or_default() && Version() > feature_version { 1, 2, 0 })
         {
             LOG_DEBUG("xessD3D12BuildPipelines!");
@@ -308,9 +306,11 @@ bool XeSSFeature::InitXeSS(ID3D12Device* device, const NVSDK_NGX_Parameter* InPa
 
         LOG_DEBUG("xessD3D12Init!");
 
-        if (auto networkModel = Config::Instance()->NetworkModel.value_or(-1); networkModel >= 0 && networkModel <= 5)
+        if (Config::Instance()->NetworkModel.has_value() && Config::Instance()->NetworkModel.value() >= 0 &&
+            Config::Instance()->NetworkModel.value() <= 5)
         {
-            ret = XeSSProxy::SelectNetworkModel()(_xessContext, (xess_network_model_t) networkModel);
+            ret = XeSSProxy::SelectNetworkModel()(_xessContext,
+                                                  (xess_network_model_t) Config::Instance()->NetworkModel.value());
             LOG_ERROR("xessSelectNetworkModel result: {0}", ResultToString(ret));
         }
 

@@ -12,33 +12,33 @@ class InputReflex
                                                     .noFrameId = false,
                                                     .markerMode = InputMarkerMode::FullMarkers };
 
-    // OptiScaler's own Streamline (DLSSG output) with fakenvapi: the input when the game has none of its own
+                                                                                                             
     const static inline InputContext optiScalerContext { .caller = LowLatencyInput::OptiScaler,
                                                          .noFrameId = false,
                                                          .markerMode = InputMarkerMode::FullMarkers };
 
-    // The async markers of its generated frames' presents, the output needs them with any input
+                                                                                                
     const static inline InputContext optiScalerAsyncContext { .caller = LowLatencyInput::OptiScaler,
                                                               .localContext = true,
                                                               .noFrameId = false,
                                                               .markerMode = InputMarkerMode::FullMarkers };
 
-    // What OptiScaler's Streamline set, it expects to read it back
+                                                                   
     static inline bool optiScalerLowLatency = false;
 
-    // nvapi's Vulkan Reflex, deprecated for VK_NV_low_latency2 (InputReflexVk)
+                                                                               
     const static inline InputContext vulkanContext { .caller = LowLatencyInput::Reflex,
                                                      .noFrameId = false,
                                                      .markerMode = InputMarkerMode::FullMarkers,
                                                      .api = API::Vulkan };
 
-    // The game waits on it after each sleep
+                                            
     static inline VkSemaphore vkSemaphore = VK_NULL_HANDLE;
 
     static NvAPI_Status SendGameMarker(IUnknown* pDev, NV_LATENCY_MARKER_PARAMS* params, bool toStreamline);
 
   public:
-    // The call comes from OptiScaler's own Streamline (DLSSG output)
+                                                                     
     static bool FromOptiScaler(void* returnAddress);
 
     static NvAPI_Status D3D_SetSleepMode(IUnknown* pDev, NV_SET_SLEEP_MODE_PARAMS* pSetSleepModeParams);
@@ -49,7 +49,7 @@ class InputReflex
     static NvAPI_Status D3D12_SetAsyncFrameMarker(ID3D12CommandQueue* pCommandQueue,
                                                   NV_ASYNC_FRAME_MARKER_PARAMS* pSetAsyncFrameMarkerParams);
 
-    // Vulkan
+             
     static NvAPI_Status Vulkan_InitLowLatencyDevice(HANDLE vkDevice, HANDLE* signalSemaphoreHandle);
     static NvAPI_Status Vulkan_DestroyLowLatencyDevice(HANDLE vkDevice);
     static NvAPI_Status Vulkan_GetSleepStatus(HANDLE vkDevice,

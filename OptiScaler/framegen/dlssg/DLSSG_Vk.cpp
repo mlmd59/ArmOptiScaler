@@ -9,7 +9,7 @@
 
 DLSSG_Vk::DLSSG_Vk() : IFGFeature_Vk(), DLSSG_Common(), IFGFeature()
 {
-    // Streamline's own, its vkCreateDevice adds them for any feature
+                                                                     
     _requiredExtensions = { VK_KHR_PUSH_DESCRIPTOR_EXTENSION_NAME };
     _requiredFeatures12 = { "timelineSemaphore", "descriptorIndexing" };
 
@@ -29,7 +29,7 @@ DLSSG_Vk::DLSSG_Vk() : IFGFeature_Vk(), DLSSG_Common(), IFGFeature()
         append(_requiredFeatures12, requirements.vkFeatures12, requirements.vkNumFeatures12);
         append(_requiredFeatures13, requirements.vkFeatures13, requirements.vkNumFeatures13);
 
-        // The game's instance already exists
+                                             
         for (uint32_t i = 0; i < requirements.vkNumInstanceExtensions; i++)
             LOG_WARN("Can't add instance extension: {}", requirements.vkInstanceExtensions[i]);
     }
@@ -40,7 +40,7 @@ DLSSG_Vk::DLSSG_Vk() : IFGFeature_Vk(), DLSSG_Common(), IFGFeature()
 
     for (uint32_t i = 0; i < _extraQueues.size(); i++)
     {
-        // DLSSG presents the generated frames from its graphics queue
+                                                                      
         if (i < _graphicsQueueCount)
         {
             _extraQueues[i].flags = VK_QUEUE_GRAPHICS_BIT;
@@ -55,7 +55,7 @@ DLSSG_Vk::DLSSG_Vk() : IFGFeature_Vk(), DLSSG_Common(), IFGFeature()
 
 DLSSG_Vk::~DLSSG_Vk() { Shutdown(); }
 
-// Graphics families with more queues than the game takes
+                                                         
 static bool HasFreeGraphicsQueue(VkPhysicalDevice physicalDevice, const VkDeviceCreateInfo& createInfo)
 {
     uint32_t familyCount = 0;
@@ -85,8 +85,8 @@ static bool HasFreeGraphicsQueue(VkPhysicalDevice physicalDevice, const VkDevice
 
 void DLSSG_Vk::PrepareDevice(VkPhysicalDevice physicalDevice, VkDeviceCreateInfo& createInfo)
 {
-    // Some drivers have a single graphics queue, which the game takes. A compute queue that can present stands in for
-    // it, FFX presents its generated frames from one too.
+                                                                                                                      
+                                                          
     if (!HasFreeGraphicsQueue(physicalDevice, createInfo))
     {
         LOG_INFO("No free graphics queue, Streamline's graphics queues are compute ones");
@@ -156,8 +156,8 @@ void DLSSG_Vk::EnableFeatures(VkPhysicalDevice physicalDevice, VkDeviceCreateInf
     bool merged12 = false;
     bool merged13 = false;
 
-    // TODO: only the game's own Vulkan 1.2/1.3 feature structs get Streamline's features, games chaining the per
-    // feature structs instead would need them added the way Streamline's vkCreateDevice does
+                                                                                                                 
+                                                                                             
     for (auto next = (VkBaseOutStructure*) createInfo.pNext; next != nullptr; next = next->pNext)
     {
         if (next->sType == VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_VULKAN_1_2_FEATURES)
@@ -193,7 +193,7 @@ void DLSSG_Vk::EnableFeatures(VkPhysicalDevice physicalDevice, VkDeviceCreateInf
 
 bool DLSSG_Vk::SetupStreamline(VkDevice device)
 {
-    // Streamline takes one device for the process' lifetime, the last created one has the queues reserved
+                                                                                                          
     if (_slDevice != VK_NULL_HANDLE || device != _device)
         return device == _slDevice;
 
@@ -205,8 +205,8 @@ bool DLSSG_Vk::SetupStreamline(VkDevice device)
         return false;
     }
 
-    // Streamline uses its queues of a kind as consecutive ones of one family. Sharing the game's instead breaks, its
-    // DLSSG submits to them from its own threads.
+                                                                                                                     
+                                                  
     auto hasQueues = [&](uint32_t first, uint32_t count)
     {
         for (uint32_t i = first; i < first + count; i++)
@@ -262,8 +262,8 @@ bool DLSSG_Vk::SetupStreamline(VkDevice device)
     return true;
 }
 
-// Streamline's DLSSG finds a swapchain's window through the surfaces it saw being created. The game's are older than
-// Streamline's setup, so Streamline gets them again from its vkCreateWin32SurfaceKHR, which the hooks answer with them.
+                                                                                                                     
+                                                                                                                        
 void DLSSG_Vk::ShowSurface(VkSurfaceKHR surface)
 {
     auto createSurface = (PFN_vkCreateWin32SurfaceKHR) KernelBaseProxy::GetProcAddress_()(StreamlineProxy::Module(),
@@ -286,7 +286,7 @@ void DLSSG_Vk::ShowSurface(VkSurfaceKHR surface)
     createSurface(instance, &info, nullptr, &shown);
     VulkanHooks::existingSurface = VK_NULL_HANDLE;
 
-    // The driver made a new one, Streamline didn't go through the hooks
+                                                                        
     if (shown != surface && shown != VK_NULL_HANDLE)
     {
         LOG_WARN("Streamline got a new surface instead of the game's");
@@ -317,21 +317,6 @@ bool DLSSG_Vk::CreateSwapchain(VkDevice device, const VkSwapchainCreateInfoKHR* 
 
     QueryState();
 
-    // Streamline knows only the images it asked for, numFramesToGenerateMax + 1, an acquired one past them crashes
-    // its present
-    uint32_t imageCount = 0;
-    auto getImages = (PFN_vkGetSwapchainImagesKHR) VulkanHooks::OriginalSwapchainFunction("vkGetSwapchainImagesKHR");
-    const uint32_t streamlineImageCount = (uint32_t) _streamlineMaxInterpolationCount + 1;
-
-    if (getImages != nullptr && getImages(device, *pSwapchain, &imageCount, nullptr) == VK_SUCCESS &&
-        imageCount > streamlineImageCount)
-    {
-        LOG_ERROR("The driver or a Vulkan layer made {} swapchain images, Streamline expects {}, DLSSG will likely "
-                  "crash",
-                  imageCount, streamlineImageCount);
-    }
-
-    _slSwapchains.insert(*pSwapchain);
     _swapchain = *pSwapchain;
     _swapchainFormat = pCreateInfo->imageFormat;
     _swapchainExtent = pCreateInfo->imageExtent;
@@ -341,8 +326,8 @@ bool DLSSG_Vk::CreateSwapchain(VkDevice device, const VkSwapchainCreateInfoKHR* 
 
 bool DLSSG_Vk::DestroySwapchain(VkDevice device, VkSwapchainKHR swapchain, const VkAllocationCallbacks* pAllocator)
 {
-    // Streamline keeps data for all the swapchains it created, the replaced ones included
-    if (device != _slDevice || _sl.destroySwapchain == nullptr || _slSwapchains.erase(swapchain) == 0)
+                                                                                          
+    if (device != _slDevice || _sl.destroySwapchain == nullptr)
         return false;
 
     if (swapchain == _swapchain)
@@ -372,9 +357,9 @@ VkResult DLSSG_Vk::QueuePresent(VkQueue queue, const VkPresentInfoKHR* pPresentI
     auto& state = State::Instance();
     const bool active = IsActive() && !IsPaused();
 
-    state.SetDlssgDetectedInterpolationCount(active ? GetInterpolatedFrameCount() : 0);
+    state.dlssgDetectedInterpolationCount = active ? GetInterpolatedFrameCount() : 0;
 
-    // The game's Vulkan Reflex markers don't reach this Streamline, DLSSG paces the generated frames with these
+                                                                                                                
     sl::FrameToken* token = nullptr;
     auto frameId = (uint32_t) FrameCount();
     const bool marked = active && StreamlineProxy::GetNewFrameToken()(token, &frameId) == sl::Result::eOk;
@@ -427,7 +412,7 @@ bool DLSSG_Vk::Present()
 {
     OwnedLockGuard lock(Mutex, 2);
 
-    // Game stopped sending new frames, menus and such
+                                                      
     if ((_fgFramePresentId - _lastFGFramePresentId) > 3 && IsActive() && !_waitingNewFrameData)
     {
         LOG_DEBUG("Pausing FG");
@@ -465,7 +450,7 @@ bool DLSSG_Vk::Dispatch()
     return TagResources(fIndex);
 }
 
-// All tagged as valid until present, the ones only valid at the time the input got them are in our copies
+                                                                                                          
 bool DLSSG_Vk::TagResources(int fIndex)
 {
     static const std::pair<FG_ResourceType, sl::BufferType> tagTypes[] = {
@@ -517,18 +502,18 @@ bool DLSSG_Vk::TagResources(int fIndex)
     return true;
 }
 
-void DLSSG_Vk::DestroyFGContext() { Disable(); }
+void DLSSG_Vk::DestroyFGContext() { Deactivate(); }
 
-// The swapchain goes with the game's vkDestroySwapchainKHR
+                                                           
 bool DLSSG_Vk::ReleaseSwapchain(HWND hwnd)
 {
-    Disable();
+    Deactivate();
     return true;
 }
 
 bool DLSSG_Vk::Shutdown()
 {
-    Disable();
+    Deactivate();
 
     if (State::Instance().isShuttingDown && StreamlineProxy::Shutdown() != nullptr)
         StreamlineProxy::Shutdown()();

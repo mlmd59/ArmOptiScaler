@@ -51,7 +51,7 @@ std::optional<LatestReleaseInfo> FetchLatestRelease()
         }
     };
 
-    // Wine is being stoopid and fetch deadlocks somewhere otherwise
+                                                                    
     Sleep(1000);
 
     session = WinHttpOpen(L"OptiScaler Version Check/1.0", WINHTTP_ACCESS_TYPE_DEFAULT_PROXY, WINHTTP_NO_PROXY_NAME,
@@ -225,7 +225,7 @@ void RunVersionCheck()
                  VER_HOTFIX_VERSION);
     }
 }
-} // namespace
+}             
 
 const std::string& VersionCheck::CurrentVersionString()
 {

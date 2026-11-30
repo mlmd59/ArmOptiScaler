@@ -3,18 +3,18 @@
 
 namespace
 {
-// x64 MSVC RTTI structures, all references inside are RVAs
+                                                           
 struct TypeDescriptor
 {
     void* vtable;
     void* spare;
-    char name[1]; // ".?AV<className>@@"
+    char name[1];                       
 };
 
 struct CompleteObjectLocator
 {
-    uint32_t signature; // 1 on x64
-    uint32_t offset;    // Offset of this vtable in the complete object, 0 for the most derived one
+    uint32_t signature;            
+    uint32_t offset;                                                                               
     uint32_t constructorDisplacementOffset;
     uint32_t typeDescriptor;
     uint32_t classHierarchyDescriptor;
@@ -54,10 +54,10 @@ std::vector<std::span<const uint8_t>> GetSections(HMODULE module, SectionKind ki
 
 const TypeDescriptor* FindTypeDescriptor(HMODULE module, std::string_view className)
 {
-    // Classes and structs only differ in the prefix
+                                                    
     for (auto prefix : { ".?AV", ".?AU" })
     {
-        // The terminator keeps "Foo" from matching "Foo_Bar"
+                                                             
         auto mangledName = std::format("{}{}@@", prefix, className);
         std::string_view needle(mangledName.c_str(), mangledName.size() + 1);
 
@@ -99,7 +99,7 @@ const CompleteObjectLocator* FindCompleteObjectLocator(HMODULE module, const Typ
     return nullptr;
 }
 
-} // namespace
+}             
 
 void** rtti::FindVtable(HMODULE module, std::string_view className)
 {
@@ -114,7 +114,7 @@ void** rtti::FindVtable(HMODULE module, std::string_view className)
     if (locator == nullptr)
         return nullptr;
 
-    // The entry right before the first virtual function points to the locator
+                                                                              
     for (auto section : GetSections(module, SectionKind::ReadOnlyData))
     {
         auto entries = reinterpret_cast<const uintptr_t*>(section.data());

@@ -16,29 +16,29 @@ class Reproject_Dx12 : public Shader_Dx12, public Reproject
   private:
     FrameDescriptorHeap _frameHeaps[Reproject_NUM_OF_HEAPS];
 
-    // Late latching
+                    
     ID3D12PipelineState* _latchPipeline = nullptr;
-    ID3D12Resource* _liveInput = nullptr; // upload heap, persistently mapped, written by the input thread
+    ID3D12Resource* _liveInput = nullptr;                                                                 
     void* _liveInputMapped = nullptr;
-    ID3D12Resource* _latchedOutput = nullptr; // rotation rows + used mouse delta, written by the latch pass
+    ID3D12Resource* _latchedOutput = nullptr;                                                               
 
     ID3D12Resource* _buffer[Reproject_NUM_OF_HEAPS] = {};
     ID3D12Resource* _constantBuffers[Reproject_NUM_OF_HEAPS] = {};
 
-    // Depth cutout mask prepass, separable dilation by CutoffExpandPx
-    // Both are kept in D3D12_RESOURCE_STATE_UNORDERED_ACCESS between dispatches
+                                                                      
+                                                                                
     ID3D12PipelineState* _maskPipelineH = nullptr;
     ID3D12PipelineState* _maskPipelineV = nullptr;
     ID3D12Resource* _depthMaskTemp = nullptr;
     ID3D12Resource* _depthMask = nullptr;
 
-    // Motion vector statistics, see reproject_stats.hlsl
+                                                         
     ID3D12PipelineState* _statsPipeline = nullptr;
-    ID3D12Resource* _statsOutput = nullptr; // kept in D3D12_RESOURCE_STATE_UNORDERED_ACCESS
+    ID3D12Resource* _statsOutput = nullptr;                                                 
     ID3D12Resource* _statsReadback[StatsLatency] = {};
 
-    // Direction cache, ping-ponged cubemaps, color + (distance, confidence)
-    // Kept in D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE between dispatches
+                                                                            
+                                                                                
     ID3D12PipelineState* _cachePipeline = nullptr;
     ID3D12Resource* _cacheColor[2] = {};
     ID3D12Resource* _cacheGeo[2] = {};
@@ -58,7 +58,7 @@ class Reproject_Dx12 : public Shader_Dx12, public Reproject
                                 D3D12_RESOURCE_STATES InBeforeState, D3D12_RESOURCE_STATES InAfterState);
 
   public:
-    // Leaves present unmodified, new image available via GetCurrentBuffer
+                                                                          
     bool Dispatch(ID3D12GraphicsCommandList* cmdList, ReprojectionParams& params, ID3D12Resource* realPresent,
                   D3D12_RESOURCE_STATES realPresentState, ID3D12Resource* fakePresent,
                   D3D12_RESOURCE_STATES fakePresentState, ID3D12Resource* hudless, D3D12_RESOURCE_STATES hudlessState,
@@ -70,8 +70,8 @@ class Reproject_Dx12 : public Shader_Dx12, public Reproject
                   D3D12_RESOURCE_STATES depthState, ID3D12Resource* velocity = nullptr,
                   D3D12_RESOURCE_STATES velocityState = D3D12_RESOURCE_STATE_COMMON);
 
-    // Can be called only after Dispatch
-    // Expected to be in D3D12_RESOURCE_STATE_COPY_SOURCE
+                                        
+                                                         
     ID3D12Resource* GetCurrentBuffer();
 
     Reproject_Dx12(std::string InName, ID3D12Device* InDevice);

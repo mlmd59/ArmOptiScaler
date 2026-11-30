@@ -2,7 +2,7 @@ import sys
 import os
 
 def convert_shader_to_header(input_file_path, output_file_path, array_name):
-    # Read the binary file
+                          
     try:
         with open(input_file_path, 'rb') as input_file:
             byte_array = input_file.read()
@@ -11,7 +11,7 @@ def convert_shader_to_header(input_file_path, output_file_path, array_name):
         print(e)
         return
 
-    # Open the output file
+                          
     try:
         with open(output_file_path, 'w') as output_file:
             output_file.write("#pragma once\n\n")

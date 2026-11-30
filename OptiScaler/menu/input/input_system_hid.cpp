@@ -76,8 +76,8 @@ std::wstring AnsiToWide(LPCSTR text)
     if (length <= 1)
         return {};
 
-    // MultiByteToWideChar includes the terminating NUL when cbMultiByte == -1.
-    // Allocate room for it, then remove it from the returned std::wstring.
+                                                                               
+                                                                           
     std::wstring result(static_cast<std::size_t>(length), L'\0');
 
     if (MultiByteToWideChar(CP_ACP, 0, text, -1, result.data(), length) != length)
@@ -292,7 +292,7 @@ bool IsHidInputReportIoctl(DWORD controlCode)
 
     return false;
 }
-} // namespace
+}             
 
 HANDLE WINAPI hkCreateFileW(LPCWSTR fileName, DWORD desiredAccess, DWORD shareMode,
                             LPSECURITY_ATTRIBUTES securityAttributes, DWORD creationDisposition,
@@ -413,4 +413,4 @@ BOOL WINAPI hkCloseHandle(HANDLE handle)
     return result;
 }
 
-} // namespace OptiInput
+}                       

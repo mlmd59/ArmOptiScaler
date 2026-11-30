@@ -23,10 +23,10 @@
 #define FFX_FSR2_COMMON_H
 
 #if defined(FFX_CPU) || defined(FFX_GPU)
-// Locks
+        
 #define LOCK_LIFETIME_REMAINING 0
 #define LOCK_TEMPORAL_LUMA 1
-#endif // #if defined(FFX_CPU) || defined(FFX_GPU)
+#endif                                            
 
 #if defined(FFX_GPU)
 FFX_STATIC const FfxFloat32 FSR2_FP16_MIN = 6.10e-05f;
@@ -36,24 +36,24 @@ FFX_STATIC const FfxFloat32 FSR2_TONEMAP_EPSILON = 1.0f / FSR2_FP16_MAX;
 FFX_STATIC const FfxFloat32 FSR2_FLT_MAX = 3.402823466e+38f;
 FFX_STATIC const FfxFloat32 FSR2_FLT_MIN = 1.175494351e-38f;
 
-// treat vector truncation warnings as errors
+                                             
 #pragma warning(error : 3206)
 
-// suppress warnings
-#pragma warning(disable : 3205) // conversion from larger type to smaller
-#pragma warning(disable : 3571) // in ffxPow(f, e), f could be negative
+                    
+#pragma warning(disable : 3205)                                          
+#pragma warning(disable : 3571)                                        
 
-// Reconstructed depth usage
+                            
 FFX_STATIC const FfxFloat32 fReconstructedDepthBilinearWeightThreshold = 0.01f;
 
-// Accumulation
+               
 FFX_STATIC const FfxFloat32 fUpsampleLanczosWeightScale = 1.0f / 12.0f;
 FFX_STATIC const FfxFloat32 fMaxAccumulationLanczosWeight = 1.0f;
 FFX_STATIC const FfxFloat32 fAverageLanczosWeightPerFrame =
-    0.74f * fUpsampleLanczosWeightScale; // Average lanczos weight for jitter accumulated samples
+    0.74f * fUpsampleLanczosWeightScale;                                                         
 FFX_STATIC const FfxFloat32 fAccumulationMaxOnMotion = 3.0f * fUpsampleLanczosWeightScale;
 
-// Auto exposure
+                
 FFX_STATIC const FfxFloat32 resetAutoExposureAverageSmoothing = 1e8f;
 
 struct AccumulationPassCommonParams
@@ -75,8 +75,8 @@ struct AccumulationPassCommonParams
 
 struct LockState
 {
-    FfxBoolean NewLock;            // Set for both unique new and re-locked new
-    FfxBoolean WasLockedPrevFrame; // Set to identify if the pixel was already locked (relock)
+    FfxBoolean NewLock;                                                        
+    FfxBoolean WasLockedPrevFrame;                                                            
 };
 
 void InitializeNewLockSample(FFX_PARAMETER_OUT FfxFloat32x2 fLockStatus) { fLockStatus = FfxFloat32x2(0, 0); }
@@ -354,7 +354,7 @@ FfxInt32x2 ClampLoad(FfxInt32x2 iPxSample, FfxInt32x2 iPxOffset, FfxInt32x2 iTex
     result.y = (iPxOffset.y > 0) ? ffxMin(result.y, iTextureSize.y - 1) : result.y;
     return result;
 
-    // return ffxMed3(iPxSample + iPxOffset, FfxInt32x2(0, 0), iTextureSize - FfxInt32x2(1, 1));
+                                                                                                
 }
 #if FFX_HALF
 FFX_MIN16_I2 ClampLoad(FFX_MIN16_I2 iPxSample, FFX_MIN16_I2 iPxOffset, FFX_MIN16_I2 iTextureSize)
@@ -366,7 +366,7 @@ FFX_MIN16_I2 ClampLoad(FFX_MIN16_I2 iPxSample, FFX_MIN16_I2 iPxOffset, FFX_MIN16
     result.y = (iPxOffset.y > 0) ? ffxMin(result.y, iTextureSize.y - FFX_MIN16_I(1)) : result.y;
     return result;
 
-    // return ffxMed3Half(iPxSample + iPxOffset, FFX_MIN16_I2(0, 0), iTextureSize - FFX_MIN16_I2(1, 1));
+                                                                                                        
 }
 #endif
 
@@ -395,7 +395,7 @@ FfxFloat32 ComputeAutoExposureFromLavg(FfxFloat32 Lavg)
 {
     Lavg = exp(Lavg);
 
-    const FfxFloat32 S = 100.0f; // ISO arithmetic speed
+    const FfxFloat32 S = 100.0f;                        
     const FfxFloat32 K = 12.5f;
     FfxFloat32 ExposureISO100 = log2((Lavg * S) / K);
 
@@ -409,7 +409,7 @@ FFX_MIN16_F ComputeAutoExposureFromLavg(FFX_MIN16_F Lavg)
 {
     Lavg = exp(Lavg);
 
-    const FFX_MIN16_F S = FFX_MIN16_F(100.0f); // ISO arithmetic speed
+    const FFX_MIN16_F S = FFX_MIN16_F(100.0f);                        
     const FFX_MIN16_F K = FFX_MIN16_F(12.5f);
     const FFX_MIN16_F ExposureISO100 = log2((Lavg * S) / K);
 
@@ -446,7 +446,7 @@ FfxFloat32 GetViewSpaceDepth(FfxFloat32 fDeviceDepth)
 {
     const FfxFloat32x4 fDeviceToViewDepth = DeviceToViewSpaceTransformFactors();
 
-    // fDeviceToViewDepth details found in ffx_fsr2.cpp
+                                                       
     return (fDeviceToViewDepth[1] / (fDeviceDepth - fDeviceToViewDepth[0]));
 }
 
@@ -551,6 +551,6 @@ FfxFloat32 PointToPlaneDistance(PlaneData plane, FfxFloat32x3 fPoint)
     return abs(dot(plane.fNormal, fPoint) + plane.fDistanceFromOrigin);
 }
 
-#endif // #if defined(FFX_GPU)
+#endif                        
 
-#endif //! defined(FFX_FSR2_COMMON_H)
+#endif                               

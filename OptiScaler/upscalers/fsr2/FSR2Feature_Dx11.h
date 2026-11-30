@@ -39,7 +39,7 @@ class FSR2FeatureDx11 : public FSR2Feature, public IFeature_Dx11
   public:
     FSR2FeatureDx11(unsigned int InHandleId, NVSDK_NGX_Parameter* InParameters);
 
-    // Inherited via IFeature_Dx11
+                                  
     bool InitInternal(ID3D11DeviceContext* InContext, NVSDK_NGX_Parameter* InParameters) override;
     bool EvaluateInternal(ID3D11DeviceContext* DeviceContext, NVSDK_NGX_Parameter* InParameters) override;
 

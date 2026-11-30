@@ -10,11 +10,11 @@ class AntiLagVk : public LowLatencyTech
     VkDevice device = VK_NULL_HANDLE;
     uint32_t max_fps = 0;
 
-    // The input stage goes on simulation start markers with frame ids, without them on the sleep calls
+                                                                                                       
     uint32_t sleeps_since_id_marker = UINT32_MAX / 2;
     std::optional<uint64_t> last_input_frame_id;
 
-    // Out of band presents are the ones that reach the screen with frame generation
+                                                                                    
     size_t call_count = 0;
     size_t last_oob_present = 0;
     bool using_oob_present = false;
@@ -24,13 +24,13 @@ class AntiLagVk : public LowLatencyTech
   public:
     AntiLagVk() : LowLatencyTech() {}
 
-    // From LowLatencyTech
+                          
     bool init(IUnknown* pDevice) override;
-    void deinit() override {}; // Not used by AntiLag VK
+    void deinit() override {};                          
 
     LowLatencyMode get_mode() override { return LowLatencyMode::AntiLagVk; };
     void* get_tech_context() override;
-    void set_fg_type(bool interpolated, uint64_t frame_id) override {}; // Not used by AntiLag VK
+    void set_fg_type(bool interpolated, uint64_t frame_id) override {};                          
     void set_low_latency_override(ForceReflex low_latency_override) override
     {
         this->low_latency_override = low_latency_override;

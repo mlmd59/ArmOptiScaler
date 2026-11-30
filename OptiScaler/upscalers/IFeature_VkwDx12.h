@@ -24,7 +24,7 @@
 
 class IFeature_VkwDx12 : public virtual IFeature_Vk
 {
-    // Vulkan with D3D12 interop structures
+                                           
     using QUERY_INDEX_BUFFERS = struct QUERY_INDEX_BUFFERS
     {
         VkCommandBuffer VulkanCopyCommandBuffer[VKDX12_BUFFER_COUNT] {};
@@ -51,7 +51,7 @@ class IFeature_VkwDx12 : public virtual IFeature_Vk
         HANDLE SharedHandle = NULL;
     };
 
-    // Vulkan context - renamed to avoid conflicts
+                                                  
     VkDevice VulkanDevice = VK_NULL_HANDLE;
     VkPhysicalDevice VulkanPhysicalDevice = VK_NULL_HANDLE;
     VkInstance VulkanInstance = VK_NULL_HANDLE;
@@ -62,7 +62,7 @@ class IFeature_VkwDx12 : public virtual IFeature_Vk
     PFN_vkGetInstanceProcAddr VulkanGIPA = nullptr;
     PFN_vkGetDeviceProcAddr VulkanGDPA = nullptr;
 
-    // D3D12 context
+                    
     ID3D12CommandQueue* Dx12CommandQueue = nullptr;
     ID3D12CommandAllocator* Dx12CommandAllocator[VKDX12_BUFFER_COUNT] {};
     ID3D12GraphicsCommandList* Dx12CommandList[VKDX12_BUFFER_COUNT] {};
@@ -70,7 +70,7 @@ class IFeature_VkwDx12 : public virtual IFeature_Vk
     HANDLE Dx12FenceEvent = nullptr;
     D3D12_COMMAND_LIST_TYPE Dx12CommandListType = D3D12_COMMAND_LIST_TYPE_DIRECT;
 
-    // Shared resources
+                       
     VK_TEXTURE2D_RESOURCE_C vkColor = {};
     VK_TEXTURE2D_RESOURCE_C vkMv = {};
     VK_TEXTURE2D_RESOURCE_C vkDepth = {};
@@ -78,21 +78,18 @@ class IFeature_VkwDx12 : public virtual IFeature_Vk
     VK_TEXTURE2D_RESOURCE_C vkExp = {};
     VK_TEXTURE2D_RESOURCE_C vkOut = {};
 
-    // Vulkan synchronization for texture copies - using shared fence pattern like Dx11wDx12
+                                                                                            
     VkSemaphore vkSemaphoreTextureCopy[VKDX12_BUFFER_COUNT] {};
     VkSemaphore vkSemaphoreCopyBack[VKDX12_BUFFER_COUNT] {};
     ID3D12Fence* dx12FenceTextureCopy[VKDX12_BUFFER_COUNT] {};
     HANDLE vkSHForTextureCopy[VKDX12_BUFFER_COUNT] {};
-    uint64_t _fenceValue = 0;
+    ULONG _fenceValue = 0;
     uint64_t pendingResourceCopyValue = 0;
-    VkCommandBuffer registeredVirtualCommandBuffer = VK_NULL_HANDLE;
-    bool commandListOpen = false;
-    uint32_t _abortedWaits = 0;
     std::mutex EvaluateMutex;
 
     std::vector<DetailedGpuTime> detailedGpuTimes;
 
-    // Copy shaders
+                   
     std::unique_ptr<ResourceCopy_Vk> ColorCopy = nullptr;
     std::unique_ptr<ResourceCopy_Vk> VelocityCopy = nullptr;
     std::unique_ptr<DepthTransfer_Vk> DT = nullptr;
@@ -102,12 +99,11 @@ class IFeature_VkwDx12 : public virtual IFeature_Vk
     std::unique_ptr<ResourceCopy_Vk> OutCopy = nullptr;
     std::unique_ptr<ResourceCopy_Vk> OutCopy2 = nullptr;
 
-    // Vulkan function pointers for external memory
+                                                   
     PFN_vkGetMemoryWin32HandlePropertiesKHR vkGetMemoryWin32HandlePropertiesKHR = nullptr;
     PFN_vkImportSemaphoreWin32HandleKHR vkImportSemaphoreWin32HandleKHR = nullptr;
 
-    // Helper methods
-    std::optional<LUID> VulkanDeviceLuid();
+                     
     HRESULT CreateDx12Device();
 
     bool CreateSharedTexture(const VkImageCreateInfo& ImageInfo, VkImage& VulkanResource, VkDeviceMemory& VulkanMemory,
@@ -116,8 +112,7 @@ class IFeature_VkwDx12 : public virtual IFeature_Vk
                                  VK_TEXTURE2D_RESOURCE_C* OutResource, ResourceCopy_Vk* InCopyShader, bool InCopy,
                                  bool InDepth);
     bool ProcessVulkanTextures(VkCommandBuffer InCmdList, const NVSDK_NGX_Parameter* InParameters);
-    // InView: only this rectangle is copied back, at the same place, nullptr copies the whole image
-    bool CopyBackOutput(VkCommandBuffer InCmdBuffer, const Subrect* InView);
+    bool CopyBackOutput(VkCommandBuffer InCmdBuffer);
     void AbortPendingInterop(VkCommandBuffer InCmdBuffer, uint32_t InFrame);
 
     void ResourceBarrier(ID3D12GraphicsCommandList* InCommandList, ID3D12Resource* InResource,
@@ -130,10 +125,7 @@ class IFeature_VkwDx12 : public virtual IFeature_Vk
     bool CreateSharedFenceSemaphore();
 
     void ReleaseSharedResources();
-    // Lets the last upscale finish on D3D12
-    void FinishPendingWork();
     void ReleaseSyncResources();
-    void ReleaseSharedResource(VK_TEXTURE2D_RESOURCE_C& resource);
 
     template <typename F, typename Default> auto CallFeature(F&& f, Default&& def)
     {
@@ -145,7 +137,7 @@ class IFeature_VkwDx12 : public virtual IFeature_Vk
   protected:
     std::unique_ptr<IFeature_Dx12> dx12Feature = nullptr;
 
-    // vk w/dx12 can't be wrapped by the IFeature_Vk, needs its own Init and Evaluate
+                                                                                     
     bool InitInternal(VkCommandBuffer InCmdList, NVSDK_NGX_Parameter* InParameters) final { return false; };
     bool EvaluateInternal(VkCommandBuffer InCmdBuffer, NVSDK_NGX_Parameter* InParameters) final { return false; };
 
@@ -157,7 +149,6 @@ class IFeature_VkwDx12 : public virtual IFeature_Vk
 
     API Api() const override { return API::DX12; }
     bool IsWithDx12() override { return true; }
-    VkDevice GetDevice() const override { return VulkanDevice; }
 
     std::optional<double> ReadUpscalerTime(void* unused) override
     {
@@ -167,7 +158,7 @@ class IFeature_VkwDx12 : public virtual IFeature_Vk
 
             feature->ReadDetailedGpuTimes(Dx12CommandQueue, detailedGpuTimes);
 
-            // Count up shader times that are included in upscalerWithInterop but not in dx12UpscalerTime
+                                                                                                         
             double deductedUpscalerTime = 0.0;
             for (const auto& time : detailedGpuTimes)
             {
@@ -190,7 +181,7 @@ class IFeature_VkwDx12 : public virtual IFeature_Vk
                     }
                 }
 
-                // Vulkan timing has issue use Dx12 timing.
+                                                           
                 return dx12UpscalerTime;
             }
 
@@ -202,7 +193,7 @@ class IFeature_VkwDx12 : public virtual IFeature_Vk
 
     void ReadDetailedGpuTimes(void* unused, std::vector<DetailedGpuTime>& detailedGpuTimes) override
     {
-        // We already queried and prepared detailedGpuTimes in ReadUpscalerTime
+                                                                               
         detailedGpuTimes = this->detailedGpuTimes;
     };
 

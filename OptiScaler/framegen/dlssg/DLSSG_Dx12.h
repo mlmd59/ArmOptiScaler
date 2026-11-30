@@ -3,7 +3,7 @@
 #include <framegen/IFGFeature_Dx12.h>
 #include <framegen/dlssg/DLSSG_Common.h>
 
-// DLSSG_Common overriding IFGFeature next to the API base is intended (C4250)
+                                                                              
 #pragma warning(push)
 #pragma warning(disable : 4250)
 
@@ -26,7 +26,7 @@ class DLSSG_Dx12 : public virtual IFGFeature_Dx12, public DLSSG_Common
   public:
     HWND Hwnd() override final;
 
-    // IFGFeature_Dx12
+                      
     bool CreateSwapchainInternal(IDXGIFactory* factory, ID3D12CommandQueue* cmdQueue, DXGI_SWAP_CHAIN_DESC* desc,
                                  IDXGISwapChain** swapChain) override final;
     bool CreateSwapchain1Internal(IDXGIFactory* factory, ID3D12CommandQueue* cmdQueue, HWND hwnd,

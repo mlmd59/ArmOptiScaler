@@ -11,7 +11,7 @@ class HudCopy_Vk : public Shader_Vk, public HudCopy_Common
     uint32_t InNumThreadsY = 16;
 
   protected:
-    // For shaders with the same bindings (params, hudless, present copy, present out)
+                                                                                      
     HudCopy_Vk(std::string InName, VkDevice InDevice, VkPhysicalDevice InPhysicalDevice,
                std::span<const unsigned char> InShaderCode, size_t InParamsSize);
 

@@ -23,7 +23,7 @@ D3D12_GPU_DESCRIPTOR_HANDLE MenuBlur_Dx12::GpuHandle(UINT index) const
 
 DXGI_FORMAT MenuBlur_Dx12::BackBufferSrvFormat(DXGI_FORMAT InFormat)
 {
-    // Read raw values, the menu is rendered with a non-sRGB RTV
+                                                                
     switch (InFormat)
     {
     case DXGI_FORMAT_R8G8B8A8_UNORM_SRGB:
@@ -108,7 +108,7 @@ bool MenuBlur_Dx12::Prepare(ID3D12Resource* InBackBuffer)
         if (blurDesc.Width == width && blurDesc.Height == height)
             return true;
 
-        // Back buffer size only changes after ResizeBuffers so these are not in use anymore
+                                                                                            
         ReleaseTextures();
     }
 
@@ -173,7 +173,7 @@ bool MenuBlur_Dx12::Dispatch(ID3D12GraphicsCommandList* InCmdList, ID3D12Resourc
         return false;
     }
 
-    // Each back buffer has its own slot so the descriptor isn't changed while a previous frame uses it
+                                                                                                       
     CreateShaderResourceView(_device, InBackBuffer, CpuHandle(InBackBufferIndex * 2),
                              BackBufferSrvFormat(InBackBuffer->GetDesc().Format), false);
 
@@ -181,7 +181,7 @@ bool MenuBlur_Dx12::Dispatch(ID3D12GraphicsCommandList* InCmdList, ID3D12Resourc
     UINT width = (UINT) blurDesc.Width;
     UINT height = blurDesc.Height;
 
-    // Strength scales the distance between taps, 1.0 is a regular 9 tap gaussian
+                                                                                 
     float spacing = Config::Instance()->MenuBlurStrength.value_or_default();
 
     InCmdList->SetDescriptorHeaps(1, &_heap);

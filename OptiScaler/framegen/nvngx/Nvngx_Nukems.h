@@ -1,5 +1,5 @@
 #pragma once
-#include <proxies/Nvngx_DllProxy.h>
+#include "Nvngx_DllProxy.h"
 
 typedef void (*PFN_RefreshGlobalConfiguration)();
 

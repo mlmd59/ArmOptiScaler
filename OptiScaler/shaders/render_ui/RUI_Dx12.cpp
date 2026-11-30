@@ -18,10 +18,9 @@ bool RUI_Dx12::CreateBufferResource(UINT index, ID3D12Device* InDevice, ID3D12Re
 
     auto resourceFlags = D3D12_RESOURCE_FLAG_ALLOW_RENDER_TARGET;
 
-    auto oldBuffer = _buffer[index];
     auto result = Shader_Dx12::CreateBufferResource(InDevice, InSource, InState, &_buffer[index], resourceFlags);
 
-    if (result && _buffer[index] != oldBuffer)
+    if (result)
     {
         _buffer[index]->SetName(L"RUI_Buffer");
         _bufferState[index] = InState;
@@ -77,17 +76,16 @@ RUI_Dx12::RUI_Dx12(std::string InName, ID3D12Device* InDevice, bool preMultiplie
         return;
     }
 
-    // Compile shaders
+                      
     UINT cflags = 0;
     ID3DBlob *vs, *ps;
 
     D3D12_GRAPHICS_PIPELINE_STATE_DESC graphicsPsoDesc {};
     graphicsPsoDesc.pRootSignature = _rootSignature;
 
-    // render_ui_pm shaders blend straight alpha, render_ui ones premultiplied
     if (Config::Instance()->UsePrecompiledShaders.value_or_default())
     {
-        if (preMultipliedAlpha)
+        if (!preMultipliedAlpha)
         {
             graphicsPsoDesc.VS =
                 CD3DX12_SHADER_BYTECODE(reinterpret_cast<const void*>(render_ui_VS_cso), sizeof(render_ui_VS_cso));
@@ -104,7 +102,7 @@ RUI_Dx12::RUI_Dx12(std::string InName, ID3D12Device* InDevice, bool preMultiplie
     }
     else
     {
-        if (preMultipliedAlpha)
+        if (!preMultipliedAlpha)
         {
             vs = CompileShader(ruiCode.c_str(), "VSMain", "vs_5_1");
             if (vs != nullptr)
@@ -146,7 +144,7 @@ RUI_Dx12::RUI_Dx12(std::string InName, ID3D12Device* InDevice, bool preMultiplie
     graphicsPsoDesc.PrimitiveTopologyType = D3D12_PRIMITIVE_TOPOLOGY_TYPE_TRIANGLE;
     graphicsPsoDesc.NumRenderTargets = 1;
     graphicsPsoDesc.RTVFormats[0] =
-        Shader_Dx12::TranslateTypelessFormats(scDesc.BufferDesc.Format); // match swapchain RTV format (can be *_SRGB)
+        Shader_Dx12::TranslateTypelessFormats(scDesc.BufferDesc.Format);                                              
     graphicsPsoDesc.SampleDesc = { 1, 0 };
 
     auto result = InDevice->CreateGraphicsPipelineState(&graphicsPsoDesc, IID_PPV_ARGS(&_pipelineState));
@@ -174,7 +172,7 @@ bool RUI_Dx12::Dispatch(IDXGISwapChain3* sc, ID3D12GraphicsCommandList* cmdList,
         return false;
     }
 
-    // Get SwapChain Buffer
+                           
     ComPtr<ID3D12Resource> scBuffer;
     auto scIndex = sc->GetCurrentBackBufferIndex();
     auto result = sc->GetBuffer(scIndex, IID_PPV_ARGS(&scBuffer));
@@ -185,10 +183,10 @@ bool RUI_Dx12::Dispatch(IDXGISwapChain3* sc, ID3D12GraphicsCommandList* cmdList,
         return false;
     }
 
-    // Check Hudless Buffer
+                           
     D3D12_RESOURCE_DESC hudlessDesc = hudless->GetDesc();
 
-    if (/*hudlessDesc.Format != scDesc.BufferDesc.Format ||*/ hudlessDesc.Width != scDesc.BufferDesc.Width ||
+    if (                                                      hudlessDesc.Width != scDesc.BufferDesc.Width ||
         hudlessDesc.Height != scDesc.BufferDesc.Height)
     {
         return false;
@@ -203,7 +201,7 @@ bool RUI_Dx12::Dispatch(IDXGISwapChain3* sc, ID3D12GraphicsCommandList* cmdList,
         return false;
     }
 
-    // Copy Swapchain Buffer to read buffer
+                                           
     SetBufferState(_counter, cmdList, D3D12_RESOURCE_STATE_COPY_DEST);
     ResourceBarrier(cmdList, scBuffer.Get(), D3D12_RESOURCE_STATE_PRESENT, D3D12_RESOURCE_STATE_COPY_SOURCE);
 
@@ -216,13 +214,13 @@ bool RUI_Dx12::Dispatch(IDXGISwapChain3* sc, ID3D12GraphicsCommandList* cmdList,
     if (state != D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE)
         ResourceBarrier(cmdList, hudless, state, D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE);
 
-    // Start setting pipeline
+                             
     UINT outWidth = scDesc.BufferDesc.Width;
     UINT outHeight = scDesc.BufferDesc.Height;
 
     FrameDescriptorHeap& currentHeap = _frameHeaps[_counter];
 
-    // Create views
+                   
     CreateShaderResourceView(_device, hudless, currentHeap.GetSrvCPU(0));
     CreateShaderResourceView(_device, _buffer[_counter], currentHeap.GetSrvCPU(1));
     CreateRenderTargetView(_device, scBuffer.Get(), currentHeap.GetRtvCPU(0), 0);
@@ -235,7 +233,7 @@ bool RUI_Dx12::Dispatch(IDXGISwapChain3* sc, ID3D12GraphicsCommandList* cmdList,
 
     cmdList->SetGraphicsRootDescriptorTable(0, currentHeap.GetTableGPUStart());
 
-    // Set RTV, viewport, scissor
+                                 
     D3D12_CPU_DESCRIPTOR_HANDLE rtvHandles[] = { currentHeap.GetRtvCPU(0) };
     cmdList->OMSetRenderTargets(_countof(rtvHandles), rtvHandles, true, nullptr);
 
@@ -251,7 +249,7 @@ bool RUI_Dx12::Dispatch(IDXGISwapChain3* sc, ID3D12GraphicsCommandList* cmdList,
     D3D12_RECT rect { 0, 0, (LONG) outWidth, (LONG) outHeight };
     cmdList->RSSetScissorRects(1, &rect);
 
-    // Fullscreen triangle
+                          
     cmdList->IASetPrimitiveTopology(D3D_PRIMITIVE_TOPOLOGY_TRIANGLELIST);
     cmdList->DrawInstanced(3, 1, 0, 0);
 

@@ -14,7 +14,7 @@ GpuTime_Dx12::GpuTime_Dx12(ID3D12Device* device)
         return;
     }
 
-    // Create query heap for Start and End timestamps per buffer
+                                                                
     D3D12_QUERY_HEAP_DESC queryHeapDesc = {};
     queryHeapDesc.Count = QUERY_BUFFER_COUNT * 2;
     queryHeapDesc.NodeMask = 0;
@@ -28,7 +28,7 @@ GpuTime_Dx12::GpuTime_Dx12(ID3D12Device* device)
         return;
     }
 
-    // Create a readback buffer large enough for all frames
+                                                           
     D3D12_RESOURCE_DESC bufferDesc = CD3DX12_RESOURCE_DESC::Buffer(QUERY_BUFFER_COUNT * 2 * sizeof(UINT64));
     D3D12_HEAP_PROPERTIES heapProps = {};
     heapProps.Type = D3D12_HEAP_TYPE_READBACK;
@@ -81,7 +81,7 @@ std::optional<double> GpuTime_Dx12::ReadGpuTime(ID3D12CommandQueue* commandQueue
     if (!_init || _queryHeap == nullptr || _readbackBuffer == nullptr)
         return elapsedTimeMs;
 
-    // Try to read the previous frame's timestamps
+                                                  
     uint32_t previousFrameIndex = (_currentFrameIndex + 1) % QUERY_BUFFER_COUNT;
 
     if (!_trigger[previousFrameIndex])
@@ -89,20 +89,20 @@ std::optional<double> GpuTime_Dx12::ReadGpuTime(ID3D12CommandQueue* commandQueue
 
     UINT64* timestampData {};
 
-    // Tell it which timestamps we will be reading
+                                                  
     D3D12_RANGE readRange = { previousFrameIndex * 2 * sizeof(UINT64), (previousFrameIndex * 2 + 2) * sizeof(UINT64) };
     _readbackBuffer->Map(0, &readRange, reinterpret_cast<void**>(&timestampData));
 
-    // CPU doesn't write anything
+                                 
     D3D12_RANGE writeRange = { 0, 0 };
 
     if (timestampData != nullptr)
     {
-        // Get the GPU timestamp frequency (ticks per second)
+                                                             
         UINT64 gpuFrequency;
         commandQueue->GetTimestampFrequency(&gpuFrequency);
 
-        // Calculate elapsed time in milliseconds
+                                                 
         UINT64 startTime = timestampData[previousFrameIndex * 2];
         UINT64 endTime = timestampData[previousFrameIndex * 2 + 1];
 

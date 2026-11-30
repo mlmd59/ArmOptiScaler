@@ -16,7 +16,7 @@
 #include <atomic>
 #include <cstring>
 #include <misc/IdentifyGpu.h>
-#include <framegen/nvngx/NvngxVkLayouts.h>
+#include <framegen/nvngx/NfruAsyncVk.h>
 
 static PFN_vkQueueSubmit o_vkQueueSubmit = nullptr;
 static PFN_vkQueueSubmit2 o_vkQueueSubmit2 = nullptr;
@@ -30,17 +30,22 @@ static PFN_vkResetCommandPool o_vkResetCommandPool = nullptr;
 static PFN_vkAllocateCommandBuffers o_vkAllocateCommandBuffers = nullptr;
 static PFN_vkDestroyCommandPool o_vkDestroyCommandPool = nullptr;
 static PFN_vkCreateCommandPool o_vkCreateCommandPool = nullptr;
+static PFN_vkDestroyDevice o_vkDestroyDeviceNfru = nullptr;
+
+static void VKAPI_CALL hk_vkDestroyDeviceNfru(VkDevice device, const VkAllocationCallbacks* allocator)
+{
+    NfruAsyncVk::BeforeDestroyDevice(device);
+    o_vkDestroyDeviceNfru(device, allocator);
+}
 
 static std::mutex mutexCommandPoolToQueueFamilyMap;
 static std::unordered_map<VkCommandPool, uint32_t> commandPoolToQueueFamilyMap;
 
-static PFN_vkDestroyImage o_vkDestroyImage = nullptr;
-
-// #define LOG_ALL_RECORDS
+                          
 
 #ifndef LOG_ALL_RECORDS
-// #define LOG_VIRTUAL_RECORDS
-#endif // !LOG_ALL_RECORDS
+                              
+#endif                    
 
 #pragma region vkCmd function pointers
 
@@ -314,7 +319,7 @@ static PFN_vkCmdDrawMeshTasksIndirectCountEXT o_vkCmdDrawMeshTasksIndirectCountE
 
 #pragma region vkCmd hook implementations
 
-// Add after hk_vkEndCommandBuffer implementation
+                                                 
 
 void Vulkan_wDx12::hk_vkCmdBindPipeline(VkCommandBuffer commandBuffer, VkPipelineBindPoint pipelineBindPoint,
                                         VkPipeline pipeline)
@@ -338,6 +343,8 @@ void Vulkan_wDx12::hk_vkCmdBindPipeline(VkCommandBuffer commandBuffer, VkPipelin
     LOG_DEBUG("cmdBuffer: {:X}", (size_t) cmdBuffer);
 #endif
 
+    if (pipelineBindPoint != VK_PIPELINE_BIND_POINT_GRAPHICS && pipelineBindPoint != VK_PIPELINE_BIND_POINT_COMPUTE)
+        cmdBufferStateTracker.MarkNfruUnsafeSplit(commandBuffer);
     o_vkCmdBindPipeline(cmdBuffer, pipelineBindPoint, pipeline);
 }
 
@@ -1059,15 +1066,12 @@ void Vulkan_wDx12::hk_vkCmdPipelineBarrier(VkCommandBuffer commandBuffer, VkPipe
                                            uint32_t imageMemoryBarrierCount,
                                            const VkImageMemoryBarrier* pImageMemoryBarriers)
 {
-    std::vector<VkImageMemoryBarrier> fixedBarriers;
-    pImageMemoryBarriers = NvngxVkLayouts::Fixup(pImageMemoryBarriers, imageMemoryBarrierCount, fixedBarriers);
-
     auto primaryGpu = IdentifyGpu::getPrimaryGpu();
     if (State::Instance().gameQuirks & GameQuirk::VulkanDLSSBarrierFixup &&
         (primaryGpu.vendorId != VendorId::Nvidia || !primaryGpu.dlssCapable))
     {
-        // AMD drivers on the cards around RDNA2 didn't treat VK_IMAGE_LAYOUT_UNDEFINED in the same way Nvidia does.
-        // Doesn't seem like a bug, just a different way of handling an UB but we need to adjust.
+                                                                                                                    
+                                                                                                 
 
         for (size_t i = 0; i < imageMemoryBarrierCount; i++)
         {
@@ -1094,13 +1098,13 @@ void Vulkan_wDx12::hk_vkCmdPipelineBarrier(VkCommandBuffer commandBuffer, VkPipe
             }
         }
 
-        // DLSS
-        // Those are already in the correct layouts
+               
+                                                   
         if (imageMemoryBarrierCount == 4)
         {
-            // In the Voyagers update, the 2nd oldLayout has changed
+                                                                    
             if (pImageMemoryBarriers[0].oldLayout == VK_IMAGE_LAYOUT_UNDEFINED &&
-                // pImageMemoryBarriers[1].oldLayout == VK_IMAGE_LAYOUT_UNDEFINED &&
+                                                                                    
                 pImageMemoryBarriers[2].oldLayout == VK_IMAGE_LAYOUT_UNDEFINED &&
                 pImageMemoryBarriers[3].oldLayout == VK_IMAGE_LAYOUT_UNDEFINED)
             {
@@ -1136,15 +1140,10 @@ void Vulkan_wDx12::hk_vkCmdPipelineBarrier(VkCommandBuffer commandBuffer, VkPipe
                            pImageMemoryBarriers);
 }
 
-void Vulkan_wDx12::hk_vkDestroyImage(VkDevice device, VkImage image, const VkAllocationCallbacks* pAllocator)
-{
-    NvngxVkLayouts::Forget(image);
-    o_vkDestroyImage(device, image, pAllocator);
-}
-
 void Vulkan_wDx12::hk_vkCmdBeginQuery(VkCommandBuffer commandBuffer, VkQueryPool queryPool, uint32_t query,
                                       VkQueryControlFlags flags)
 {
+    cmdBufferStateTracker.MarkNfruUnsafeSplit(commandBuffer);
     VkCommandBuffer cmdBuffer = commandBuffer;
 
     auto mappedVirtualCmdBuffer = GetVirtualCommandBuffer(cmdBuffer);
@@ -1256,15 +1255,15 @@ void Vulkan_wDx12::hk_vkCmdPushConstants(VkCommandBuffer commandBuffer, VkPipeli
 
     if (mappedVirtualCmdBuffer == VK_NULL_HANDLE)
     {
-        // Infer bind point from stage flags
+                                            
         VkPipelineBindPoint bindPoint = VK_PIPELINE_BIND_POINT_GRAPHICS;
 
-        // If only compute stage is set, it's compute
+                                                     
         if (stageFlags == VK_SHADER_STAGE_COMPUTE_BIT)
         {
             bindPoint = VK_PIPELINE_BIND_POINT_COMPUTE;
         }
-        // If any graphics stages are set, it's graphics
+                                                        
         else if (stageFlags &
                  (VK_SHADER_STAGE_VERTEX_BIT | VK_SHADER_STAGE_TESSELLATION_CONTROL_BIT |
                   VK_SHADER_STAGE_TESSELLATION_EVALUATION_BIT | VK_SHADER_STAGE_GEOMETRY_BIT |
@@ -1293,6 +1292,7 @@ void Vulkan_wDx12::hk_vkCmdPushConstants(VkCommandBuffer commandBuffer, VkPipeli
 void Vulkan_wDx12::hk_vkCmdBeginRenderPass(VkCommandBuffer commandBuffer, const VkRenderPassBeginInfo* pRenderPassBegin,
                                            VkSubpassContents contents)
 {
+    cmdBufferStateTracker.MarkNfruUnsafeSplit(commandBuffer);
     VkCommandBuffer cmdBuffer = commandBuffer;
     auto mappedVirtualCmdBuffer = GetVirtualCommandBuffer(commandBuffer);
 
@@ -1449,6 +1449,7 @@ void Vulkan_wDx12::hk_vkCmdBeginRenderPass2(VkCommandBuffer commandBuffer,
                                             const VkRenderPassBeginInfo* pRenderPassBegin,
                                             const VkSubpassBeginInfo* pSubpassBeginInfo)
 {
+    cmdBufferStateTracker.MarkNfruUnsafeSplit(commandBuffer);
     VkCommandBuffer cmdBuffer = commandBuffer;
 
     auto mappedVirtualCmdBuffer = GetVirtualCommandBuffer(cmdBuffer);
@@ -1572,10 +1573,6 @@ void Vulkan_wDx12::hk_vkCmdWaitEvents2(VkCommandBuffer commandBuffer, uint32_t e
 
 void Vulkan_wDx12::hk_vkCmdPipelineBarrier2(VkCommandBuffer commandBuffer, const VkDependencyInfo* pDependencyInfo)
 {
-    std::vector<VkImageMemoryBarrier2> fixedBarriers;
-    VkDependencyInfo fixedInfo;
-    pDependencyInfo = NvngxVkLayouts::Fixup(pDependencyInfo, fixedInfo, fixedBarriers);
-
     VkCommandBuffer cmdBuffer = commandBuffer;
 
     auto mappedVirtualCmdBuffer = GetVirtualCommandBuffer(cmdBuffer);
@@ -1739,6 +1736,7 @@ void Vulkan_wDx12::hk_vkCmdResolveImage2(VkCommandBuffer commandBuffer, const Vk
 
 void Vulkan_wDx12::hk_vkCmdBeginRendering(VkCommandBuffer commandBuffer, const VkRenderingInfo* pRenderingInfo)
 {
+    cmdBufferStateTracker.MarkNfruUnsafeSplit(commandBuffer);
     VkCommandBuffer cmdBuffer = commandBuffer;
 
     auto mappedVirtualCmdBuffer = GetVirtualCommandBuffer(cmdBuffer);
@@ -2415,6 +2413,7 @@ void Vulkan_wDx12::hk_vkCmdDecodeVideoKHR(VkCommandBuffer commandBuffer, const V
 
 void Vulkan_wDx12::hk_vkCmdBeginRenderingKHR(VkCommandBuffer commandBuffer, const VkRenderingInfo* pRenderingInfo)
 {
+    cmdBufferStateTracker.MarkNfruUnsafeSplit(commandBuffer);
     VkCommandBuffer cmdBuffer = commandBuffer;
 
     auto mappedVirtualCmdBuffer = GetVirtualCommandBuffer(cmdBuffer);
@@ -2499,6 +2498,7 @@ void Vulkan_wDx12::hk_vkCmdPushDescriptorSetKHR(VkCommandBuffer commandBuffer, V
                                                 VkPipelineLayout layout, uint32_t set, uint32_t descriptorWriteCount,
                                                 const VkWriteDescriptorSet* pDescriptorWrites)
 {
+    cmdBufferStateTracker.MarkNfruUnsafeSplit(commandBuffer);
     VkCommandBuffer cmdBuffer = commandBuffer;
 
     auto mappedVirtualCmdBuffer = GetVirtualCommandBuffer(cmdBuffer);
@@ -2521,6 +2521,7 @@ void Vulkan_wDx12::hk_vkCmdPushDescriptorSetWithTemplateKHR(VkCommandBuffer comm
                                                             VkDescriptorUpdateTemplate descriptorUpdateTemplate,
                                                             VkPipelineLayout layout, uint32_t set, const void* pData)
 {
+    cmdBufferStateTracker.MarkNfruUnsafeSplit(commandBuffer);
     VkCommandBuffer cmdBuffer = commandBuffer;
 
     auto mappedVirtualCmdBuffer = GetVirtualCommandBuffer(cmdBuffer);
@@ -2543,6 +2544,7 @@ void Vulkan_wDx12::hk_vkCmdBeginRenderPass2KHR(VkCommandBuffer commandBuffer,
                                                const VkRenderPassBeginInfo* pRenderPassBegin,
                                                const VkSubpassBeginInfo* pSubpassBeginInfo)
 {
+    cmdBufferStateTracker.MarkNfruUnsafeSplit(commandBuffer);
     VkCommandBuffer cmdBuffer = commandBuffer;
 
     auto mappedVirtualCmdBuffer = GetVirtualCommandBuffer(cmdBuffer);
@@ -2794,10 +2796,6 @@ void Vulkan_wDx12::hk_vkCmdWaitEvents2KHR(VkCommandBuffer commandBuffer, uint32_
 
 void Vulkan_wDx12::hk_vkCmdPipelineBarrier2KHR(VkCommandBuffer commandBuffer, const VkDependencyInfo* pDependencyInfo)
 {
-    std::vector<VkImageMemoryBarrier2> fixedBarriers;
-    VkDependencyInfo fixedInfo;
-    pDependencyInfo = NvngxVkLayouts::Fixup(pDependencyInfo, fixedInfo, fixedBarriers);
-
     VkCommandBuffer cmdBuffer = commandBuffer;
 
     auto mappedVirtualCmdBuffer = GetVirtualCommandBuffer(cmdBuffer);
@@ -3236,6 +3234,7 @@ void Vulkan_wDx12::hk_vkCmdBeginTransformFeedbackEXT(VkCommandBuffer commandBuff
                                                      uint32_t counterBufferCount, const VkBuffer* pCounterBuffers,
                                                      const VkDeviceSize* pCounterBufferOffsets)
 {
+    cmdBufferStateTracker.MarkNfruUnsafeSplit(commandBuffer);
     VkCommandBuffer cmdBuffer = commandBuffer;
 
     auto mappedVirtualCmdBuffer = GetVirtualCommandBuffer(cmdBuffer);
@@ -3281,6 +3280,7 @@ void Vulkan_wDx12::hk_vkCmdEndTransformFeedbackEXT(VkCommandBuffer commandBuffer
 void Vulkan_wDx12::hk_vkCmdBeginQueryIndexedEXT(VkCommandBuffer commandBuffer, VkQueryPool queryPool, uint32_t query,
                                                 VkQueryControlFlags flags, uint32_t index)
 {
+    cmdBufferStateTracker.MarkNfruUnsafeSplit(commandBuffer);
     VkCommandBuffer cmdBuffer = commandBuffer;
 
     auto mappedVirtualCmdBuffer = GetVirtualCommandBuffer(cmdBuffer);
@@ -3412,6 +3412,7 @@ void Vulkan_wDx12::hk_vkCmdDrawIndexedIndirectCountAMD(VkCommandBuffer commandBu
 void Vulkan_wDx12::hk_vkCmdBeginConditionalRenderingEXT(
     VkCommandBuffer commandBuffer, const VkConditionalRenderingBeginInfoEXT* pConditionalRenderingBegin)
 {
+    cmdBufferStateTracker.MarkNfruUnsafeSplit(commandBuffer);
     VkCommandBuffer cmdBuffer = commandBuffer;
 
     auto mappedVirtualCmdBuffer = GetVirtualCommandBuffer(cmdBuffer);
@@ -4394,6 +4395,7 @@ void Vulkan_wDx12::hk_vkCmdCudaLaunchKernelNV(VkCommandBuffer commandBuffer, con
 void Vulkan_wDx12::hk_vkCmdBindDescriptorBuffersEXT(VkCommandBuffer commandBuffer, uint32_t bufferCount,
                                                     const VkDescriptorBufferBindingInfoEXT* pBindingInfos)
 {
+    cmdBufferStateTracker.MarkNfruUnsafeSplit(commandBuffer);
     VkCommandBuffer cmdBuffer = commandBuffer;
 
     auto mappedVirtualCmdBuffer = GetVirtualCommandBuffer(cmdBuffer);
@@ -6093,6 +6095,7 @@ VkResult Vulkan_wDx12::hk_vkCreateCommandPool(VkDevice device, const VkCommandPo
 void Vulkan_wDx12::hk_vkCmdExecuteCommands(VkCommandBuffer commandBuffer, uint32_t commandBufferCount,
                                            const VkCommandBuffer* pCommandBuffers)
 {
+    cmdBufferStateTracker.MarkNfruUnsafeSplit(commandBuffer);
 #ifdef LOG_ALL_RECORDS
     LOG_DEBUG("commandBuffer: {:X}, commandBufferCount: {}, pCommandBuffers: {:X}", (size_t) commandBuffer,
               commandBufferCount, (size_t) pCommandBuffers);
@@ -6152,7 +6155,6 @@ bool Vulkan_wDx12::RegisterPendingSubmission(const PendingSubmission& submission
     }
 
     pendingSubmissions.emplace(submission.submitCommandBuffer, submission);
-    pendingSubmissionCount = pendingSubmissions.size();
     return true;
 }
 
@@ -6163,15 +6165,10 @@ void Vulkan_wDx12::CancelPendingSubmission(VkCommandBuffer commandBuffer)
 
     std::scoped_lock lock(pendingSubmissionMutex);
     pendingSubmissions.erase(commandBuffer);
-    pendingSubmissionCount = pendingSubmissions.size();
 }
 
 bool Vulkan_wDx12::TakePendingSubmission(VkCommandBuffer commandBuffer, PendingSubmission& submission)
 {
-    // Called for every submitted, begun and reset command buffer
-    if (pendingSubmissionCount == 0)
-        return false;
-
     std::scoped_lock lock(pendingSubmissionMutex);
     auto it = pendingSubmissions.find(commandBuffer);
     if (it == pendingSubmissions.end())
@@ -6179,19 +6176,13 @@ bool Vulkan_wDx12::TakePendingSubmission(VkCommandBuffer commandBuffer, PendingS
 
     submission = it->second;
     pendingSubmissions.erase(it);
-    pendingSubmissionCount = pendingSubmissions.size();
     return true;
 }
 
 static void AbortPendingD3D12Wait(const Vulkan_wDx12::PendingSubmission& pending, const char* reason)
 {
-    // Signaled already, signaling again can move the fence back
-    if (pending.aborted)
-        return;
-
     bool logAbort = true;
-    if (reason != nullptr && (std::strcmp(reason, "unsupported legacy VkSubmitInfo pNext chain") == 0 ||
-                              std::strcmp(reason, "unsupported VkSubmitInfo2 pNext chain") == 0))
+    if (reason != nullptr && std::strcmp(reason, "unsupported legacy VkSubmitInfo pNext chain") == 0)
     {
         static std::atomic<uint32_t> unsupportedCount { 0 };
         const uint32_t count = unsupportedCount.fetch_add(1, std::memory_order_relaxed) + 1;
@@ -6203,67 +6194,16 @@ static void AbortPendingD3D12Wait(const Vulkan_wDx12::PendingSubmission& pending
     if (pending.resourceCopyFence == nullptr)
         return;
 
-    // The private D3D12 interop queue is already waiting for this value. Host-signaling it drains only OptiScaler's
-    // private shared-copy work; because the Vulkan injection is being abandoned, no copy-back will consume it.
+                                                                                                                    
+                                                                                                               
     HRESULT result = pending.resourceCopyFence->Signal(pending.resourceCopyValue);
     if (result != S_OK)
         LOG_ERROR("Failed to release aborted Vulkan w/Dx12 D3D12 wait: {0:x}", result);
 }
 
-// Copies of submit extensions not tied to the batch's semaphores or command buffers, carried by every split part
-struct SubmitPassThrough
-{
-    VkPerformanceQuerySubmitInfoKHR performanceQuery {};
-    VkLatencySubmissionPresentIdNV latency {};
-    VkFrameBoundaryEXT frameBoundary {};
-    const void* chain = nullptr;
-
-    SubmitPassThrough() = default;
-    SubmitPassThrough(const SubmitPassThrough&) = delete;
-
-    bool Add(const VkBaseInStructure* node)
-    {
-        switch (node->sType)
-        {
-        case VK_STRUCTURE_TYPE_PERFORMANCE_QUERY_SUBMIT_INFO_KHR:
-            return Link(performanceQuery, node);
-        case VK_STRUCTURE_TYPE_LATENCY_SUBMISSION_PRESENT_ID_NV:
-            return Link(latency, node);
-        case VK_STRUCTURE_TYPE_FRAME_BOUNDARY_EXT:
-            return Link(frameBoundary, node);
-        default:
-            return false;
-        }
-    }
-
-    bool AddChain(const void* pNext)
-    {
-        for (auto* node = reinterpret_cast<const VkBaseInStructure*>(pNext); node != nullptr; node = node->pNext)
-        {
-            if (!Add(node))
-                return false;
-        }
-
-        return true;
-    }
-
-  private:
-    template <typename T> bool Link(T& copy, const VkBaseInStructure* node)
-    {
-        // Already added
-        if (copy.sType != 0)
-            return false;
-
-        copy = *reinterpret_cast<const T*>(node);
-        copy.pNext = chain;
-        chain = &copy;
-        return true;
-    }
-};
-
-// The legacy submit can contain several valid, independently-owned pNext nodes. Never mutate the application's
-// chain. The split submits below rebuild their own timeline metadata and can omit extensions ONLY if the omission
-// is semantically equivalent. Unknown or nontrivial extensions must remain fail-closed.
+                                                                                                               
+                                                                                                                  
+                                                                                        
 struct LegacyPNextInspection
 {
     const VkTimelineSemaphoreSubmitInfo* timeline = nullptr;
@@ -6273,7 +6213,7 @@ struct LegacyPNextInspection
     explicit operator bool() const { return reason == nullptr; }
 };
 
-static LegacyPNextInspection InspectLegacySubmitPNext(const VkSubmitInfo& submit, SubmitPassThrough& passThrough)
+static LegacyPNextInspection InspectLegacySubmitPNext(const VkSubmitInfo& submit)
 {
     LegacyPNextInspection result {};
     uint32_t chainLength = 0;
@@ -6299,8 +6239,8 @@ static LegacyPNextInspection InspectLegacySubmitPNext(const VkSubmitInfo& submit
 
         case VK_STRUCTURE_TYPE_DEVICE_GROUP_SUBMIT_INFO:
         {
-            // Vulkan defaults to device 0 when this extension is omitted. Accept only that exact equivalent.
-            // In particular, multi-device masks cannot be silently collapsed to one device.
+                                                                                                             
+                                                                                            
             const auto* group = reinterpret_cast<const VkDeviceGroupSubmitInfo*>(node);
             if (group->waitSemaphoreCount != submit.waitSemaphoreCount ||
                 group->commandBufferCount != submit.commandBufferCount ||
@@ -6329,14 +6269,12 @@ static LegacyPNextInspection InspectLegacySubmitPNext(const VkSubmitInfo& submit
             const auto* protection = reinterpret_cast<const VkProtectedSubmitInfo*>(node);
             if (protection->protectedSubmit != VK_FALSE)
                 return Reject("protected Vulkan submits require protected interop command buffers");
-            // A false protected-submit flag is the same as omitting the node.
+                                                                              
             break;
         }
 
         default:
-            if (!passThrough.Add(node))
-                return Reject("unsupported VkSubmitInfo extension");
-            break;
+            return Reject("unsupported VkSubmitInfo extension");
         }
     }
     return result;
@@ -6344,7 +6282,7 @@ static LegacyPNextInspection InspectLegacySubmitPNext(const VkSubmitInfo& submit
 
 static void ReportRejectedLegacyPNext(const VkSubmitInfo& submit, const LegacyPNextInspection& inspection)
 {
-    // Vulkan submit is a hot path. Log the original chain for diagnosis but not on every frame.
+                                                                                                
     static std::atomic<uint32_t> reports { 0 };
     const uint32_t report = reports.fetch_add(1, std::memory_order_relaxed);
     if (report >= 4 && (report % 512) != 0)
@@ -6368,157 +6306,12 @@ static void AbortPendingD3D12Waits(const PendingInterop* interops, size_t count,
         AbortPendingD3D12Wait(interops[i].pending, reason);
 }
 
-// The recorded upscale won't be submitted anymore
-void Vulkan_wDx12::DiscardPendingInterop(VkCommandBuffer commandBuffer)
-{
-    PendingSubmission pending {};
-    if (!TakePendingSubmission(commandBuffer, pending))
-        return;
-
-    AbortPendingD3D12Wait(pending, "command buffer discarded before submit");
-
-    // Redirect target is left recording, it's reset before its next use
-    RemoveVirtualCommandBuffer(commandBuffer);
-}
-
-size_t Vulkan_wDx12::AbortPendingSubmissions(ID3D12Fence* resourceCopyFence)
-{
-    if (resourceCopyFence == nullptr)
-        return 0;
-
-    std::vector<PendingSubmission> aborted;
-    {
-        std::scoped_lock lock(pendingSubmissionMutex);
-        for (auto& [commandBuffer, pending] : pendingSubmissions)
-        {
-            if (pending.resourceCopyFence != resourceCopyFence || pending.aborted)
-                continue;
-
-            aborted.push_back(pending);
-            pending.aborted = true;
-        }
-    }
-
-    for (const auto& pending : aborted)
-        AbortPendingD3D12Wait(pending, "upscale wasn't submitted");
-
-    return aborted.size();
-}
-
-void Vulkan_wDx12::DropPendingSubmissions(VkCommandBuffer barrierCommandBuffer)
-{
-    if (pendingSubmissionCount == 0)
-        return;
-
-    std::vector<PendingSubmission> dropped;
-    {
-        std::scoped_lock lock(pendingSubmissionMutex);
-        for (auto it = pendingSubmissions.begin(); it != pendingSubmissions.end();)
-        {
-            if (it->second.barrierCommandBuffer != barrierCommandBuffer)
-            {
-                ++it;
-                continue;
-            }
-
-            dropped.push_back(it->second);
-            it = pendingSubmissions.erase(it);
-        }
-
-        pendingSubmissionCount = pendingSubmissions.size();
-    }
-
-    for (const auto& pending : dropped)
-    {
-        AbortPendingD3D12Wait(pending, "redirect command buffer is reused");
-
-        if (GetVirtualCommandBuffer(pending.submitCommandBuffer) == pending.barrierCommandBuffer)
-            RemoveVirtualCommandBuffer(pending.submitCommandBuffer);
-    }
-
-    if (!dropped.empty())
-        LOG_WARN("Dropped {} unsubmitted upscales, their commands recorded after Evaluate are lost", dropped.size());
-}
-
-static bool HasAbortedInterop(const PendingInterop* interops, size_t count)
-{
-    for (size_t i = 0; i < count; i++)
-    {
-        if (interops[i].pending.aborted)
-            return true;
-    }
-
-    return false;
-}
-
-// Device group masks are per command buffer, only a leading device group can be replaced by a copy.
-// Protected submits only take protected command buffers
-static bool CanAddCommandBuffers(const VkSubmitInfo& submit)
-{
-    for (auto* node = reinterpret_cast<const VkBaseInStructure*>(submit.pNext); node != nullptr; node = node->pNext)
-    {
-        if (node->sType == VK_STRUCTURE_TYPE_DEVICE_GROUP_SUBMIT_INFO && node != submit.pNext)
-            return false;
-
-        if (node->sType == VK_STRUCTURE_TYPE_PROTECTED_SUBMIT_INFO &&
-            reinterpret_cast<const VkProtectedSubmitInfo*>(node)->protectedSubmit != VK_FALSE)
-            return false;
-    }
-
-    return true;
-}
-
-// Keeps the application's submit, only adds the commands recorded after Evaluate. Upscale output is dropped
-static void AppendUnsplitLegacySubmit(const VkSubmitInfo& original, const PendingInterop* interops, size_t interopCount,
-                                      std::deque<LegacySplitSubmit>& storage, std::vector<VkSubmitInfo>& out)
-{
-    auto& copy = storage.emplace_back();
-
-    auto group = reinterpret_cast<const VkDeviceGroupSubmitInfo*>(original.pNext);
-    if (group != nullptr && group->sType != VK_STRUCTURE_TYPE_DEVICE_GROUP_SUBMIT_INFO)
-        group = nullptr;
-
-    size_t next = 0;
-    for (uint32_t i = 0; i < original.commandBufferCount; i++)
-    {
-        copy.commandBuffers.push_back(original.pCommandBuffers[i]);
-
-        // Added command buffers run on the devices of the upscale's command buffer
-        uint32_t mask = 1;
-        if (group != nullptr && i < group->commandBufferCount && group->pCommandBufferDeviceMasks != nullptr)
-            mask = group->pCommandBufferDeviceMasks[i];
-
-        copy.deviceMasks.push_back(mask);
-
-        if (next < interopCount && interops[next].commandBufferIndex == i)
-        {
-            copy.commandBuffers.push_back(interops[next].pending.barrierCommandBuffer);
-            copy.deviceMasks.push_back(mask);
-            next++;
-        }
-    }
-
-    copy.submit = original;
-    copy.submit.commandBufferCount = static_cast<uint32_t>(copy.commandBuffers.size());
-    copy.submit.pCommandBuffers = copy.commandBuffers.data();
-
-    if (group != nullptr)
-    {
-        copy.deviceGroup = *group;
-        copy.deviceGroup.commandBufferCount = copy.submit.commandBufferCount;
-        copy.deviceGroup.pCommandBufferDeviceMasks = copy.deviceMasks.data();
-        copy.submit.pNext = &copy.deviceGroup;
-    }
-
-    out.push_back(copy.submit);
-}
-
-// Splits one application VkSubmitInfo at every pending Evaluate command buffer:
-//   [app waits] cmds..Evaluate0 -> resourceCopy0 | copyBack0 | barrier0 cmds..Evaluate1 -> resourceCopy1 | copyBack1 |
-//   ... | barrierN rest -> [app signals]
-// Timeline values are copied, the application's pNext chain is never modified.
+                                                                                
+                                                                                                                       
+                                         
+                                                                               
 static void AppendLegacyInteropSubmits(const VkSubmitInfo& original,
-                                       const VkTimelineSemaphoreSubmitInfo* originalTimeline, const void* passThrough,
+                                       const VkTimelineSemaphoreSubmitInfo* originalTimeline,
                                        const PendingInterop* interops, size_t interopCount,
                                        std::deque<LegacySplitSubmit>& storage, std::vector<VkSubmitInfo>& out)
 {
@@ -6553,7 +6346,6 @@ static void AppendLegacyInteropSubmits(const VkSubmitInfo& original,
             segment.commandBuffers.push_back(original.pCommandBuffers[nextCommandBuffer]);
 
         segment.AddSignal(pending.resourceCopySemaphore, pending.resourceCopyValue);
-        segment.timeline.pNext = passThrough;
         out.push_back(segment.Finalize());
 
         auto& copyBack = storage.emplace_back();
@@ -6581,13 +6373,28 @@ static void AppendLegacyInteropSubmits(const VkSubmitInfo& original,
         tail.AddSignal(original.pSignalSemaphores[i], value);
     }
 
-    tail.timeline.pNext = passThrough;
     out.push_back(tail.Finalize());
 }
 
 VkResult Vulkan_wDx12::hk_vkQueueSubmit(VkQueue queue, uint32_t submitCount, const VkSubmitInfo* pSubmits,
                                         VkFence fence)
 {
+    if (pSubmits && o_vkQueueSubmit)
+        if (auto result = NfruAsyncVk::Submit(queue, submitCount, pSubmits, fence, o_vkQueueSubmit))
+        {
+            static std::atomic_uint modes{0};
+            for (uint32_t i = 0; i < submitCount; ++i)
+                for (uint32_t j = 0; j < pSubmits[i].commandBufferCount; ++j)
+                    if (auto f = NfruAsyncVk::Find(pSubmits[i].pCommandBuffers[j]))
+                    {
+                        const uint32_t bit = f->actualAsync ? 1u : 2u;
+                        if (!(modes.fetch_or(bit) & bit))
+                            LOG_INFO("NFRU Async hk_vkQueueSubmit: actualAsync={} callerQueue={:X} privateQueue={:X} result={}",
+                                     f->actualAsync.load(), (size_t)queue, (size_t)f->queue->handle, (int)*result);
+                    }
+            return *result;
+        }
+
     if (o_vkQueueSubmit == nullptr)
     {
         LOG_ERROR("Invalid parameters to hk_vkQueueSubmit");
@@ -6598,7 +6405,7 @@ VkResult Vulkan_wDx12::hk_vkQueueSubmit(VkQueue queue, uint32_t submitCount, con
     LOG_DEBUG("queue: {:X}, submitCount: {}, fence: {:X}", (size_t) queue, submitCount, (size_t) fence);
 #endif
 
-    // A submit without batches is valid and only signals the fence.
+                                                                    
     if (submitCount == 0 || pSubmits == nullptr)
         return o_vkQueueSubmit(queue, submitCount, pSubmits, fence);
 
@@ -6617,7 +6424,6 @@ VkResult Vulkan_wDx12::hk_vkQueueSubmit(VkQueue queue, uint32_t submitCount, con
         return o_vkQueueSubmit(queue, submitCount, pSubmits, fence);
 
     std::deque<LegacySplitSubmit> storage;
-    std::deque<SubmitPassThrough> passThroughs;
     std::vector<VkSubmitInfo> finalSubmits;
     finalSubmits.reserve(submitCount + interops.size() * 2);
     std::vector<PendingInterop> injected;
@@ -6635,30 +6441,20 @@ VkResult Vulkan_wDx12::hk_vkQueueSubmit(VkQueue queue, uint32_t submitCount, con
             continue;
         }
 
-        // Inspect every node before splitting. Timeline values are cloned; single-device (device 0) group metadata
-        // and an explicitly unprotected submit have exactly the same meaning when omitted from our split submits.
-        auto& passThrough = passThroughs.emplace_back();
-        const auto extensionInfo = InspectLegacySubmitPNext(pSubmits[i], passThrough);
-        const bool aborted = HasAbortedInterop(interops.data() + first, next - first);
-        if (!extensionInfo || aborted)
+                                                                                                                   
+                                                                                                                  
+        const auto extensionInfo = InspectLegacySubmitPNext(pSubmits[i]);
+        if (!extensionInfo)
         {
-            if (!extensionInfo)
-                ReportRejectedLegacyPNext(pSubmits[i], extensionInfo);
-
+            ReportRejectedLegacyPNext(pSubmits[i], extensionInfo);
             AbortPendingD3D12Waits(interops.data() + first, next - first,
-                                   aborted ? "upscale wasn't submitted in time"
-                                           : "unsupported legacy VkSubmitInfo pNext chain");
-
-            if (CanAddCommandBuffers(pSubmits[i]))
-                AppendUnsplitLegacySubmit(pSubmits[i], interops.data() + first, next - first, storage, finalSubmits);
-            else
-                finalSubmits.push_back(pSubmits[i]);
-
+                                   "unsupported legacy VkSubmitInfo pNext chain");
+            finalSubmits.push_back(pSubmits[i]);
             continue;
         }
 
-        AppendLegacyInteropSubmits(pSubmits[i], extensionInfo.timeline, passThrough.chain, interops.data() + first,
-                                   next - first, storage, finalSubmits);
+        AppendLegacyInteropSubmits(pSubmits[i], extensionInfo.timeline, interops.data() + first, next - first, storage,
+                                   finalSubmits);
 
         for (size_t k = first; k < next; k++)
         {
@@ -6678,10 +6474,10 @@ VkResult Vulkan_wDx12::hk_vkQueueSubmit(VkQueue queue, uint32_t submitCount, con
     return result;
 }
 
-// Same split layout as AppendLegacyInteropSubmits.
-static void AppendSubmit2InteropSubmits(const VkSubmitInfo2& original, const void* passThrough,
-                                        const PendingInterop* interops, size_t interopCount,
-                                        std::deque<Submit2SplitSubmit>& storage, std::vector<VkSubmitInfo2>& out)
+                                                   
+static void AppendSubmit2InteropSubmits(const VkSubmitInfo2& original, const PendingInterop* interops,
+                                        size_t interopCount, std::deque<Submit2SplitSubmit>& storage,
+                                        std::vector<VkSubmitInfo2>& out)
 {
     uint32_t nextCommandBuffer = 0;
 
@@ -6706,7 +6502,6 @@ static void AppendSubmit2InteropSubmits(const VkSubmitInfo2& original, const voi
             segment.commandBuffers.push_back(original.pCommandBufferInfos[nextCommandBuffer]);
 
         segment.AddSignal(pending.resourceCopySemaphore, pending.resourceCopyValue);
-        segment.submit.pNext = passThrough;
         out.push_back(segment.Finalize());
 
         auto& copyBack = storage.emplace_back();
@@ -6726,31 +6521,7 @@ static void AppendSubmit2InteropSubmits(const VkSubmitInfo2& original, const voi
 
     tail.signals.assign(original.pSignalSemaphoreInfos,
                         original.pSignalSemaphoreInfos + original.signalSemaphoreInfoCount);
-    tail.submit.pNext = passThrough;
     out.push_back(tail.Finalize());
-}
-
-// Same as AppendUnsplitLegacySubmit
-static void AppendUnsplitSubmit2(const VkSubmitInfo2& original, const PendingInterop* interops, size_t interopCount,
-                                 std::deque<Submit2SplitSubmit>& storage, std::vector<VkSubmitInfo2>& out)
-{
-    auto& copy = storage.emplace_back();
-    size_t next = 0;
-    for (uint32_t i = 0; i < original.commandBufferInfoCount; i++)
-    {
-        copy.commandBuffers.push_back(original.pCommandBufferInfos[i]);
-
-        if (next < interopCount && interops[next].commandBufferIndex == i)
-        {
-            copy.AddCommandBuffer(interops[next].pending.barrierCommandBuffer);
-            next++;
-        }
-    }
-
-    copy.submit = original;
-    copy.submit.commandBufferInfoCount = static_cast<uint32_t>(copy.commandBuffers.size());
-    copy.submit.pCommandBufferInfos = copy.commandBuffers.data();
-    out.push_back(copy.submit);
 }
 
 template <typename SubmitFn>
@@ -6759,7 +6530,6 @@ static VkResult Submit2WithDx12Interop(SubmitFn originalSubmit, const char* name
                                        const std::vector<PendingInterop>& interops)
 {
     std::deque<Submit2SplitSubmit> storage;
-    std::deque<SubmitPassThrough> passThroughs;
     std::vector<VkSubmitInfo2> finalSubmits;
     finalSubmits.reserve(submitCount + interops.size() * 2);
     std::vector<PendingInterop> injected;
@@ -6778,27 +6548,16 @@ static VkResult Submit2WithDx12Interop(SubmitFn originalSubmit, const char* name
         }
 
         const auto& original = pSubmits[i];
-        if (original.flags != 0)
+        if (original.pNext != nullptr || original.flags != 0)
         {
             AbortPendingD3D12Waits(interops.data() + first, next - first,
-                                   "non-zero VkSubmitInfo2 flags are unsupported");
+                                   original.pNext != nullptr ? "unsupported VkSubmitInfo2 pNext chain"
+                                                             : "non-zero VkSubmitInfo2 flags are unsupported");
             finalSubmits.push_back(original);
             continue;
         }
 
-        auto& passThrough = passThroughs.emplace_back();
-        const bool aborted = HasAbortedInterop(interops.data() + first, next - first);
-        if (aborted || !passThrough.AddChain(original.pNext))
-        {
-            AbortPendingD3D12Waits(interops.data() + first, next - first,
-                                   aborted ? "upscale wasn't submitted in time"
-                                           : "unsupported VkSubmitInfo2 pNext chain");
-            AppendUnsplitSubmit2(original, interops.data() + first, next - first, storage, finalSubmits);
-            continue;
-        }
-
-        AppendSubmit2InteropSubmits(original, passThrough.chain, interops.data() + first, next - first, storage,
-                                    finalSubmits);
+        AppendSubmit2InteropSubmits(original, interops.data() + first, next - first, storage, finalSubmits);
 
         for (size_t k = first; k < next; k++)
         {
@@ -6821,6 +6580,22 @@ static VkResult Submit2WithDx12Interop(SubmitFn originalSubmit, const char* name
 VkResult Vulkan_wDx12::hk_vkQueueSubmit2(VkQueue queue, uint32_t submitCount, const VkSubmitInfo2* pSubmits,
                                          VkFence fence)
 {
+    if (pSubmits && o_vkQueueSubmit2)
+        if (auto result = NfruAsyncVk::Submit2(queue, submitCount, pSubmits, fence, o_vkQueueSubmit2))
+        {
+            static std::atomic_uint modes{0};
+            for (uint32_t i = 0; i < submitCount; ++i)
+                for (uint32_t j = 0; j < pSubmits[i].commandBufferInfoCount; ++j)
+                    if (auto f = NfruAsyncVk::Find(pSubmits[i].pCommandBufferInfos[j].commandBuffer))
+                    {
+                        const uint32_t bit = f->actualAsync ? 1u : 2u;
+                        if (!(modes.fetch_or(bit) & bit))
+                            LOG_INFO("NFRU Async hk_vkQueueSubmit2: actualAsync={} callerQueue={:X} privateQueue={:X} result={}",
+                                     f->actualAsync.load(), (size_t)queue, (size_t)f->queue->handle, (int)*result);
+                    }
+            return *result;
+        }
+
     if (o_vkQueueSubmit2 == nullptr)
     {
         LOG_ERROR("Invalid parameters to hk_vkQueueSubmit2");
@@ -6850,6 +6625,22 @@ VkResult Vulkan_wDx12::hk_vkQueueSubmit2(VkQueue queue, uint32_t submitCount, co
 VkResult Vulkan_wDx12::hk_vkQueueSubmit2KHR(VkQueue queue, uint32_t submitCount, const VkSubmitInfo2* pSubmits,
                                             VkFence fence)
 {
+    if (pSubmits && o_vkQueueSubmit2KHR)
+        if (auto result = NfruAsyncVk::Submit2(queue, submitCount, pSubmits, fence, o_vkQueueSubmit2KHR))
+        {
+            static std::atomic_uint modes{0};
+            for (uint32_t i = 0; i < submitCount; ++i)
+                for (uint32_t j = 0; j < pSubmits[i].commandBufferInfoCount; ++j)
+                    if (auto f = NfruAsyncVk::Find(pSubmits[i].pCommandBufferInfos[j].commandBuffer))
+                    {
+                        const uint32_t bit = f->actualAsync ? 1u : 2u;
+                        if (!(modes.fetch_or(bit) & bit))
+                            LOG_INFO("NFRU Async hk_vkQueueSubmit2KHR: actualAsync={} callerQueue={:X} privateQueue={:X} result={}",
+                                     f->actualAsync.load(), (size_t)queue, (size_t)f->queue->handle, (int)*result);
+                    }
+            return *result;
+        }
+
     if (o_vkQueueSubmit2KHR == nullptr)
     {
         LOG_ERROR("Invalid parameters to hk_vkQueueSubmit2KHR");
@@ -6880,8 +6671,10 @@ VkResult Vulkan_wDx12::hk_vkQueueSubmit2KHR(VkQueue queue, uint32_t submitCount,
 VkResult Vulkan_wDx12::hk_vkBeginCommandBuffer(VkCommandBuffer commandBuffer,
                                                const VkCommandBufferBeginInfo* pBeginInfo)
 {
-    DiscardPendingInterop(commandBuffer);
-    cmdBufferStateTracker.OnBegin(commandBuffer, pBeginInfo);
+    NfruAsyncVk::Forget(commandBuffer);
+    cmdBufferStateTracker.InvalidateNfruRecording(commandBuffer);
+    if (GetVirtualCommandBuffer(commandBuffer) == VK_NULL_HANDLE)
+        cmdBufferStateTracker.OnBegin(commandBuffer, pBeginInfo);
 
 #ifdef LOG_ALL_RECORDS
     LOG_DEBUG("commandBuffer: {:X}", (size_t) commandBuffer);
@@ -6913,12 +6706,13 @@ VkResult Vulkan_wDx12::hk_vkEndCommandBuffer(VkCommandBuffer commandBuffer)
 
 VkResult Vulkan_wDx12::hk_vkResetCommandBuffer(VkCommandBuffer commandBuffer, VkCommandBufferResetFlags flags)
 {
+    NfruAsyncVk::Forget(commandBuffer);
 #ifdef LOG_ALL_RECORDS
     LOG_DEBUG("commandBuffer: {:X}", (size_t) commandBuffer);
 #endif
 
-    DiscardPendingInterop(commandBuffer);
-    cmdBufferStateTracker.OnReset(commandBuffer);
+    if (GetVirtualCommandBuffer(commandBuffer) == VK_NULL_HANDLE)
+        cmdBufferStateTracker.OnReset(commandBuffer);
 
     return o_vkResetCommandBuffer(commandBuffer, flags);
 }
@@ -6931,13 +6725,12 @@ void Vulkan_wDx12::hk_vkFreeCommandBuffers(VkDevice device, VkCommandPool comman
               commandBufferCount);
 #endif
 
-    for (uint32_t i = 0; i < commandBufferCount; i++)
-        DiscardPendingInterop(pCommandBuffers[i]);
+    for (uint32_t i = 0; i < commandBufferCount; ++i) NfruAsyncVk::Forget(pCommandBuffers[i]);
 
-    // Notify state tracker before freeing
+                                          
     cmdBufferStateTracker.OnFreeCommandBuffers(commandPool, commandBufferCount, pCommandBuffers);
 
-    // Call original function
+                             
     o_vkFreeCommandBuffers(device, commandPool, commandBufferCount, pCommandBuffers);
 }
 
@@ -6968,7 +6761,7 @@ VkResult Vulkan_wDx12::hk_vkAllocateCommandBuffers(VkDevice device, const VkComm
                      (size_t) pAllocateInfo->commandPool);
         }
 
-        // Track both queue family (when known) and primary/secondary level.
+                                                                            
         cmdBufferStateTracker.OnAllocateCommandBuffers(pAllocateInfo->commandPool, pAllocateInfo->commandBufferCount,
                                                        pCommandBuffers, queueFamily, pAllocateInfo->level);
     }
@@ -6979,17 +6772,12 @@ VkResult Vulkan_wDx12::hk_vkAllocateCommandBuffers(VkDevice device, const VkComm
 void Vulkan_wDx12::hk_vkDestroyCommandPool(VkDevice device, VkCommandPool commandPool,
                                            const VkAllocationCallbacks* pAllocator)
 {
+    for (auto source : cmdBufferStateTracker.BuffersForPool(commandPool)) NfruAsyncVk::Forget(source);
 #ifdef LOG_ALL_RECORDS
     LOG_DEBUG("device: {:X}, commandPool: {:X}", (size_t) device, (size_t) commandPool);
 #endif
 
-    if (pendingSubmissionCount > 0)
-    {
-        for (auto commandBuffer : cmdBufferStateTracker.GetPoolCommandBuffers(commandPool))
-            DiscardPendingInterop(commandBuffer);
-    }
-
-    // Notify state tracker about pool destruction
+                                                  
     cmdBufferStateTracker.OnDestroyPool(commandPool);
 
     {
@@ -7002,24 +6790,19 @@ void Vulkan_wDx12::hk_vkDestroyCommandPool(VkDevice device, VkCommandPool comman
 
 VkResult Vulkan_wDx12::hk_vkResetCommandPool(VkDevice device, VkCommandPool commandPool, VkCommandPoolResetFlags flags)
 {
+    for (auto source : cmdBufferStateTracker.BuffersForPool(commandPool)) NfruAsyncVk::Forget(source);
 #ifdef LOG_ALL_RECORDS
     LOG_DEBUG("device: {:X}, commandPool: {:X}, flags: {:X}", (size_t) device, (size_t) commandPool, (uint32_t) flags);
 #endif
 
-    if (pendingSubmissionCount > 0)
-    {
-        for (auto commandBuffer : cmdBufferStateTracker.GetPoolCommandBuffers(commandPool))
-            DiscardPendingInterop(commandBuffer);
-    }
-
-    // Notify state tracker before reset
+                                        
     cmdBufferStateTracker.OnResetPool(commandPool);
 
-    // Call original function
+                             
     return o_vkResetCommandPool(device, commandPool, flags);
 }
 
-// vulkan-1.dll exports Hook detours to the same hooks GetAddress hands out
+                                                                           
 static std::unordered_set<PFN_vkVoidFunction> _detouredExports;
 
 static FARPROC DetouredExport(HMODULE module, const char* name)
@@ -7050,13 +6833,28 @@ PFN_vkVoidFunction Vulkan_wDx12::GetInstanceProcAddr(const PFN_vkVoidFunction or
 
 void Vulkan_wDx12::EndCmdBuffer(VkCommandBuffer commandBuffer) { o_vkEndCommandBuffer(commandBuffer); }
 
+std::optional<uint32_t> Vulkan_wDx12::GetVerifiedQueueFamily(VkCommandBuffer commandBuffer)
+{
+    auto pool = cmdBufferStateTracker.PoolForCommandBuffer(commandBuffer);
+    if (!pool) return std::nullopt;
+    std::lock_guard lock(mutexCommandPoolToQueueFamilyMap);
+    auto it = commandPoolToQueueFamilyMap.find(*pool);
+    if (it == commandPoolToQueueFamilyMap.end()) return std::nullopt;
+    return it->second;
+}
+
 PFN_vkVoidFunction Vulkan_wDx12::GetAddress(const PFN_vkVoidFunction original, const char* pName)
 {
     if (original == nullptr || pName == nullptr)
         return VK_NULL_HANDLE;
 
-    // A detoured export already leads to our hook. Under Wine the exports are the driver's own functions, which
-    // HUDFix detours too, handing out our hook instead would skip past its detour.
+    if (std::string_view(pName) == "vkDestroyDevice")
+    {
+        if (!o_vkDestroyDeviceNfru) o_vkDestroyDeviceNfru = reinterpret_cast<PFN_vkDestroyDevice>(original);
+        return reinterpret_cast<PFN_vkVoidFunction>(hk_vkDestroyDeviceNfru);
+    }
+                                                                                                                
+                                                                                   
     if (_detouredExports.contains(original))
         return original;
 
@@ -7064,7 +6862,7 @@ PFN_vkVoidFunction Vulkan_wDx12::GetAddress(const PFN_vkVoidFunction original, c
 
     if (procName == std::string("vkQueueSubmit"))
     {
-        // LOG_DEBUG("vkQueueSubmit");
+                                      
 
         if (o_vkQueueSubmit == nullptr)
             o_vkQueueSubmit = (PFN_vkQueueSubmit) original;
@@ -7073,7 +6871,7 @@ PFN_vkVoidFunction Vulkan_wDx12::GetAddress(const PFN_vkVoidFunction original, c
     }
     if (procName == std::string("vkQueueSubmit2"))
     {
-        // LOG_DEBUG("vkQueueSubmit2");
+                                       
 
         if (o_vkQueueSubmit2 == nullptr)
             o_vkQueueSubmit2 = (PFN_vkQueueSubmit2) original;
@@ -7082,7 +6880,7 @@ PFN_vkVoidFunction Vulkan_wDx12::GetAddress(const PFN_vkVoidFunction original, c
     }
     if (procName == std::string("vkQueueSubmit2KHR"))
     {
-        // LOG_DEBUG("vkQueueSubmit2KHR");
+                                          
 
         if (o_vkQueueSubmit2KHR == nullptr)
             o_vkQueueSubmit2KHR = (PFN_vkQueueSubmit2KHR) original;
@@ -7091,7 +6889,7 @@ PFN_vkVoidFunction Vulkan_wDx12::GetAddress(const PFN_vkVoidFunction original, c
     }
     if (procName == std::string("vkBeginCommandBuffer"))
     {
-        // LOG_DEBUG("vkBeginCommandBuffer");
+                                             
 
         if (o_vkBeginCommandBuffer == nullptr)
             o_vkBeginCommandBuffer = (PFN_vkBeginCommandBuffer) original;
@@ -7100,7 +6898,7 @@ PFN_vkVoidFunction Vulkan_wDx12::GetAddress(const PFN_vkVoidFunction original, c
     }
     if (procName == std::string("vkEndCommandBuffer"))
     {
-        // LOG_DEBUG("vkEndCommandBuffer");
+                                           
 
         if (o_vkEndCommandBuffer == nullptr)
             o_vkEndCommandBuffer = (PFN_vkEndCommandBuffer) original;
@@ -7109,7 +6907,7 @@ PFN_vkVoidFunction Vulkan_wDx12::GetAddress(const PFN_vkVoidFunction original, c
     }
     if (procName == std::string("vkResetCommandBuffer"))
     {
-        // LOG_DEBUG("vkResetCommandBuffer");
+                                             
 
         if (o_vkResetCommandBuffer == nullptr)
             o_vkResetCommandBuffer = (PFN_vkResetCommandBuffer) original;
@@ -7118,7 +6916,7 @@ PFN_vkVoidFunction Vulkan_wDx12::GetAddress(const PFN_vkVoidFunction original, c
     }
     if (procName == std::string("vkCmdExecuteCommands"))
     {
-        // LOG_DEBUG("vkCmdExecuteCommands");
+                                             
 
         if (o_vkCmdExecuteCommands == nullptr)
             o_vkCmdExecuteCommands = (PFN_vkCmdExecuteCommands) original;
@@ -7127,7 +6925,7 @@ PFN_vkVoidFunction Vulkan_wDx12::GetAddress(const PFN_vkVoidFunction original, c
     }
     if (procName == std::string("vkCreateCommandPool"))
     {
-        // LOG_DEBUG("vkCreateCommandPool");
+                                            
 
         if (o_vkCreateCommandPool == nullptr)
             o_vkCreateCommandPool = (PFN_vkCreateCommandPool) original;
@@ -7136,7 +6934,7 @@ PFN_vkVoidFunction Vulkan_wDx12::GetAddress(const PFN_vkVoidFunction original, c
     }
     if (procName == std::string("vkFreeCommandBuffers"))
     {
-        // LOG_DEBUG("vkFreeCommandBuffers");
+                                             
 
         if (o_vkFreeCommandBuffers == nullptr)
             o_vkFreeCommandBuffers = (PFN_vkFreeCommandBuffers) original;
@@ -7145,7 +6943,7 @@ PFN_vkVoidFunction Vulkan_wDx12::GetAddress(const PFN_vkVoidFunction original, c
     }
     if (procName == std::string("vkResetCommandPool"))
     {
-        // LOG_DEBUG("vkResetCommandPool");
+                                           
 
         if (o_vkResetCommandPool == nullptr)
             o_vkResetCommandPool = (PFN_vkResetCommandPool) original;
@@ -7154,7 +6952,7 @@ PFN_vkVoidFunction Vulkan_wDx12::GetAddress(const PFN_vkVoidFunction original, c
     }
     if (procName == std::string("vkAllocateCommandBuffers"))
     {
-        // LOG_DEBUG("vkAllocateCommandBuffers");
+                                                 
 
         if (o_vkAllocateCommandBuffers == nullptr)
             o_vkAllocateCommandBuffers = (PFN_vkAllocateCommandBuffers) original;
@@ -7163,7 +6961,7 @@ PFN_vkVoidFunction Vulkan_wDx12::GetAddress(const PFN_vkVoidFunction original, c
     }
     if (procName == std::string("vkDestroyCommandPool"))
     {
-        // LOG_DEBUG("vkDestroyCommandPool");
+                                             
 
         if (o_vkDestroyCommandPool == nullptr)
             o_vkDestroyCommandPool = (PFN_vkDestroyCommandPool) original;
@@ -7172,7 +6970,7 @@ PFN_vkVoidFunction Vulkan_wDx12::GetAddress(const PFN_vkVoidFunction original, c
     }
     if (procName == std::string("vkCmdBindPipeline"))
     {
-        // LOG_DEBUG("vkCmdBindPipeline");
+                                          
 
         if (o_vkCmdBindPipeline == nullptr)
             o_vkCmdBindPipeline = (PFN_vkCmdBindPipeline) original;
@@ -7181,7 +6979,7 @@ PFN_vkVoidFunction Vulkan_wDx12::GetAddress(const PFN_vkVoidFunction original, c
     }
     if (procName == std::string("vkCmdSetViewport"))
     {
-        // LOG_DEBUG("vkCmdSetViewport");
+                                         
 
         if (o_vkCmdSetViewport == nullptr)
             o_vkCmdSetViewport = (PFN_vkCmdSetViewport) original;
@@ -7190,7 +6988,7 @@ PFN_vkVoidFunction Vulkan_wDx12::GetAddress(const PFN_vkVoidFunction original, c
     }
     if (procName == std::string("vkCmdSetScissor"))
     {
-        // LOG_DEBUG("vkCmdSetScissor");
+                                        
 
         if (o_vkCmdSetScissor == nullptr)
             o_vkCmdSetScissor = (PFN_vkCmdSetScissor) original;
@@ -7199,7 +6997,7 @@ PFN_vkVoidFunction Vulkan_wDx12::GetAddress(const PFN_vkVoidFunction original, c
     }
     if (procName == std::string("vkCmdSetLineWidth"))
     {
-        // LOG_DEBUG("vkCmdSetLineWidth");
+                                          
 
         if (o_vkCmdSetLineWidth == nullptr)
             o_vkCmdSetLineWidth = (PFN_vkCmdSetLineWidth) original;
@@ -7208,7 +7006,7 @@ PFN_vkVoidFunction Vulkan_wDx12::GetAddress(const PFN_vkVoidFunction original, c
     }
     if (procName == std::string("vkCmdSetDepthBias"))
     {
-        // LOG_DEBUG("vkCmdSetDepthBias");
+                                          
 
         if (o_vkCmdSetDepthBias == nullptr)
             o_vkCmdSetDepthBias = (PFN_vkCmdSetDepthBias) original;
@@ -7217,7 +7015,7 @@ PFN_vkVoidFunction Vulkan_wDx12::GetAddress(const PFN_vkVoidFunction original, c
     }
     if (procName == std::string("vkCmdSetBlendConstants"))
     {
-        // LOG_DEBUG("vkCmdSetBlendConstants");
+                                               
 
         if (o_vkCmdSetBlendConstants == nullptr)
             o_vkCmdSetBlendConstants = (PFN_vkCmdSetBlendConstants) original;
@@ -7226,7 +7024,7 @@ PFN_vkVoidFunction Vulkan_wDx12::GetAddress(const PFN_vkVoidFunction original, c
     }
     if (procName == std::string("vkCmdSetDepthBounds"))
     {
-        // LOG_DEBUG("vkCmdSetDepthBounds");
+                                            
 
         if (o_vkCmdSetDepthBounds == nullptr)
             o_vkCmdSetDepthBounds = (PFN_vkCmdSetDepthBounds) original;
@@ -7235,7 +7033,7 @@ PFN_vkVoidFunction Vulkan_wDx12::GetAddress(const PFN_vkVoidFunction original, c
     }
     if (procName == std::string("vkCmdSetStencilCompareMask"))
     {
-        // LOG_DEBUG("vkCmdSetStencilCompareMask");
+                                                   
 
         if (o_vkCmdSetStencilCompareMask == nullptr)
             o_vkCmdSetStencilCompareMask = (PFN_vkCmdSetStencilCompareMask) original;
@@ -7244,7 +7042,7 @@ PFN_vkVoidFunction Vulkan_wDx12::GetAddress(const PFN_vkVoidFunction original, c
     }
     if (procName == std::string("vkCmdSetStencilWriteMask"))
     {
-        // LOG_DEBUG("vkCmdSetStencilWriteMask");
+                                                 
 
         if (o_vkCmdSetStencilWriteMask == nullptr)
             o_vkCmdSetStencilWriteMask = (PFN_vkCmdSetStencilWriteMask) original;
@@ -7253,7 +7051,7 @@ PFN_vkVoidFunction Vulkan_wDx12::GetAddress(const PFN_vkVoidFunction original, c
     }
     if (procName == std::string("vkCmdSetStencilReference"))
     {
-        // LOG_DEBUG("vkCmdSetStencilReference");
+                                                 
 
         if (o_vkCmdSetStencilReference == nullptr)
             o_vkCmdSetStencilReference = (PFN_vkCmdSetStencilReference) original;
@@ -7262,7 +7060,7 @@ PFN_vkVoidFunction Vulkan_wDx12::GetAddress(const PFN_vkVoidFunction original, c
     }
     if (procName == std::string("vkCmdBindDescriptorSets"))
     {
-        // LOG_DEBUG("vkCmdBindDescriptorSets");
+                                                
 
         if (o_vkCmdBindDescriptorSets == nullptr)
             o_vkCmdBindDescriptorSets = (PFN_vkCmdBindDescriptorSets) original;
@@ -7271,7 +7069,7 @@ PFN_vkVoidFunction Vulkan_wDx12::GetAddress(const PFN_vkVoidFunction original, c
     }
     if (procName == std::string("vkCmdBindIndexBuffer"))
     {
-        // LOG_DEBUG("vkCmdBindIndexBuffer");
+                                             
 
         if (o_vkCmdBindIndexBuffer == nullptr)
             o_vkCmdBindIndexBuffer = (PFN_vkCmdBindIndexBuffer) original;
@@ -7280,7 +7078,7 @@ PFN_vkVoidFunction Vulkan_wDx12::GetAddress(const PFN_vkVoidFunction original, c
     }
     if (procName == std::string("vkCmdBindVertexBuffers"))
     {
-        // LOG_DEBUG("vkCmdBindVertexBuffers");
+                                               
 
         if (o_vkCmdBindVertexBuffers == nullptr)
             o_vkCmdBindVertexBuffers = (PFN_vkCmdBindVertexBuffers) original;
@@ -7289,7 +7087,7 @@ PFN_vkVoidFunction Vulkan_wDx12::GetAddress(const PFN_vkVoidFunction original, c
     }
     if (procName == std::string("vkCmdDraw"))
     {
-        // LOG_DEBUG("vkCmdDraw");
+                                  
 
         if (o_vkCmdDraw == nullptr)
             o_vkCmdDraw = (PFN_vkCmdDraw) original;
@@ -7298,7 +7096,7 @@ PFN_vkVoidFunction Vulkan_wDx12::GetAddress(const PFN_vkVoidFunction original, c
     }
     if (procName == std::string("vkCmdDrawIndexed"))
     {
-        // LOG_DEBUG("vkCmdDrawIndexed");
+                                         
 
         if (o_vkCmdDrawIndexed == nullptr)
             o_vkCmdDrawIndexed = (PFN_vkCmdDrawIndexed) original;
@@ -7307,7 +7105,7 @@ PFN_vkVoidFunction Vulkan_wDx12::GetAddress(const PFN_vkVoidFunction original, c
     }
     if (procName == std::string("vkCmdDrawIndirect"))
     {
-        // LOG_DEBUG("vkCmdDrawIndirect");
+                                          
 
         if (o_vkCmdDrawIndirect == nullptr)
             o_vkCmdDrawIndirect = (PFN_vkCmdDrawIndirect) original;
@@ -7316,7 +7114,7 @@ PFN_vkVoidFunction Vulkan_wDx12::GetAddress(const PFN_vkVoidFunction original, c
     }
     if (procName == std::string("vkCmdDrawIndexedIndirect"))
     {
-        // LOG_DEBUG("vkCmdDrawIndexedIndirect");
+                                                 
 
         if (o_vkCmdDrawIndexedIndirect == nullptr)
             o_vkCmdDrawIndexedIndirect = (PFN_vkCmdDrawIndexedIndirect) original;
@@ -7325,7 +7123,7 @@ PFN_vkVoidFunction Vulkan_wDx12::GetAddress(const PFN_vkVoidFunction original, c
     }
     if (procName == std::string("vkCmdDispatch"))
     {
-        // LOG_DEBUG("vkCmdDispatch");
+                                      
 
         if (o_vkCmdDispatch == nullptr)
             o_vkCmdDispatch = (PFN_vkCmdDispatch) original;
@@ -7334,7 +7132,7 @@ PFN_vkVoidFunction Vulkan_wDx12::GetAddress(const PFN_vkVoidFunction original, c
     }
     if (procName == std::string("vkCmdDispatchIndirect"))
     {
-        // LOG_DEBUG("vkCmdDispatchIndirect");
+                                              
 
         if (o_vkCmdDispatchIndirect == nullptr)
             o_vkCmdDispatchIndirect = (PFN_vkCmdDispatchIndirect) original;
@@ -7343,7 +7141,7 @@ PFN_vkVoidFunction Vulkan_wDx12::GetAddress(const PFN_vkVoidFunction original, c
     }
     if (procName == std::string("vkCmdCopyBuffer"))
     {
-        // LOG_DEBUG("vkCmdCopyBuffer");
+                                        
 
         if (o_vkCmdCopyBuffer == nullptr)
             o_vkCmdCopyBuffer = (PFN_vkCmdCopyBuffer) original;
@@ -7352,7 +7150,7 @@ PFN_vkVoidFunction Vulkan_wDx12::GetAddress(const PFN_vkVoidFunction original, c
     }
     if (procName == std::string("vkCmdCopyImage"))
     {
-        // LOG_DEBUG("vkCmdCopyImage");
+                                       
 
         if (o_vkCmdCopyImage == nullptr)
             o_vkCmdCopyImage = (PFN_vkCmdCopyImage) original;
@@ -7361,7 +7159,7 @@ PFN_vkVoidFunction Vulkan_wDx12::GetAddress(const PFN_vkVoidFunction original, c
     }
     if (procName == std::string("vkCmdBlitImage"))
     {
-        // LOG_DEBUG("vkCmdBlitImage");
+                                       
 
         if (o_vkCmdBlitImage == nullptr)
             o_vkCmdBlitImage = (PFN_vkCmdBlitImage) original;
@@ -7370,7 +7168,7 @@ PFN_vkVoidFunction Vulkan_wDx12::GetAddress(const PFN_vkVoidFunction original, c
     }
     if (procName == std::string("vkCmdCopyBufferToImage"))
     {
-        // LOG_DEBUG("vkCmdCopyBufferToImage");
+                                               
 
         if (o_vkCmdCopyBufferToImage == nullptr)
             o_vkCmdCopyBufferToImage = (PFN_vkCmdCopyBufferToImage) original;
@@ -7379,7 +7177,7 @@ PFN_vkVoidFunction Vulkan_wDx12::GetAddress(const PFN_vkVoidFunction original, c
     }
     if (procName == std::string("vkCmdCopyImageToBuffer"))
     {
-        // LOG_DEBUG("vkCmdCopyImageToBuffer");
+                                               
 
         if (o_vkCmdCopyImageToBuffer == nullptr)
             o_vkCmdCopyImageToBuffer = (PFN_vkCmdCopyImageToBuffer) original;
@@ -7388,7 +7186,7 @@ PFN_vkVoidFunction Vulkan_wDx12::GetAddress(const PFN_vkVoidFunction original, c
     }
     if (procName == std::string("vkCmdUpdateBuffer"))
     {
-        // LOG_DEBUG("vkCmdUpdateBuffer");
+                                          
 
         if (o_vkCmdUpdateBuffer == nullptr)
             o_vkCmdUpdateBuffer = (PFN_vkCmdUpdateBuffer) original;
@@ -7397,7 +7195,7 @@ PFN_vkVoidFunction Vulkan_wDx12::GetAddress(const PFN_vkVoidFunction original, c
     }
     if (procName == std::string("vkCmdFillBuffer"))
     {
-        // LOG_DEBUG("vkCmdFillBuffer");
+                                        
 
         if (o_vkCmdFillBuffer == nullptr)
             o_vkCmdFillBuffer = (PFN_vkCmdFillBuffer) original;
@@ -7406,7 +7204,7 @@ PFN_vkVoidFunction Vulkan_wDx12::GetAddress(const PFN_vkVoidFunction original, c
     }
     if (procName == std::string("vkCmdClearColorImage"))
     {
-        // LOG_DEBUG("vkCmdClearColorImage");
+                                             
 
         if (o_vkCmdClearColorImage == nullptr)
             o_vkCmdClearColorImage = (PFN_vkCmdClearColorImage) original;
@@ -7415,7 +7213,7 @@ PFN_vkVoidFunction Vulkan_wDx12::GetAddress(const PFN_vkVoidFunction original, c
     }
     if (procName == std::string("vkCmdClearDepthStencilImage"))
     {
-        // LOG_DEBUG("vkCmdClearDepthStencilImage");
+                                                    
 
         if (o_vkCmdClearDepthStencilImage == nullptr)
             o_vkCmdClearDepthStencilImage = (PFN_vkCmdClearDepthStencilImage) original;
@@ -7424,7 +7222,7 @@ PFN_vkVoidFunction Vulkan_wDx12::GetAddress(const PFN_vkVoidFunction original, c
     }
     if (procName == std::string("vkCmdClearAttachments"))
     {
-        // LOG_DEBUG("vkCmdClearAttachments");
+                                              
 
         if (o_vkCmdClearAttachments == nullptr)
             o_vkCmdClearAttachments = (PFN_vkCmdClearAttachments) original;
@@ -7433,7 +7231,7 @@ PFN_vkVoidFunction Vulkan_wDx12::GetAddress(const PFN_vkVoidFunction original, c
     }
     if (procName == std::string("vkCmdResolveImage"))
     {
-        // LOG_DEBUG("vkCmdResolveImage");
+                                          
 
         if (o_vkCmdResolveImage == nullptr)
             o_vkCmdResolveImage = (PFN_vkCmdResolveImage) original;
@@ -7442,7 +7240,7 @@ PFN_vkVoidFunction Vulkan_wDx12::GetAddress(const PFN_vkVoidFunction original, c
     }
     if (procName == std::string("vkCmdSetEvent"))
     {
-        // LOG_DEBUG("vkCmdSetEvent");
+                                      
 
         if (o_vkCmdSetEvent == nullptr)
             o_vkCmdSetEvent = (PFN_vkCmdSetEvent) original;
@@ -7451,7 +7249,7 @@ PFN_vkVoidFunction Vulkan_wDx12::GetAddress(const PFN_vkVoidFunction original, c
     }
     if (procName == std::string("vkCmdResetEvent"))
     {
-        // LOG_DEBUG("vkCmdResetEvent");
+                                        
 
         if (o_vkCmdResetEvent == nullptr)
             o_vkCmdResetEvent = (PFN_vkCmdResetEvent) original;
@@ -7460,23 +7258,16 @@ PFN_vkVoidFunction Vulkan_wDx12::GetAddress(const PFN_vkVoidFunction original, c
     }
     if (procName == std::string("vkCmdWaitEvents"))
     {
-        // LOG_DEBUG("vkCmdWaitEvents");
+                                        
 
         if (o_vkCmdWaitEvents == nullptr)
             o_vkCmdWaitEvents = (PFN_vkCmdWaitEvents) original;
 
         return (PFN_vkVoidFunction) hk_vkCmdWaitEvents;
     }
-    if (procName == std::string("vkDestroyImage"))
-    {
-        if (o_vkDestroyImage == nullptr)
-            o_vkDestroyImage = (PFN_vkDestroyImage) original;
-
-        return (PFN_vkVoidFunction) hk_vkDestroyImage;
-    }
     if (procName == std::string("vkCmdPipelineBarrier"))
     {
-        // LOG_DEBUG("vkCmdPipelineBarrier");
+                                             
 
         if (o_vkCmdPipelineBarrier == nullptr)
             o_vkCmdPipelineBarrier = (PFN_vkCmdPipelineBarrier) original;
@@ -7485,7 +7276,7 @@ PFN_vkVoidFunction Vulkan_wDx12::GetAddress(const PFN_vkVoidFunction original, c
     }
     if (procName == std::string("vkCmdBeginQuery"))
     {
-        // LOG_DEBUG("vkCmdBeginQuery");
+                                        
 
         if (o_vkCmdBeginQuery == nullptr)
             o_vkCmdBeginQuery = (PFN_vkCmdBeginQuery) original;
@@ -7494,7 +7285,7 @@ PFN_vkVoidFunction Vulkan_wDx12::GetAddress(const PFN_vkVoidFunction original, c
     }
     if (procName == std::string("vkCmdEndQuery"))
     {
-        // LOG_DEBUG("vkCmdEndQuery");
+                                      
 
         if (o_vkCmdEndQuery == nullptr)
             o_vkCmdEndQuery = (PFN_vkCmdEndQuery) original;
@@ -7503,7 +7294,7 @@ PFN_vkVoidFunction Vulkan_wDx12::GetAddress(const PFN_vkVoidFunction original, c
     }
     if (procName == std::string("vkCmdResetQueryPool"))
     {
-        // LOG_DEBUG("vkCmdResetQueryPool");
+                                            
 
         if (o_vkCmdResetQueryPool == nullptr)
             o_vkCmdResetQueryPool = (PFN_vkCmdResetQueryPool) original;
@@ -7512,7 +7303,7 @@ PFN_vkVoidFunction Vulkan_wDx12::GetAddress(const PFN_vkVoidFunction original, c
     }
     if (procName == std::string("vkCmdWriteTimestamp"))
     {
-        // LOG_DEBUG("vkCmdWriteTimestamp");
+                                            
 
         if (o_vkCmdWriteTimestamp == nullptr)
             o_vkCmdWriteTimestamp = (PFN_vkCmdWriteTimestamp) original;
@@ -7521,7 +7312,7 @@ PFN_vkVoidFunction Vulkan_wDx12::GetAddress(const PFN_vkVoidFunction original, c
     }
     if (procName == std::string("vkCmdCopyQueryPoolResults"))
     {
-        // LOG_DEBUG("vkCmdCopyQueryPoolResults");
+                                                  
 
         if (o_vkCmdCopyQueryPoolResults == nullptr)
             o_vkCmdCopyQueryPoolResults = (PFN_vkCmdCopyQueryPoolResults) original;
@@ -7530,7 +7321,7 @@ PFN_vkVoidFunction Vulkan_wDx12::GetAddress(const PFN_vkVoidFunction original, c
     }
     if (procName == std::string("vkCmdPushConstants"))
     {
-        // LOG_DEBUG("vkCmdPushConstants");
+                                           
 
         if (o_vkCmdPushConstants == nullptr)
             o_vkCmdPushConstants = (PFN_vkCmdPushConstants) original;
@@ -7539,7 +7330,7 @@ PFN_vkVoidFunction Vulkan_wDx12::GetAddress(const PFN_vkVoidFunction original, c
     }
     if (procName == std::string("vkCmdBeginRenderPass"))
     {
-        // LOG_DEBUG("vkCmdBeginRenderPass");
+                                             
 
         if (o_vkCmdBeginRenderPass == nullptr)
             o_vkCmdBeginRenderPass = (PFN_vkCmdBeginRenderPass) original;
@@ -7548,7 +7339,7 @@ PFN_vkVoidFunction Vulkan_wDx12::GetAddress(const PFN_vkVoidFunction original, c
     }
     if (procName == std::string("vkCmdNextSubpass"))
     {
-        // LOG_DEBUG("vkCmdNextSubpass");
+                                         
 
         if (o_vkCmdNextSubpass == nullptr)
             o_vkCmdNextSubpass = (PFN_vkCmdNextSubpass) original;
@@ -7557,7 +7348,7 @@ PFN_vkVoidFunction Vulkan_wDx12::GetAddress(const PFN_vkVoidFunction original, c
     }
     if (procName == std::string("vkCmdEndRenderPass"))
     {
-        // LOG_DEBUG("vkCmdEndRenderPass");
+                                           
 
         if (o_vkCmdEndRenderPass == nullptr)
             o_vkCmdEndRenderPass = (PFN_vkCmdEndRenderPass) original;
@@ -7566,7 +7357,7 @@ PFN_vkVoidFunction Vulkan_wDx12::GetAddress(const PFN_vkVoidFunction original, c
     }
     if (procName == std::string("vkCmdSetDeviceMask"))
     {
-        // LOG_DEBUG("vkCmdSetDeviceMask");
+                                           
 
         if (o_vkCmdSetDeviceMask == nullptr)
             o_vkCmdSetDeviceMask = (PFN_vkCmdSetDeviceMask) original;
@@ -7575,7 +7366,7 @@ PFN_vkVoidFunction Vulkan_wDx12::GetAddress(const PFN_vkVoidFunction original, c
     }
     if (procName == std::string("vkCmdDispatchBase"))
     {
-        // LOG_DEBUG("vkCmdDispatchBase");
+                                          
 
         if (o_vkCmdDispatchBase == nullptr)
             o_vkCmdDispatchBase = (PFN_vkCmdDispatchBase) original;
@@ -7584,7 +7375,7 @@ PFN_vkVoidFunction Vulkan_wDx12::GetAddress(const PFN_vkVoidFunction original, c
     }
     if (procName == std::string("vkCmdDrawIndirectCount"))
     {
-        // LOG_DEBUG("vkCmdDrawIndirectCount");
+                                               
 
         if (o_vkCmdDrawIndirectCount == nullptr)
             o_vkCmdDrawIndirectCount = (PFN_vkCmdDrawIndirectCount) original;
@@ -7593,7 +7384,7 @@ PFN_vkVoidFunction Vulkan_wDx12::GetAddress(const PFN_vkVoidFunction original, c
     }
     if (procName == std::string("vkCmdDrawIndexedIndirectCount"))
     {
-        // LOG_DEBUG("vkCmdDrawIndexedIndirectCount");
+                                                      
 
         if (o_vkCmdDrawIndexedIndirectCount == nullptr)
             o_vkCmdDrawIndexedIndirectCount = (PFN_vkCmdDrawIndexedIndirectCount) original;
@@ -7602,7 +7393,7 @@ PFN_vkVoidFunction Vulkan_wDx12::GetAddress(const PFN_vkVoidFunction original, c
     }
     if (procName == std::string("vkCmdBeginRenderPass2"))
     {
-        // LOG_DEBUG("vkCmdBeginRenderPass2");
+                                              
 
         if (o_vkCmdBeginRenderPass2 == nullptr)
             o_vkCmdBeginRenderPass2 = (PFN_vkCmdBeginRenderPass2) original;
@@ -7611,7 +7402,7 @@ PFN_vkVoidFunction Vulkan_wDx12::GetAddress(const PFN_vkVoidFunction original, c
     }
     if (procName == std::string("vkCmdNextSubpass2"))
     {
-        // LOG_DEBUG("vkCmdNextSubpass2");
+                                          
 
         if (o_vkCmdNextSubpass2 == nullptr)
             o_vkCmdNextSubpass2 = (PFN_vkCmdNextSubpass2) original;
@@ -7620,7 +7411,7 @@ PFN_vkVoidFunction Vulkan_wDx12::GetAddress(const PFN_vkVoidFunction original, c
     }
     if (procName == std::string("vkCmdEndRenderPass2"))
     {
-        // LOG_DEBUG("vkCmdEndRenderPass2");
+                                            
 
         if (o_vkCmdEndRenderPass2 == nullptr)
             o_vkCmdEndRenderPass2 = (PFN_vkCmdEndRenderPass2) original;
@@ -7629,7 +7420,7 @@ PFN_vkVoidFunction Vulkan_wDx12::GetAddress(const PFN_vkVoidFunction original, c
     }
     if (procName == std::string("vkCmdSetEvent2"))
     {
-        // LOG_DEBUG("vkCmdSetEvent2");
+                                       
 
         if (o_vkCmdSetEvent2 == nullptr)
             o_vkCmdSetEvent2 = (PFN_vkCmdSetEvent2) original;
@@ -7638,7 +7429,7 @@ PFN_vkVoidFunction Vulkan_wDx12::GetAddress(const PFN_vkVoidFunction original, c
     }
     if (procName == std::string("vkCmdResetEvent2"))
     {
-        // LOG_DEBUG("vkCmdResetEvent2");
+                                         
 
         if (o_vkCmdResetEvent2 == nullptr)
             o_vkCmdResetEvent2 = (PFN_vkCmdResetEvent2) original;
@@ -7647,7 +7438,7 @@ PFN_vkVoidFunction Vulkan_wDx12::GetAddress(const PFN_vkVoidFunction original, c
     }
     if (procName == std::string("vkCmdWaitEvents2"))
     {
-        // LOG_DEBUG("vkCmdWaitEvents2");
+                                         
 
         if (o_vkCmdWaitEvents2 == nullptr)
             o_vkCmdWaitEvents2 = (PFN_vkCmdWaitEvents2) original;
@@ -7656,7 +7447,7 @@ PFN_vkVoidFunction Vulkan_wDx12::GetAddress(const PFN_vkVoidFunction original, c
     }
     if (procName == std::string("vkCmdPipelineBarrier2"))
     {
-        // LOG_DEBUG("vkCmdPipelineBarrier2");
+                                              
 
         if (o_vkCmdPipelineBarrier2 == nullptr)
             o_vkCmdPipelineBarrier2 = (PFN_vkCmdPipelineBarrier2) original;
@@ -7665,7 +7456,7 @@ PFN_vkVoidFunction Vulkan_wDx12::GetAddress(const PFN_vkVoidFunction original, c
     }
     if (procName == std::string("vkCmdWriteTimestamp2"))
     {
-        // LOG_DEBUG("vkCmdWriteTimestamp2");
+                                             
 
         if (o_vkCmdWriteTimestamp2 == nullptr)
             o_vkCmdWriteTimestamp2 = (PFN_vkCmdWriteTimestamp2) original;
@@ -7674,7 +7465,7 @@ PFN_vkVoidFunction Vulkan_wDx12::GetAddress(const PFN_vkVoidFunction original, c
     }
     if (procName == std::string("vkCmdCopyBuffer2"))
     {
-        // LOG_DEBUG("vkCmdCopyBuffer2");
+                                         
 
         if (o_vkCmdCopyBuffer2 == nullptr)
             o_vkCmdCopyBuffer2 = (PFN_vkCmdCopyBuffer2) original;
@@ -7683,7 +7474,7 @@ PFN_vkVoidFunction Vulkan_wDx12::GetAddress(const PFN_vkVoidFunction original, c
     }
     if (procName == std::string("vkCmdCopyImage2"))
     {
-        // LOG_DEBUG("vkCmdCopyImage2");
+                                        
 
         if (o_vkCmdCopyImage2 == nullptr)
             o_vkCmdCopyImage2 = (PFN_vkCmdCopyImage2) original;
@@ -7692,7 +7483,7 @@ PFN_vkVoidFunction Vulkan_wDx12::GetAddress(const PFN_vkVoidFunction original, c
     }
     if (procName == std::string("vkCmdCopyBufferToImage2"))
     {
-        // LOG_DEBUG("vkCmdCopyBufferToImage2");
+                                                
 
         if (o_vkCmdCopyBufferToImage2 == nullptr)
             o_vkCmdCopyBufferToImage2 = (PFN_vkCmdCopyBufferToImage2) original;
@@ -7701,7 +7492,7 @@ PFN_vkVoidFunction Vulkan_wDx12::GetAddress(const PFN_vkVoidFunction original, c
     }
     if (procName == std::string("vkCmdCopyImageToBuffer2"))
     {
-        // LOG_DEBUG("vkCmdCopyImageToBuffer2");
+                                                
 
         if (o_vkCmdCopyImageToBuffer2 == nullptr)
             o_vkCmdCopyImageToBuffer2 = (PFN_vkCmdCopyImageToBuffer2) original;
@@ -7710,7 +7501,7 @@ PFN_vkVoidFunction Vulkan_wDx12::GetAddress(const PFN_vkVoidFunction original, c
     }
     if (procName == std::string("vkCmdBlitImage2"))
     {
-        // LOG_DEBUG("vkCmdBlitImage2");
+                                        
 
         if (o_vkCmdBlitImage2 == nullptr)
             o_vkCmdBlitImage2 = (PFN_vkCmdBlitImage2) original;
@@ -7719,7 +7510,7 @@ PFN_vkVoidFunction Vulkan_wDx12::GetAddress(const PFN_vkVoidFunction original, c
     }
     if (procName == std::string("vkCmdResolveImage2"))
     {
-        // LOG_DEBUG("vkCmdResolveImage2");
+                                           
 
         if (o_vkCmdResolveImage2 == nullptr)
             o_vkCmdResolveImage2 = (PFN_vkCmdResolveImage2) original;
@@ -7728,7 +7519,7 @@ PFN_vkVoidFunction Vulkan_wDx12::GetAddress(const PFN_vkVoidFunction original, c
     }
     if (procName == std::string("vkCmdBeginRendering"))
     {
-        // LOG_DEBUG("vkCmdBeginRendering");
+                                            
 
         if (o_vkCmdBeginRendering == nullptr)
             o_vkCmdBeginRendering = (PFN_vkCmdBeginRendering) original;
@@ -7737,7 +7528,7 @@ PFN_vkVoidFunction Vulkan_wDx12::GetAddress(const PFN_vkVoidFunction original, c
     }
     if (procName == std::string("vkCmdEndRendering"))
     {
-        // LOG_DEBUG("vkCmdEndRendering");
+                                          
 
         if (o_vkCmdEndRendering == nullptr)
             o_vkCmdEndRendering = (PFN_vkCmdEndRendering) original;
@@ -7746,7 +7537,7 @@ PFN_vkVoidFunction Vulkan_wDx12::GetAddress(const PFN_vkVoidFunction original, c
     }
     if (procName == std::string("vkCmdSetCullMode"))
     {
-        // LOG_DEBUG("vkCmdSetCullMode");
+                                         
 
         if (o_vkCmdSetCullMode == nullptr)
             o_vkCmdSetCullMode = (PFN_vkCmdSetCullMode) original;
@@ -7755,7 +7546,7 @@ PFN_vkVoidFunction Vulkan_wDx12::GetAddress(const PFN_vkVoidFunction original, c
     }
     if (procName == std::string("vkCmdSetFrontFace"))
     {
-        // LOG_DEBUG("vkCmdSetFrontFace");
+                                          
 
         if (o_vkCmdSetFrontFace == nullptr)
             o_vkCmdSetFrontFace = (PFN_vkCmdSetFrontFace) original;
@@ -7764,7 +7555,7 @@ PFN_vkVoidFunction Vulkan_wDx12::GetAddress(const PFN_vkVoidFunction original, c
     }
     if (procName == std::string("vkCmdSetPrimitiveTopology"))
     {
-        // LOG_DEBUG("vkCmdSetPrimitiveTopology");
+                                                  
 
         if (o_vkCmdSetPrimitiveTopology == nullptr)
             o_vkCmdSetPrimitiveTopology = (PFN_vkCmdSetPrimitiveTopology) original;
@@ -7773,7 +7564,7 @@ PFN_vkVoidFunction Vulkan_wDx12::GetAddress(const PFN_vkVoidFunction original, c
     }
     if (procName == std::string("vkCmdSetViewportWithCount"))
     {
-        // LOG_DEBUG("vkCmdSetViewportWithCount");
+                                                  
 
         if (o_vkCmdSetViewportWithCount == nullptr)
             o_vkCmdSetViewportWithCount = (PFN_vkCmdSetViewportWithCount) original;
@@ -7782,7 +7573,7 @@ PFN_vkVoidFunction Vulkan_wDx12::GetAddress(const PFN_vkVoidFunction original, c
     }
     if (procName == std::string("vkCmdSetScissorWithCount"))
     {
-        // LOG_DEBUG("vkCmdSetScissorWithCount");
+                                                 
 
         if (o_vkCmdSetScissorWithCount == nullptr)
             o_vkCmdSetScissorWithCount = (PFN_vkCmdSetScissorWithCount) original;
@@ -7791,7 +7582,7 @@ PFN_vkVoidFunction Vulkan_wDx12::GetAddress(const PFN_vkVoidFunction original, c
     }
     if (procName == std::string("vkCmdBindVertexBuffers2"))
     {
-        // LOG_DEBUG("vkCmdBindVertexBuffers2");
+                                                
 
         if (o_vkCmdBindVertexBuffers2 == nullptr)
             o_vkCmdBindVertexBuffers2 = (PFN_vkCmdBindVertexBuffers2) original;
@@ -7800,7 +7591,7 @@ PFN_vkVoidFunction Vulkan_wDx12::GetAddress(const PFN_vkVoidFunction original, c
     }
     if (procName == std::string("vkCmdSetDepthTestEnable"))
     {
-        // LOG_DEBUG("vkCmdSetDepthTestEnable");
+                                                
 
         if (o_vkCmdSetDepthTestEnable == nullptr)
             o_vkCmdSetDepthTestEnable = (PFN_vkCmdSetDepthTestEnable) original;
@@ -7809,7 +7600,7 @@ PFN_vkVoidFunction Vulkan_wDx12::GetAddress(const PFN_vkVoidFunction original, c
     }
     if (procName == std::string("vkCmdSetDepthWriteEnable"))
     {
-        // LOG_DEBUG("vkCmdSetDepthWriteEnable");
+                                                 
 
         if (o_vkCmdSetDepthWriteEnable == nullptr)
             o_vkCmdSetDepthWriteEnable = (PFN_vkCmdSetDepthWriteEnable) original;
@@ -7818,7 +7609,7 @@ PFN_vkVoidFunction Vulkan_wDx12::GetAddress(const PFN_vkVoidFunction original, c
     }
     if (procName == std::string("vkCmdSetDepthCompareOp"))
     {
-        // LOG_DEBUG("vkCmdSetDepthCompareOp");
+                                               
 
         if (o_vkCmdSetDepthCompareOp == nullptr)
             o_vkCmdSetDepthCompareOp = (PFN_vkCmdSetDepthCompareOp) original;
@@ -7827,7 +7618,7 @@ PFN_vkVoidFunction Vulkan_wDx12::GetAddress(const PFN_vkVoidFunction original, c
     }
     if (procName == std::string("vkCmdSetDepthBoundsTestEnable"))
     {
-        // LOG_DEBUG("vkCmdSetDepthBoundsTestEnable");
+                                                      
 
         if (o_vkCmdSetDepthBoundsTestEnable == nullptr)
             o_vkCmdSetDepthBoundsTestEnable = (PFN_vkCmdSetDepthBoundsTestEnable) original;
@@ -7836,7 +7627,7 @@ PFN_vkVoidFunction Vulkan_wDx12::GetAddress(const PFN_vkVoidFunction original, c
     }
     if (procName == std::string("vkCmdSetStencilTestEnable"))
     {
-        // LOG_DEBUG("vkCmdSetStencilTestEnable");
+                                                  
 
         if (o_vkCmdSetStencilTestEnable == nullptr)
             o_vkCmdSetStencilTestEnable = (PFN_vkCmdSetStencilTestEnable) original;
@@ -7845,7 +7636,7 @@ PFN_vkVoidFunction Vulkan_wDx12::GetAddress(const PFN_vkVoidFunction original, c
     }
     if (procName == std::string("vkCmdSetStencilOp"))
     {
-        // LOG_DEBUG("vkCmdSetStencilOp");
+                                          
 
         if (o_vkCmdSetStencilOp == nullptr)
             o_vkCmdSetStencilOp = (PFN_vkCmdSetStencilOp) original;
@@ -7854,7 +7645,7 @@ PFN_vkVoidFunction Vulkan_wDx12::GetAddress(const PFN_vkVoidFunction original, c
     }
     if (procName == std::string("vkCmdSetRasterizerDiscardEnable"))
     {
-        // LOG_DEBUG("vkCmdSetRasterizerDiscardEnable");
+                                                        
 
         if (o_vkCmdSetRasterizerDiscardEnable == nullptr)
             o_vkCmdSetRasterizerDiscardEnable = (PFN_vkCmdSetRasterizerDiscardEnable) original;
@@ -7863,7 +7654,7 @@ PFN_vkVoidFunction Vulkan_wDx12::GetAddress(const PFN_vkVoidFunction original, c
     }
     if (procName == std::string("vkCmdSetDepthBiasEnable"))
     {
-        // LOG_DEBUG("vkCmdSetDepthBiasEnable");
+                                                
 
         if (o_vkCmdSetDepthBiasEnable == nullptr)
             o_vkCmdSetDepthBiasEnable = (PFN_vkCmdSetDepthBiasEnable) original;
@@ -7872,7 +7663,7 @@ PFN_vkVoidFunction Vulkan_wDx12::GetAddress(const PFN_vkVoidFunction original, c
     }
     if (procName == std::string("vkCmdSetPrimitiveRestartEnable"))
     {
-        // LOG_DEBUG("vkCmdSetPrimitiveRestartEnable");
+                                                       
 
         if (o_vkCmdSetPrimitiveRestartEnable == nullptr)
             o_vkCmdSetPrimitiveRestartEnable = (PFN_vkCmdSetPrimitiveRestartEnable) original;
@@ -7881,7 +7672,7 @@ PFN_vkVoidFunction Vulkan_wDx12::GetAddress(const PFN_vkVoidFunction original, c
     }
     if (procName == std::string("vkCmdSetLineStipple"))
     {
-        // LOG_DEBUG("vkCmdSetLineStipple");
+                                            
 
         if (o_vkCmdSetLineStipple == nullptr)
             o_vkCmdSetLineStipple = (PFN_vkCmdSetLineStipple) original;
@@ -7890,7 +7681,7 @@ PFN_vkVoidFunction Vulkan_wDx12::GetAddress(const PFN_vkVoidFunction original, c
     }
     if (procName == std::string("vkCmdBindIndexBuffer2"))
     {
-        // LOG_DEBUG("vkCmdBindIndexBuffer2");
+                                              
 
         if (o_vkCmdBindIndexBuffer2 == nullptr)
             o_vkCmdBindIndexBuffer2 = (PFN_vkCmdBindIndexBuffer2) original;
@@ -7899,7 +7690,7 @@ PFN_vkVoidFunction Vulkan_wDx12::GetAddress(const PFN_vkVoidFunction original, c
     }
     if (procName == std::string("vkCmdPushDescriptorSet"))
     {
-        // LOG_DEBUG("vkCmdPushDescriptorSet");
+                                               
 
         if (o_vkCmdPushDescriptorSet == nullptr)
             o_vkCmdPushDescriptorSet = (PFN_vkCmdPushDescriptorSet) original;
@@ -7908,7 +7699,7 @@ PFN_vkVoidFunction Vulkan_wDx12::GetAddress(const PFN_vkVoidFunction original, c
     }
     if (procName == std::string("vkCmdPushDescriptorSetWithTemplate"))
     {
-        // LOG_DEBUG("vkCmdPushDescriptorSetWithTemplate");
+                                                           
 
         if (o_vkCmdPushDescriptorSetWithTemplate == nullptr)
             o_vkCmdPushDescriptorSetWithTemplate = (PFN_vkCmdPushDescriptorSetWithTemplate) original;
@@ -7917,7 +7708,7 @@ PFN_vkVoidFunction Vulkan_wDx12::GetAddress(const PFN_vkVoidFunction original, c
     }
     if (procName == std::string("vkCmdSetRenderingAttachmentLocations"))
     {
-        // LOG_DEBUG("vkCmdSetRenderingAttachmentLocations");
+                                                             
 
         if (o_vkCmdSetRenderingAttachmentLocations == nullptr)
             o_vkCmdSetRenderingAttachmentLocations = (PFN_vkCmdSetRenderingAttachmentLocations) original;
@@ -7926,7 +7717,7 @@ PFN_vkVoidFunction Vulkan_wDx12::GetAddress(const PFN_vkVoidFunction original, c
     }
     if (procName == std::string("vkCmdSetRenderingInputAttachmentIndices"))
     {
-        // LOG_DEBUG("vkCmdSetRenderingInputAttachmentIndices");
+                                                                
 
         if (o_vkCmdSetRenderingInputAttachmentIndices == nullptr)
             o_vkCmdSetRenderingInputAttachmentIndices = (PFN_vkCmdSetRenderingInputAttachmentIndices) original;
@@ -7935,7 +7726,7 @@ PFN_vkVoidFunction Vulkan_wDx12::GetAddress(const PFN_vkVoidFunction original, c
     }
     if (procName == std::string("vkCmdBindDescriptorSets2"))
     {
-        // LOG_DEBUG("vkCmdBindDescriptorSets2");
+                                                 
 
         if (o_vkCmdBindDescriptorSets2 == nullptr)
             o_vkCmdBindDescriptorSets2 = (PFN_vkCmdBindDescriptorSets2) original;
@@ -7944,7 +7735,7 @@ PFN_vkVoidFunction Vulkan_wDx12::GetAddress(const PFN_vkVoidFunction original, c
     }
     if (procName == std::string("vkCmdPushConstants2"))
     {
-        // LOG_DEBUG("vkCmdPushConstants2");
+                                            
 
         if (o_vkCmdPushConstants2 == nullptr)
             o_vkCmdPushConstants2 = (PFN_vkCmdPushConstants2) original;
@@ -7953,7 +7744,7 @@ PFN_vkVoidFunction Vulkan_wDx12::GetAddress(const PFN_vkVoidFunction original, c
     }
     if (procName == std::string("vkCmdPushDescriptorSet2"))
     {
-        // LOG_DEBUG("vkCmdPushDescriptorSet2");
+                                                
 
         if (o_vkCmdPushDescriptorSet2 == nullptr)
             o_vkCmdPushDescriptorSet2 = (PFN_vkCmdPushDescriptorSet2) original;
@@ -7962,7 +7753,7 @@ PFN_vkVoidFunction Vulkan_wDx12::GetAddress(const PFN_vkVoidFunction original, c
     }
     if (procName == std::string("vkCmdPushDescriptorSetWithTemplate2"))
     {
-        // LOG_DEBUG("vkCmdPushDescriptorSetWithTemplate2");
+                                                            
 
         if (o_vkCmdPushDescriptorSetWithTemplate2 == nullptr)
             o_vkCmdPushDescriptorSetWithTemplate2 = (PFN_vkCmdPushDescriptorSetWithTemplate2) original;
@@ -7971,7 +7762,7 @@ PFN_vkVoidFunction Vulkan_wDx12::GetAddress(const PFN_vkVoidFunction original, c
     }
     if (procName == std::string("vkCmdBeginVideoCodingKHR"))
     {
-        // LOG_DEBUG("vkCmdBeginVideoCodingKHR");
+                                                 
 
         if (o_vkCmdBeginVideoCodingKHR == nullptr)
             o_vkCmdBeginVideoCodingKHR = (PFN_vkCmdBeginVideoCodingKHR) original;
@@ -7980,7 +7771,7 @@ PFN_vkVoidFunction Vulkan_wDx12::GetAddress(const PFN_vkVoidFunction original, c
     }
     if (procName == std::string("vkCmdEndVideoCodingKHR"))
     {
-        // LOG_DEBUG("vkCmdEndVideoCodingKHR");
+                                               
 
         if (o_vkCmdEndVideoCodingKHR == nullptr)
             o_vkCmdEndVideoCodingKHR = (PFN_vkCmdEndVideoCodingKHR) original;
@@ -7989,7 +7780,7 @@ PFN_vkVoidFunction Vulkan_wDx12::GetAddress(const PFN_vkVoidFunction original, c
     }
     if (procName == std::string("vkCmdControlVideoCodingKHR"))
     {
-        // LOG_DEBUG("vkCmdControlVideoCodingKHR");
+                                                   
 
         if (o_vkCmdControlVideoCodingKHR == nullptr)
             o_vkCmdControlVideoCodingKHR = (PFN_vkCmdControlVideoCodingKHR) original;
@@ -7998,7 +7789,7 @@ PFN_vkVoidFunction Vulkan_wDx12::GetAddress(const PFN_vkVoidFunction original, c
     }
     if (procName == std::string("vkCmdDecodeVideoKHR"))
     {
-        // LOG_DEBUG("vkCmdDecodeVideoKHR");
+                                            
 
         if (o_vkCmdDecodeVideoKHR == nullptr)
             o_vkCmdDecodeVideoKHR = (PFN_vkCmdDecodeVideoKHR) original;
@@ -8007,7 +7798,7 @@ PFN_vkVoidFunction Vulkan_wDx12::GetAddress(const PFN_vkVoidFunction original, c
     }
     if (procName == std::string("vkCmdBeginRenderingKHR"))
     {
-        // LOG_DEBUG("vkCmdBeginRenderingKHR");
+                                               
 
         if (o_vkCmdBeginRenderingKHR == nullptr)
             o_vkCmdBeginRenderingKHR = (PFN_vkCmdBeginRenderingKHR) original;
@@ -8016,7 +7807,7 @@ PFN_vkVoidFunction Vulkan_wDx12::GetAddress(const PFN_vkVoidFunction original, c
     }
     if (procName == std::string("vkCmdEndRenderingKHR"))
     {
-        // LOG_DEBUG("vkCmdEndRenderingKHR");
+                                             
 
         if (o_vkCmdEndRenderingKHR == nullptr)
             o_vkCmdEndRenderingKHR = (PFN_vkCmdEndRenderingKHR) original;
@@ -8025,7 +7816,7 @@ PFN_vkVoidFunction Vulkan_wDx12::GetAddress(const PFN_vkVoidFunction original, c
     }
     if (procName == std::string("vkCmdSetDeviceMaskKHR"))
     {
-        // LOG_DEBUG("vkCmdSetDeviceMaskKHR");
+                                              
 
         if (o_vkCmdSetDeviceMaskKHR == nullptr)
             o_vkCmdSetDeviceMaskKHR = (PFN_vkCmdSetDeviceMaskKHR) original;
@@ -8034,7 +7825,7 @@ PFN_vkVoidFunction Vulkan_wDx12::GetAddress(const PFN_vkVoidFunction original, c
     }
     if (procName == std::string("vkCmdDispatchBaseKHR"))
     {
-        // LOG_DEBUG("vkCmdDispatchBaseKHR");
+                                             
 
         if (o_vkCmdDispatchBaseKHR == nullptr)
             o_vkCmdDispatchBaseKHR = (PFN_vkCmdDispatchBaseKHR) original;
@@ -8043,7 +7834,7 @@ PFN_vkVoidFunction Vulkan_wDx12::GetAddress(const PFN_vkVoidFunction original, c
     }
     if (procName == std::string("vkCmdPushDescriptorSetKHR"))
     {
-        // LOG_DEBUG("vkCmdPushDescriptorSetKHR");
+                                                  
 
         if (o_vkCmdPushDescriptorSetKHR == nullptr)
             o_vkCmdPushDescriptorSetKHR = (PFN_vkCmdPushDescriptorSetKHR) original;
@@ -8052,7 +7843,7 @@ PFN_vkVoidFunction Vulkan_wDx12::GetAddress(const PFN_vkVoidFunction original, c
     }
     if (procName == std::string("vkCmdPushDescriptorSetWithTemplateKHR"))
     {
-        // LOG_DEBUG("vkCmdPushDescriptorSetWithTemplateKHR");
+                                                              
 
         if (o_vkCmdPushDescriptorSetWithTemplateKHR == nullptr)
             o_vkCmdPushDescriptorSetWithTemplateKHR = (PFN_vkCmdPushDescriptorSetWithTemplateKHR) original;
@@ -8061,7 +7852,7 @@ PFN_vkVoidFunction Vulkan_wDx12::GetAddress(const PFN_vkVoidFunction original, c
     }
     if (procName == std::string("vkCmdBeginRenderPass2KHR"))
     {
-        // LOG_DEBUG("vkCmdBeginRenderPass2KHR");
+                                                 
 
         if (o_vkCmdBeginRenderPass2KHR == nullptr)
             o_vkCmdBeginRenderPass2KHR = (PFN_vkCmdBeginRenderPass2KHR) original;
@@ -8070,7 +7861,7 @@ PFN_vkVoidFunction Vulkan_wDx12::GetAddress(const PFN_vkVoidFunction original, c
     }
     if (procName == std::string("vkCmdNextSubpass2KHR"))
     {
-        // LOG_DEBUG("vkCmdNextSubpass2KHR");
+                                             
 
         if (o_vkCmdNextSubpass2KHR == nullptr)
             o_vkCmdNextSubpass2KHR = (PFN_vkCmdNextSubpass2KHR) original;
@@ -8079,7 +7870,7 @@ PFN_vkVoidFunction Vulkan_wDx12::GetAddress(const PFN_vkVoidFunction original, c
     }
     if (procName == std::string("vkCmdEndRenderPass2KHR"))
     {
-        // LOG_DEBUG("vkCmdEndRenderPass2KHR");
+                                               
 
         if (o_vkCmdEndRenderPass2KHR == nullptr)
             o_vkCmdEndRenderPass2KHR = (PFN_vkCmdEndRenderPass2KHR) original;
@@ -8088,7 +7879,7 @@ PFN_vkVoidFunction Vulkan_wDx12::GetAddress(const PFN_vkVoidFunction original, c
     }
     if (procName == std::string("vkCmdDrawIndirectCountKHR"))
     {
-        // LOG_DEBUG("vkCmdDrawIndirectCountKHR");
+                                                  
 
         if (o_vkCmdDrawIndirectCountKHR == nullptr)
             o_vkCmdDrawIndirectCountKHR = (PFN_vkCmdDrawIndirectCountKHR) original;
@@ -8097,7 +7888,7 @@ PFN_vkVoidFunction Vulkan_wDx12::GetAddress(const PFN_vkVoidFunction original, c
     }
     if (procName == std::string("vkCmdDrawIndexedIndirectCountKHR"))
     {
-        // LOG_DEBUG("vkCmdDrawIndexedIndirectCountKHR");
+                                                         
 
         if (o_vkCmdDrawIndexedIndirectCountKHR == nullptr)
             o_vkCmdDrawIndexedIndirectCountKHR = (PFN_vkCmdDrawIndexedIndirectCountKHR) original;
@@ -8106,7 +7897,7 @@ PFN_vkVoidFunction Vulkan_wDx12::GetAddress(const PFN_vkVoidFunction original, c
     }
     if (procName == std::string("vkCmdSetFragmentShadingRateKHR"))
     {
-        // LOG_DEBUG("vkCmdSetFragmentShadingRateKHR");
+                                                       
 
         if (o_vkCmdSetFragmentShadingRateKHR == nullptr)
             o_vkCmdSetFragmentShadingRateKHR = (PFN_vkCmdSetFragmentShadingRateKHR) original;
@@ -8115,7 +7906,7 @@ PFN_vkVoidFunction Vulkan_wDx12::GetAddress(const PFN_vkVoidFunction original, c
     }
     if (procName == std::string("vkCmdSetRenderingAttachmentLocationsKHR"))
     {
-        // LOG_DEBUG("vkCmdSetRenderingAttachmentLocationsKHR");
+                                                                
 
         if (o_vkCmdSetRenderingAttachmentLocationsKHR == nullptr)
             o_vkCmdSetRenderingAttachmentLocationsKHR = (PFN_vkCmdSetRenderingAttachmentLocationsKHR) original;
@@ -8124,7 +7915,7 @@ PFN_vkVoidFunction Vulkan_wDx12::GetAddress(const PFN_vkVoidFunction original, c
     }
     if (procName == std::string("vkCmdSetRenderingInputAttachmentIndicesKHR"))
     {
-        // LOG_DEBUG("vkCmdSetRenderingInputAttachmentIndicesKHR");
+                                                                   
 
         if (o_vkCmdSetRenderingInputAttachmentIndicesKHR == nullptr)
             o_vkCmdSetRenderingInputAttachmentIndicesKHR = (PFN_vkCmdSetRenderingInputAttachmentIndicesKHR) original;
@@ -8133,7 +7924,7 @@ PFN_vkVoidFunction Vulkan_wDx12::GetAddress(const PFN_vkVoidFunction original, c
     }
     if (procName == std::string("vkCmdEncodeVideoKHR"))
     {
-        // LOG_DEBUG("vkCmdEncodeVideoKHR");
+                                            
 
         if (o_vkCmdEncodeVideoKHR == nullptr)
             o_vkCmdEncodeVideoKHR = (PFN_vkCmdEncodeVideoKHR) original;
@@ -8142,7 +7933,7 @@ PFN_vkVoidFunction Vulkan_wDx12::GetAddress(const PFN_vkVoidFunction original, c
     }
     if (procName == std::string("vkCmdSetEvent2KHR"))
     {
-        // LOG_DEBUG("vkCmdSetEvent2KHR");
+                                          
 
         if (o_vkCmdSetEvent2KHR == nullptr)
             o_vkCmdSetEvent2KHR = (PFN_vkCmdSetEvent2KHR) original;
@@ -8151,7 +7942,7 @@ PFN_vkVoidFunction Vulkan_wDx12::GetAddress(const PFN_vkVoidFunction original, c
     }
     if (procName == std::string("vkCmdResetEvent2KHR"))
     {
-        // LOG_DEBUG("vkCmdResetEvent2KHR");
+                                            
 
         if (o_vkCmdResetEvent2KHR == nullptr)
             o_vkCmdResetEvent2KHR = (PFN_vkCmdResetEvent2KHR) original;
@@ -8160,7 +7951,7 @@ PFN_vkVoidFunction Vulkan_wDx12::GetAddress(const PFN_vkVoidFunction original, c
     }
     if (procName == std::string("vkCmdWaitEvents2KHR"))
     {
-        // LOG_DEBUG("vkCmdWaitEvents2KHR");
+                                            
 
         if (o_vkCmdWaitEvents2KHR == nullptr)
             o_vkCmdWaitEvents2KHR = (PFN_vkCmdWaitEvents2KHR) original;
@@ -8169,7 +7960,7 @@ PFN_vkVoidFunction Vulkan_wDx12::GetAddress(const PFN_vkVoidFunction original, c
     }
     if (procName == std::string("vkCmdPipelineBarrier2KHR"))
     {
-        // LOG_DEBUG("vkCmdPipelineBarrier2KHR");
+                                                 
 
         if (o_vkCmdPipelineBarrier2KHR == nullptr)
             o_vkCmdPipelineBarrier2KHR = (PFN_vkCmdPipelineBarrier2KHR) original;
@@ -8178,7 +7969,7 @@ PFN_vkVoidFunction Vulkan_wDx12::GetAddress(const PFN_vkVoidFunction original, c
     }
     if (procName == std::string("vkCmdWriteTimestamp2KHR"))
     {
-        // LOG_DEBUG("vkCmdWriteTimestamp2KHR");
+                                                
 
         if (o_vkCmdWriteTimestamp2KHR == nullptr)
             o_vkCmdWriteTimestamp2KHR = (PFN_vkCmdWriteTimestamp2KHR) original;
@@ -8187,7 +7978,7 @@ PFN_vkVoidFunction Vulkan_wDx12::GetAddress(const PFN_vkVoidFunction original, c
     }
     if (procName == std::string("vkCmdCopyBuffer2KHR"))
     {
-        // LOG_DEBUG("vkCmdCopyBuffer2KHR");
+                                            
 
         if (o_vkCmdCopyBuffer2KHR == nullptr)
             o_vkCmdCopyBuffer2KHR = (PFN_vkCmdCopyBuffer2KHR) original;
@@ -8196,7 +7987,7 @@ PFN_vkVoidFunction Vulkan_wDx12::GetAddress(const PFN_vkVoidFunction original, c
     }
     if (procName == std::string("vkCmdCopyImage2KHR"))
     {
-        // LOG_DEBUG("vkCmdCopyImage2KHR");
+                                           
 
         if (o_vkCmdCopyImage2KHR == nullptr)
             o_vkCmdCopyImage2KHR = (PFN_vkCmdCopyImage2KHR) original;
@@ -8205,7 +7996,7 @@ PFN_vkVoidFunction Vulkan_wDx12::GetAddress(const PFN_vkVoidFunction original, c
     }
     if (procName == std::string("vkCmdCopyBufferToImage2KHR"))
     {
-        // LOG_DEBUG("vkCmdCopyBufferToImage2KHR");
+                                                   
 
         if (o_vkCmdCopyBufferToImage2KHR == nullptr)
             o_vkCmdCopyBufferToImage2KHR = (PFN_vkCmdCopyBufferToImage2KHR) original;
@@ -8214,7 +8005,7 @@ PFN_vkVoidFunction Vulkan_wDx12::GetAddress(const PFN_vkVoidFunction original, c
     }
     if (procName == std::string("vkCmdCopyImageToBuffer2KHR"))
     {
-        // LOG_DEBUG("vkCmdCopyImageToBuffer2KHR");
+                                                   
 
         if (o_vkCmdCopyImageToBuffer2KHR == nullptr)
             o_vkCmdCopyImageToBuffer2KHR = (PFN_vkCmdCopyImageToBuffer2KHR) original;
@@ -8223,7 +8014,7 @@ PFN_vkVoidFunction Vulkan_wDx12::GetAddress(const PFN_vkVoidFunction original, c
     }
     if (procName == std::string("vkCmdBlitImage2KHR"))
     {
-        // LOG_DEBUG("vkCmdBlitImage2KHR");
+                                           
 
         if (o_vkCmdBlitImage2KHR == nullptr)
             o_vkCmdBlitImage2KHR = (PFN_vkCmdBlitImage2KHR) original;
@@ -8232,7 +8023,7 @@ PFN_vkVoidFunction Vulkan_wDx12::GetAddress(const PFN_vkVoidFunction original, c
     }
     if (procName == std::string("vkCmdResolveImage2KHR"))
     {
-        // LOG_DEBUG("vkCmdResolveImage2KHR");
+                                              
 
         if (o_vkCmdResolveImage2KHR == nullptr)
             o_vkCmdResolveImage2KHR = (PFN_vkCmdResolveImage2KHR) original;
@@ -8241,7 +8032,7 @@ PFN_vkVoidFunction Vulkan_wDx12::GetAddress(const PFN_vkVoidFunction original, c
     }
     if (procName == std::string("vkCmdTraceRaysIndirect2KHR"))
     {
-        // LOG_DEBUG("vkCmdTraceRaysIndirect2KHR");
+                                                   
 
         if (o_vkCmdTraceRaysIndirect2KHR == nullptr)
             o_vkCmdTraceRaysIndirect2KHR = (PFN_vkCmdTraceRaysIndirect2KHR) original;
@@ -8250,7 +8041,7 @@ PFN_vkVoidFunction Vulkan_wDx12::GetAddress(const PFN_vkVoidFunction original, c
     }
     if (procName == std::string("vkCmdBindIndexBuffer2KHR"))
     {
-        // LOG_DEBUG("vkCmdBindIndexBuffer2KHR");
+                                                 
 
         if (o_vkCmdBindIndexBuffer2KHR == nullptr)
             o_vkCmdBindIndexBuffer2KHR = (PFN_vkCmdBindIndexBuffer2KHR) original;
@@ -8259,7 +8050,7 @@ PFN_vkVoidFunction Vulkan_wDx12::GetAddress(const PFN_vkVoidFunction original, c
     }
     if (procName == std::string("vkCmdSetLineStippleKHR"))
     {
-        // LOG_DEBUG("vkCmdSetLineStippleKHR");
+                                               
 
         if (o_vkCmdSetLineStippleKHR == nullptr)
             o_vkCmdSetLineStippleKHR = (PFN_vkCmdSetLineStippleKHR) original;
@@ -8268,7 +8059,7 @@ PFN_vkVoidFunction Vulkan_wDx12::GetAddress(const PFN_vkVoidFunction original, c
     }
     if (procName == std::string("vkCmdBindDescriptorSets2KHR"))
     {
-        // LOG_DEBUG("vkCmdBindDescriptorSets2KHR");
+                                                    
 
         if (o_vkCmdBindDescriptorSets2KHR == nullptr)
             o_vkCmdBindDescriptorSets2KHR = (PFN_vkCmdBindDescriptorSets2KHR) original;
@@ -8277,7 +8068,7 @@ PFN_vkVoidFunction Vulkan_wDx12::GetAddress(const PFN_vkVoidFunction original, c
     }
     if (procName == std::string("vkCmdPushConstants2KHR"))
     {
-        // LOG_DEBUG("vkCmdPushConstants2KHR");
+                                               
 
         if (o_vkCmdPushConstants2KHR == nullptr)
             o_vkCmdPushConstants2KHR = (PFN_vkCmdPushConstants2KHR) original;
@@ -8286,7 +8077,7 @@ PFN_vkVoidFunction Vulkan_wDx12::GetAddress(const PFN_vkVoidFunction original, c
     }
     if (procName == std::string("vkCmdPushDescriptorSet2KHR"))
     {
-        // LOG_DEBUG("vkCmdPushDescriptorSet2KHR");
+                                                   
 
         if (o_vkCmdPushDescriptorSet2KHR == nullptr)
             o_vkCmdPushDescriptorSet2KHR = (PFN_vkCmdPushDescriptorSet2KHR) original;
@@ -8295,7 +8086,7 @@ PFN_vkVoidFunction Vulkan_wDx12::GetAddress(const PFN_vkVoidFunction original, c
     }
     if (procName == std::string("vkCmdPushDescriptorSetWithTemplate2KHR"))
     {
-        // LOG_DEBUG("vkCmdPushDescriptorSetWithTemplate2KHR");
+                                                               
 
         if (o_vkCmdPushDescriptorSetWithTemplate2KHR == nullptr)
             o_vkCmdPushDescriptorSetWithTemplate2KHR = (PFN_vkCmdPushDescriptorSetWithTemplate2KHR) original;
@@ -8304,7 +8095,7 @@ PFN_vkVoidFunction Vulkan_wDx12::GetAddress(const PFN_vkVoidFunction original, c
     }
     if (procName == std::string("vkCmdSetDescriptorBufferOffsets2EXT"))
     {
-        // LOG_DEBUG("vkCmdSetDescriptorBufferOffsets2EXT");
+                                                            
 
         if (o_vkCmdSetDescriptorBufferOffsets2EXT == nullptr)
             o_vkCmdSetDescriptorBufferOffsets2EXT = (PFN_vkCmdSetDescriptorBufferOffsets2EXT) original;
@@ -8313,7 +8104,7 @@ PFN_vkVoidFunction Vulkan_wDx12::GetAddress(const PFN_vkVoidFunction original, c
     }
     if (procName == std::string("vkCmdBindDescriptorBufferEmbeddedSamplers2EXT"))
     {
-        // LOG_DEBUG("vkCmdBindDescriptorBufferEmbeddedSamplers2EXT");
+                                                                      
 
         if (o_vkCmdBindDescriptorBufferEmbeddedSamplers2EXT == nullptr)
             o_vkCmdBindDescriptorBufferEmbeddedSamplers2EXT =
@@ -8323,7 +8114,7 @@ PFN_vkVoidFunction Vulkan_wDx12::GetAddress(const PFN_vkVoidFunction original, c
     }
     if (procName == std::string("vkCmdDebugMarkerBeginEXT"))
     {
-        // LOG_DEBUG("vkCmdDebugMarkerBeginEXT");
+                                                 
 
         if (o_vkCmdDebugMarkerBeginEXT == nullptr)
             o_vkCmdDebugMarkerBeginEXT = (PFN_vkCmdDebugMarkerBeginEXT) original;
@@ -8332,7 +8123,7 @@ PFN_vkVoidFunction Vulkan_wDx12::GetAddress(const PFN_vkVoidFunction original, c
     }
     if (procName == std::string("vkCmdDebugMarkerEndEXT"))
     {
-        // LOG_DEBUG("vkCmdDebugMarkerEndEXT");
+                                               
 
         if (o_vkCmdDebugMarkerEndEXT == nullptr)
             o_vkCmdDebugMarkerEndEXT = (PFN_vkCmdDebugMarkerEndEXT) original;
@@ -8341,7 +8132,7 @@ PFN_vkVoidFunction Vulkan_wDx12::GetAddress(const PFN_vkVoidFunction original, c
     }
     if (procName == std::string("vkCmdDebugMarkerInsertEXT"))
     {
-        // LOG_DEBUG("vkCmdDebugMarkerInsertEXT");
+                                                  
 
         if (o_vkCmdDebugMarkerInsertEXT == nullptr)
             o_vkCmdDebugMarkerInsertEXT = (PFN_vkCmdDebugMarkerInsertEXT) original;
@@ -8350,7 +8141,7 @@ PFN_vkVoidFunction Vulkan_wDx12::GetAddress(const PFN_vkVoidFunction original, c
     }
     if (procName == std::string("vkCmdBindTransformFeedbackBuffersEXT"))
     {
-        // LOG_DEBUG("vkCmdBindTransformFeedbackBuffersEXT");
+                                                             
 
         if (o_vkCmdBindTransformFeedbackBuffersEXT == nullptr)
             o_vkCmdBindTransformFeedbackBuffersEXT = (PFN_vkCmdBindTransformFeedbackBuffersEXT) original;
@@ -8359,7 +8150,7 @@ PFN_vkVoidFunction Vulkan_wDx12::GetAddress(const PFN_vkVoidFunction original, c
     }
     if (procName == std::string("vkCmdBeginTransformFeedbackEXT"))
     {
-        // LOG_DEBUG("vkCmdBeginTransformFeedbackEXT");
+                                                       
 
         if (o_vkCmdBeginTransformFeedbackEXT == nullptr)
             o_vkCmdBeginTransformFeedbackEXT = (PFN_vkCmdBeginTransformFeedbackEXT) original;
@@ -8368,7 +8159,7 @@ PFN_vkVoidFunction Vulkan_wDx12::GetAddress(const PFN_vkVoidFunction original, c
     }
     if (procName == std::string("vkCmdEndTransformFeedbackEXT"))
     {
-        // LOG_DEBUG("vkCmdEndTransformFeedbackEXT");
+                                                     
 
         if (o_vkCmdEndTransformFeedbackEXT == nullptr)
             o_vkCmdEndTransformFeedbackEXT = (PFN_vkCmdEndTransformFeedbackEXT) original;
@@ -8377,7 +8168,7 @@ PFN_vkVoidFunction Vulkan_wDx12::GetAddress(const PFN_vkVoidFunction original, c
     }
     if (procName == std::string("vkCmdBeginQueryIndexedEXT"))
     {
-        // LOG_DEBUG("vkCmdBeginQueryIndexedEXT");
+                                                  
 
         if (o_vkCmdBeginQueryIndexedEXT == nullptr)
             o_vkCmdBeginQueryIndexedEXT = (PFN_vkCmdBeginQueryIndexedEXT) original;
@@ -8386,7 +8177,7 @@ PFN_vkVoidFunction Vulkan_wDx12::GetAddress(const PFN_vkVoidFunction original, c
     }
     if (procName == std::string("vkCmdEndQueryIndexedEXT"))
     {
-        // LOG_DEBUG("vkCmdEndQueryIndexedEXT");
+                                                
 
         if (o_vkCmdEndQueryIndexedEXT == nullptr)
             o_vkCmdEndQueryIndexedEXT = (PFN_vkCmdEndQueryIndexedEXT) original;
@@ -8395,7 +8186,7 @@ PFN_vkVoidFunction Vulkan_wDx12::GetAddress(const PFN_vkVoidFunction original, c
     }
     if (procName == std::string("vkCmdDrawIndirectByteCountEXT"))
     {
-        // LOG_DEBUG("vkCmdDrawIndirectByteCountEXT");
+                                                      
 
         if (o_vkCmdDrawIndirectByteCountEXT == nullptr)
             o_vkCmdDrawIndirectByteCountEXT = (PFN_vkCmdDrawIndirectByteCountEXT) original;
@@ -8404,7 +8195,7 @@ PFN_vkVoidFunction Vulkan_wDx12::GetAddress(const PFN_vkVoidFunction original, c
     }
     if (procName == std::string("vkCmdCuLaunchKernelNVX"))
     {
-        // LOG_DEBUG("vkCmdCuLaunchKernelNVX");
+                                               
 
         if (o_vkCmdCuLaunchKernelNVX == nullptr)
             o_vkCmdCuLaunchKernelNVX = (PFN_vkCmdCuLaunchKernelNVX) original;
@@ -8413,7 +8204,7 @@ PFN_vkVoidFunction Vulkan_wDx12::GetAddress(const PFN_vkVoidFunction original, c
     }
     if (procName == std::string("vkCmdDrawIndirectCountAMD"))
     {
-        // LOG_DEBUG("vkCmdDrawIndirectCountAMD");
+                                                  
 
         if (o_vkCmdDrawIndirectCountAMD == nullptr)
             o_vkCmdDrawIndirectCountAMD = (PFN_vkCmdDrawIndirectCountAMD) original;
@@ -8422,7 +8213,7 @@ PFN_vkVoidFunction Vulkan_wDx12::GetAddress(const PFN_vkVoidFunction original, c
     }
     if (procName == std::string("vkCmdDrawIndexedIndirectCountAMD"))
     {
-        // LOG_DEBUG("vkCmdDrawIndexedIndirectCountAMD");
+                                                         
 
         if (o_vkCmdDrawIndexedIndirectCountAMD == nullptr)
             o_vkCmdDrawIndexedIndirectCountAMD = (PFN_vkCmdDrawIndexedIndirectCountAMD) original;
@@ -8431,7 +8222,7 @@ PFN_vkVoidFunction Vulkan_wDx12::GetAddress(const PFN_vkVoidFunction original, c
     }
     if (procName == std::string("vkCmdBeginConditionalRenderingEXT"))
     {
-        // LOG_DEBUG("vkCmdBeginConditionalRenderingEXT");
+                                                          
 
         if (o_vkCmdBeginConditionalRenderingEXT == nullptr)
             o_vkCmdBeginConditionalRenderingEXT = (PFN_vkCmdBeginConditionalRenderingEXT) original;
@@ -8440,7 +8231,7 @@ PFN_vkVoidFunction Vulkan_wDx12::GetAddress(const PFN_vkVoidFunction original, c
     }
     if (procName == std::string("vkCmdEndConditionalRenderingEXT"))
     {
-        // LOG_DEBUG("vkCmdEndConditionalRenderingEXT");
+                                                        
 
         if (o_vkCmdEndConditionalRenderingEXT == nullptr)
             o_vkCmdEndConditionalRenderingEXT = (PFN_vkCmdEndConditionalRenderingEXT) original;
@@ -8449,7 +8240,7 @@ PFN_vkVoidFunction Vulkan_wDx12::GetAddress(const PFN_vkVoidFunction original, c
     }
     if (procName == std::string("vkCmdSetViewportWScalingNV"))
     {
-        // LOG_DEBUG("vkCmdSetViewportWScalingNV");
+                                                   
 
         if (o_vkCmdSetViewportWScalingNV == nullptr)
             o_vkCmdSetViewportWScalingNV = (PFN_vkCmdSetViewportWScalingNV) original;
@@ -8458,7 +8249,7 @@ PFN_vkVoidFunction Vulkan_wDx12::GetAddress(const PFN_vkVoidFunction original, c
     }
     if (procName == std::string("vkCmdSetDiscardRectangleEXT"))
     {
-        // LOG_DEBUG("vkCmdSetDiscardRectangleEXT");
+                                                    
 
         if (o_vkCmdSetDiscardRectangleEXT == nullptr)
             o_vkCmdSetDiscardRectangleEXT = (PFN_vkCmdSetDiscardRectangleEXT) original;
@@ -8467,7 +8258,7 @@ PFN_vkVoidFunction Vulkan_wDx12::GetAddress(const PFN_vkVoidFunction original, c
     }
     if (procName == std::string("vkCmdSetDiscardRectangleEnableEXT"))
     {
-        // LOG_DEBUG("vkCmdSetDiscardRectangleEnableEXT");
+                                                          
 
         if (o_vkCmdSetDiscardRectangleEnableEXT == nullptr)
             o_vkCmdSetDiscardRectangleEnableEXT = (PFN_vkCmdSetDiscardRectangleEnableEXT) original;
@@ -8476,7 +8267,7 @@ PFN_vkVoidFunction Vulkan_wDx12::GetAddress(const PFN_vkVoidFunction original, c
     }
     if (procName == std::string("vkCmdSetDiscardRectangleModeEXT"))
     {
-        // LOG_DEBUG("vkCmdSetDiscardRectangleModeEXT");
+                                                        
 
         if (o_vkCmdSetDiscardRectangleModeEXT == nullptr)
             o_vkCmdSetDiscardRectangleModeEXT = (PFN_vkCmdSetDiscardRectangleModeEXT) original;
@@ -8485,7 +8276,7 @@ PFN_vkVoidFunction Vulkan_wDx12::GetAddress(const PFN_vkVoidFunction original, c
     }
     if (procName == std::string("vkCmdBeginDebugUtilsLabelEXT"))
     {
-        // LOG_DEBUG("vkCmdBeginDebugUtilsLabelEXT");
+                                                     
 
         if (o_vkCmdBeginDebugUtilsLabelEXT == nullptr)
             o_vkCmdBeginDebugUtilsLabelEXT = (PFN_vkCmdBeginDebugUtilsLabelEXT) original;
@@ -8494,7 +8285,7 @@ PFN_vkVoidFunction Vulkan_wDx12::GetAddress(const PFN_vkVoidFunction original, c
     }
     if (procName == std::string("vkCmdEndDebugUtilsLabelEXT"))
     {
-        // LOG_DEBUG("vkCmdEndDebugUtilsLabelEXT");
+                                                   
 
         if (o_vkCmdEndDebugUtilsLabelEXT == nullptr)
             o_vkCmdEndDebugUtilsLabelEXT = (PFN_vkCmdEndDebugUtilsLabelEXT) original;
@@ -8503,7 +8294,7 @@ PFN_vkVoidFunction Vulkan_wDx12::GetAddress(const PFN_vkVoidFunction original, c
     }
     if (procName == std::string("vkCmdInsertDebugUtilsLabelEXT"))
     {
-        // LOG_DEBUG("vkCmdInsertDebugUtilsLabelEXT");
+                                                      
 
         if (o_vkCmdInsertDebugUtilsLabelEXT == nullptr)
             o_vkCmdInsertDebugUtilsLabelEXT = (PFN_vkCmdInsertDebugUtilsLabelEXT) original;
@@ -8512,7 +8303,7 @@ PFN_vkVoidFunction Vulkan_wDx12::GetAddress(const PFN_vkVoidFunction original, c
     }
     if (procName == std::string("vkCmdSetSampleLocationsEXT"))
     {
-        // LOG_DEBUG("vkCmdSetSampleLocationsEXT");
+                                                   
 
         if (o_vkCmdSetSampleLocationsEXT == nullptr)
             o_vkCmdSetSampleLocationsEXT = (PFN_vkCmdSetSampleLocationsEXT) original;
@@ -8521,7 +8312,7 @@ PFN_vkVoidFunction Vulkan_wDx12::GetAddress(const PFN_vkVoidFunction original, c
     }
     if (procName == std::string("vkCmdBindShadingRateImageNV"))
     {
-        // LOG_DEBUG("vkCmdBindShadingRateImageNV");
+                                                    
 
         if (o_vkCmdBindShadingRateImageNV == nullptr)
             o_vkCmdBindShadingRateImageNV = (PFN_vkCmdBindShadingRateImageNV) original;
@@ -8530,7 +8321,7 @@ PFN_vkVoidFunction Vulkan_wDx12::GetAddress(const PFN_vkVoidFunction original, c
     }
     if (procName == std::string("vkCmdSetViewportShadingRatePaletteNV"))
     {
-        // LOG_DEBUG("vkCmdSetViewportShadingRatePaletteNV");
+                                                             
 
         if (o_vkCmdSetViewportShadingRatePaletteNV == nullptr)
             o_vkCmdSetViewportShadingRatePaletteNV = (PFN_vkCmdSetViewportShadingRatePaletteNV) original;
@@ -8539,7 +8330,7 @@ PFN_vkVoidFunction Vulkan_wDx12::GetAddress(const PFN_vkVoidFunction original, c
     }
     if (procName == std::string("vkCmdSetCoarseSampleOrderNV"))
     {
-        // LOG_DEBUG("vkCmdSetCoarseSampleOrderNV");
+                                                    
 
         if (o_vkCmdSetCoarseSampleOrderNV == nullptr)
             o_vkCmdSetCoarseSampleOrderNV = (PFN_vkCmdSetCoarseSampleOrderNV) original;
@@ -8548,7 +8339,7 @@ PFN_vkVoidFunction Vulkan_wDx12::GetAddress(const PFN_vkVoidFunction original, c
     }
     if (procName == std::string("vkCmdBuildAccelerationStructureNV"))
     {
-        // LOG_DEBUG("vkCmdBuildAccelerationStructureNV");
+                                                          
 
         if (o_vkCmdBuildAccelerationStructureNV == nullptr)
             o_vkCmdBuildAccelerationStructureNV = (PFN_vkCmdBuildAccelerationStructureNV) original;
@@ -8557,7 +8348,7 @@ PFN_vkVoidFunction Vulkan_wDx12::GetAddress(const PFN_vkVoidFunction original, c
     }
     if (procName == std::string("vkCmdCopyAccelerationStructureNV"))
     {
-        // LOG_DEBUG("vkCmdCopyAccelerationStructureNV");
+                                                         
 
         if (o_vkCmdCopyAccelerationStructureNV == nullptr)
             o_vkCmdCopyAccelerationStructureNV = (PFN_vkCmdCopyAccelerationStructureNV) original;
@@ -8566,7 +8357,7 @@ PFN_vkVoidFunction Vulkan_wDx12::GetAddress(const PFN_vkVoidFunction original, c
     }
     if (procName == std::string("vkCmdTraceRaysNV"))
     {
-        // LOG_DEBUG("vkCmdTraceRaysNV");
+                                         
 
         if (o_vkCmdTraceRaysNV == nullptr)
             o_vkCmdTraceRaysNV = (PFN_vkCmdTraceRaysNV) original;
@@ -8575,7 +8366,7 @@ PFN_vkVoidFunction Vulkan_wDx12::GetAddress(const PFN_vkVoidFunction original, c
     }
     if (procName == std::string("vkCmdWriteAccelerationStructuresPropertiesNV"))
     {
-        // LOG_DEBUG("vkCmdWriteAccelerationStructuresPropertiesNV");
+                                                                     
 
         if (o_vkCmdWriteAccelerationStructuresPropertiesNV == nullptr)
             o_vkCmdWriteAccelerationStructuresPropertiesNV =
@@ -8585,7 +8376,7 @@ PFN_vkVoidFunction Vulkan_wDx12::GetAddress(const PFN_vkVoidFunction original, c
     }
     if (procName == std::string("vkCmdWriteBufferMarkerAMD"))
     {
-        // LOG_DEBUG("vkCmdWriteBufferMarkerAMD");
+                                                  
 
         if (o_vkCmdWriteBufferMarkerAMD == nullptr)
             o_vkCmdWriteBufferMarkerAMD = (PFN_vkCmdWriteBufferMarkerAMD) original;
@@ -8594,7 +8385,7 @@ PFN_vkVoidFunction Vulkan_wDx12::GetAddress(const PFN_vkVoidFunction original, c
     }
     if (procName == std::string("vkCmdWriteBufferMarker2AMD"))
     {
-        // LOG_DEBUG("vkCmdWriteBufferMarker2AMD");
+                                                   
 
         if (o_vkCmdWriteBufferMarker2AMD == nullptr)
             o_vkCmdWriteBufferMarker2AMD = (PFN_vkCmdWriteBufferMarker2AMD) original;
@@ -8603,7 +8394,7 @@ PFN_vkVoidFunction Vulkan_wDx12::GetAddress(const PFN_vkVoidFunction original, c
     }
     if (procName == std::string("vkCmdDrawMeshTasksNV"))
     {
-        // LOG_DEBUG("vkCmdDrawMeshTasksNV");
+                                             
 
         if (o_vkCmdDrawMeshTasksNV == nullptr)
             o_vkCmdDrawMeshTasksNV = (PFN_vkCmdDrawMeshTasksNV) original;
@@ -8612,7 +8403,7 @@ PFN_vkVoidFunction Vulkan_wDx12::GetAddress(const PFN_vkVoidFunction original, c
     }
     if (procName == std::string("vkCmdDrawMeshTasksIndirectNV"))
     {
-        // LOG_DEBUG("vkCmdDrawMeshTasksIndirectNV");
+                                                     
 
         if (o_vkCmdDrawMeshTasksIndirectNV == nullptr)
             o_vkCmdDrawMeshTasksIndirectNV = (PFN_vkCmdDrawMeshTasksIndirectNV) original;
@@ -8621,7 +8412,7 @@ PFN_vkVoidFunction Vulkan_wDx12::GetAddress(const PFN_vkVoidFunction original, c
     }
     if (procName == std::string("vkCmdDrawMeshTasksIndirectCountNV"))
     {
-        // LOG_DEBUG("vkCmdDrawMeshTasksIndirectCountNV");
+                                                          
 
         if (o_vkCmdDrawMeshTasksIndirectCountNV == nullptr)
             o_vkCmdDrawMeshTasksIndirectCountNV = (PFN_vkCmdDrawMeshTasksIndirectCountNV) original;
@@ -8630,7 +8421,7 @@ PFN_vkVoidFunction Vulkan_wDx12::GetAddress(const PFN_vkVoidFunction original, c
     }
     if (procName == std::string("vkCmdSetExclusiveScissorEnableNV"))
     {
-        // LOG_DEBUG("vkCmdSetExclusiveScissorEnableNV");
+                                                         
 
         if (o_vkCmdSetExclusiveScissorEnableNV == nullptr)
             o_vkCmdSetExclusiveScissorEnableNV = (PFN_vkCmdSetExclusiveScissorEnableNV) original;
@@ -8639,7 +8430,7 @@ PFN_vkVoidFunction Vulkan_wDx12::GetAddress(const PFN_vkVoidFunction original, c
     }
     if (procName == std::string("vkCmdSetExclusiveScissorNV"))
     {
-        // LOG_DEBUG("vkCmdSetExclusiveScissorNV");
+                                                   
 
         if (o_vkCmdSetExclusiveScissorNV == nullptr)
             o_vkCmdSetExclusiveScissorNV = (PFN_vkCmdSetExclusiveScissorNV) original;
@@ -8648,7 +8439,7 @@ PFN_vkVoidFunction Vulkan_wDx12::GetAddress(const PFN_vkVoidFunction original, c
     }
     if (procName == std::string("vkCmdSetCheckpointNV"))
     {
-        // LOG_DEBUG("vkCmdSetCheckpointNV");
+                                             
 
         if (o_vkCmdSetCheckpointNV == nullptr)
             o_vkCmdSetCheckpointNV = (PFN_vkCmdSetCheckpointNV) original;
@@ -8657,7 +8448,7 @@ PFN_vkVoidFunction Vulkan_wDx12::GetAddress(const PFN_vkVoidFunction original, c
     }
     if (procName == std::string("vkCmdSetPerformanceMarkerINTEL"))
     {
-        // LOG_DEBUG("vkCmdSetPerformanceMarkerINTEL");
+                                                       
 
         if (o_vkCmdSetPerformanceMarkerINTEL == nullptr)
             o_vkCmdSetPerformanceMarkerINTEL = (PFN_vkCmdSetPerformanceMarkerINTEL) original;
@@ -8666,7 +8457,7 @@ PFN_vkVoidFunction Vulkan_wDx12::GetAddress(const PFN_vkVoidFunction original, c
     }
     if (procName == std::string("vkCmdSetPerformanceStreamMarkerINTEL"))
     {
-        // LOG_DEBUG("vkCmdSetPerformanceStreamMarkerINTEL");
+                                                             
 
         if (o_vkCmdSetPerformanceStreamMarkerINTEL == nullptr)
             o_vkCmdSetPerformanceStreamMarkerINTEL = (PFN_vkCmdSetPerformanceStreamMarkerINTEL) original;
@@ -8675,7 +8466,7 @@ PFN_vkVoidFunction Vulkan_wDx12::GetAddress(const PFN_vkVoidFunction original, c
     }
     if (procName == std::string("vkCmdSetPerformanceOverrideINTEL"))
     {
-        // LOG_DEBUG("vkCmdSetPerformanceOverrideINTEL");
+                                                         
 
         if (o_vkCmdSetPerformanceOverrideINTEL == nullptr)
             o_vkCmdSetPerformanceOverrideINTEL = (PFN_vkCmdSetPerformanceOverrideINTEL) original;
@@ -8684,7 +8475,7 @@ PFN_vkVoidFunction Vulkan_wDx12::GetAddress(const PFN_vkVoidFunction original, c
     }
     if (procName == std::string("vkCmdSetLineStippleEXT"))
     {
-        // LOG_DEBUG("vkCmdSetLineStippleEXT");
+                                               
 
         if (o_vkCmdSetLineStippleEXT == nullptr)
             o_vkCmdSetLineStippleEXT = (PFN_vkCmdSetLineStippleEXT) original;
@@ -8693,7 +8484,7 @@ PFN_vkVoidFunction Vulkan_wDx12::GetAddress(const PFN_vkVoidFunction original, c
     }
     if (procName == std::string("vkCmdSetCullModeEXT"))
     {
-        // LOG_DEBUG("vkCmdSetCullModeEXT");
+                                            
 
         if (o_vkCmdSetCullModeEXT == nullptr)
             o_vkCmdSetCullModeEXT = (PFN_vkCmdSetCullModeEXT) original;
@@ -8702,7 +8493,7 @@ PFN_vkVoidFunction Vulkan_wDx12::GetAddress(const PFN_vkVoidFunction original, c
     }
     if (procName == std::string("vkCmdSetFrontFaceEXT"))
     {
-        // LOG_DEBUG("vkCmdSetFrontFaceEXT");
+                                             
 
         if (o_vkCmdSetFrontFaceEXT == nullptr)
             o_vkCmdSetFrontFaceEXT = (PFN_vkCmdSetFrontFaceEXT) original;
@@ -8711,7 +8502,7 @@ PFN_vkVoidFunction Vulkan_wDx12::GetAddress(const PFN_vkVoidFunction original, c
     }
     if (procName == std::string("vkCmdSetPrimitiveTopologyEXT"))
     {
-        // LOG_DEBUG("vkCmdSetPrimitiveTopologyEXT");
+                                                     
 
         if (o_vkCmdSetPrimitiveTopologyEXT == nullptr)
             o_vkCmdSetPrimitiveTopologyEXT = (PFN_vkCmdSetPrimitiveTopologyEXT) original;
@@ -8720,7 +8511,7 @@ PFN_vkVoidFunction Vulkan_wDx12::GetAddress(const PFN_vkVoidFunction original, c
     }
     if (procName == std::string("vkCmdSetViewportWithCountEXT"))
     {
-        // LOG_DEBUG("vkCmdSetViewportWithCountEXT");
+                                                     
 
         if (o_vkCmdSetViewportWithCountEXT == nullptr)
             o_vkCmdSetViewportWithCountEXT = (PFN_vkCmdSetViewportWithCountEXT) original;
@@ -8729,7 +8520,7 @@ PFN_vkVoidFunction Vulkan_wDx12::GetAddress(const PFN_vkVoidFunction original, c
     }
     if (procName == std::string("vkCmdSetScissorWithCountEXT"))
     {
-        // LOG_DEBUG("vkCmdSetScissorWithCountEXT");
+                                                    
 
         if (o_vkCmdSetScissorWithCountEXT == nullptr)
             o_vkCmdSetScissorWithCountEXT = (PFN_vkCmdSetScissorWithCountEXT) original;
@@ -8738,7 +8529,7 @@ PFN_vkVoidFunction Vulkan_wDx12::GetAddress(const PFN_vkVoidFunction original, c
     }
     if (procName == std::string("vkCmdBindVertexBuffers2EXT"))
     {
-        // LOG_DEBUG("vkCmdBindVertexBuffers2EXT");
+                                                   
 
         if (o_vkCmdBindVertexBuffers2EXT == nullptr)
             o_vkCmdBindVertexBuffers2EXT = (PFN_vkCmdBindVertexBuffers2EXT) original;
@@ -8747,7 +8538,7 @@ PFN_vkVoidFunction Vulkan_wDx12::GetAddress(const PFN_vkVoidFunction original, c
     }
     if (procName == std::string("vkCmdSetDepthTestEnableEXT"))
     {
-        // LOG_DEBUG("vkCmdSetDepthTestEnableEXT");
+                                                   
 
         if (o_vkCmdSetDepthTestEnableEXT == nullptr)
             o_vkCmdSetDepthTestEnableEXT = (PFN_vkCmdSetDepthTestEnableEXT) original;
@@ -8756,7 +8547,7 @@ PFN_vkVoidFunction Vulkan_wDx12::GetAddress(const PFN_vkVoidFunction original, c
     }
     if (procName == std::string("vkCmdSetDepthWriteEnableEXT"))
     {
-        // LOG_DEBUG("vkCmdSetDepthWriteEnableEXT");
+                                                    
 
         if (o_vkCmdSetDepthWriteEnableEXT == nullptr)
             o_vkCmdSetDepthWriteEnableEXT = (PFN_vkCmdSetDepthWriteEnableEXT) original;
@@ -8765,7 +8556,7 @@ PFN_vkVoidFunction Vulkan_wDx12::GetAddress(const PFN_vkVoidFunction original, c
     }
     if (procName == std::string("vkCmdSetDepthCompareOpEXT"))
     {
-        // LOG_DEBUG("vkCmdSetDepthCompareOpEXT");
+                                                  
 
         if (o_vkCmdSetDepthCompareOpEXT == nullptr)
             o_vkCmdSetDepthCompareOpEXT = (PFN_vkCmdSetDepthCompareOpEXT) original;
@@ -8774,7 +8565,7 @@ PFN_vkVoidFunction Vulkan_wDx12::GetAddress(const PFN_vkVoidFunction original, c
     }
     if (procName == std::string("vkCmdSetDepthBoundsTestEnableEXT"))
     {
-        // LOG_DEBUG("vkCmdSetDepthBoundsTestEnableEXT");
+                                                         
 
         if (o_vkCmdSetDepthBoundsTestEnableEXT == nullptr)
             o_vkCmdSetDepthBoundsTestEnableEXT = (PFN_vkCmdSetDepthBoundsTestEnableEXT) original;
@@ -8783,7 +8574,7 @@ PFN_vkVoidFunction Vulkan_wDx12::GetAddress(const PFN_vkVoidFunction original, c
     }
     if (procName == std::string("vkCmdSetStencilTestEnableEXT"))
     {
-        // LOG_DEBUG("vkCmdSetStencilTestEnableEXT");
+                                                     
 
         if (o_vkCmdSetStencilTestEnableEXT == nullptr)
             o_vkCmdSetStencilTestEnableEXT = (PFN_vkCmdSetStencilTestEnableEXT) original;
@@ -8792,7 +8583,7 @@ PFN_vkVoidFunction Vulkan_wDx12::GetAddress(const PFN_vkVoidFunction original, c
     }
     if (procName == std::string("vkCmdSetStencilOpEXT"))
     {
-        // LOG_DEBUG("vkCmdSetStencilOpEXT");
+                                             
 
         if (o_vkCmdSetStencilOpEXT == nullptr)
             o_vkCmdSetStencilOpEXT = (PFN_vkCmdSetStencilOpEXT) original;
@@ -8801,7 +8592,7 @@ PFN_vkVoidFunction Vulkan_wDx12::GetAddress(const PFN_vkVoidFunction original, c
     }
     if (procName == std::string("vkCmdPreprocessGeneratedCommandsNV"))
     {
-        // LOG_DEBUG("vkCmdPreprocessGeneratedCommandsNV");
+                                                           
 
         if (o_vkCmdPreprocessGeneratedCommandsNV == nullptr)
             o_vkCmdPreprocessGeneratedCommandsNV = (PFN_vkCmdPreprocessGeneratedCommandsNV) original;
@@ -8810,7 +8601,7 @@ PFN_vkVoidFunction Vulkan_wDx12::GetAddress(const PFN_vkVoidFunction original, c
     }
     if (procName == std::string("vkCmdExecuteGeneratedCommandsNV"))
     {
-        // LOG_DEBUG("vkCmdExecuteGeneratedCommandsNV");
+                                                        
 
         if (o_vkCmdExecuteGeneratedCommandsNV == nullptr)
             o_vkCmdExecuteGeneratedCommandsNV = (PFN_vkCmdExecuteGeneratedCommandsNV) original;
@@ -8819,7 +8610,7 @@ PFN_vkVoidFunction Vulkan_wDx12::GetAddress(const PFN_vkVoidFunction original, c
     }
     if (procName == std::string("vkCmdBindPipelineShaderGroupNV"))
     {
-        // LOG_DEBUG("vkCmdBindPipelineShaderGroupNV");
+                                                       
 
         if (o_vkCmdBindPipelineShaderGroupNV == nullptr)
             o_vkCmdBindPipelineShaderGroupNV = (PFN_vkCmdBindPipelineShaderGroupNV) original;
@@ -8828,7 +8619,7 @@ PFN_vkVoidFunction Vulkan_wDx12::GetAddress(const PFN_vkVoidFunction original, c
     }
     if (procName == std::string("vkCmdSetDepthBias2EXT"))
     {
-        // LOG_DEBUG("vkCmdSetDepthBias2EXT");
+                                              
 
         if (o_vkCmdSetDepthBias2EXT == nullptr)
             o_vkCmdSetDepthBias2EXT = (PFN_vkCmdSetDepthBias2EXT) original;
@@ -8837,7 +8628,7 @@ PFN_vkVoidFunction Vulkan_wDx12::GetAddress(const PFN_vkVoidFunction original, c
     }
     if (procName == std::string("vkCmdCudaLaunchKernelNV"))
     {
-        // LOG_DEBUG("vkCmdCudaLaunchKernelNV");
+                                                
 
         if (o_vkCmdCudaLaunchKernelNV == nullptr)
             o_vkCmdCudaLaunchKernelNV = (PFN_vkCmdCudaLaunchKernelNV) original;
@@ -8846,7 +8637,7 @@ PFN_vkVoidFunction Vulkan_wDx12::GetAddress(const PFN_vkVoidFunction original, c
     }
     if (procName == std::string("vkCmdBindDescriptorBuffersEXT"))
     {
-        // LOG_DEBUG("vkCmdBindDescriptorBuffersEXT");
+                                                      
 
         if (o_vkCmdBindDescriptorBuffersEXT == nullptr)
             o_vkCmdBindDescriptorBuffersEXT = (PFN_vkCmdBindDescriptorBuffersEXT) original;
@@ -8855,7 +8646,7 @@ PFN_vkVoidFunction Vulkan_wDx12::GetAddress(const PFN_vkVoidFunction original, c
     }
     if (procName == std::string("vkCmdSetDescriptorBufferOffsetsEXT"))
     {
-        // LOG_DEBUG("vkCmdSetDescriptorBufferOffsetsEXT");
+                                                           
 
         if (o_vkCmdSetDescriptorBufferOffsetsEXT == nullptr)
             o_vkCmdSetDescriptorBufferOffsetsEXT = (PFN_vkCmdSetDescriptorBufferOffsetsEXT) original;
@@ -8864,7 +8655,7 @@ PFN_vkVoidFunction Vulkan_wDx12::GetAddress(const PFN_vkVoidFunction original, c
     }
     if (procName == std::string("vkCmdBindDescriptorBufferEmbeddedSamplersEXT"))
     {
-        // LOG_DEBUG("vkCmdBindDescriptorBufferEmbeddedSamplersEXT");
+                                                                     
 
         if (o_vkCmdBindDescriptorBufferEmbeddedSamplersEXT == nullptr)
             o_vkCmdBindDescriptorBufferEmbeddedSamplersEXT =
@@ -8874,7 +8665,7 @@ PFN_vkVoidFunction Vulkan_wDx12::GetAddress(const PFN_vkVoidFunction original, c
     }
     if (procName == std::string("vkCmdSetFragmentShadingRateEnumNV"))
     {
-        // LOG_DEBUG("vkCmdSetFragmentShadingRateEnumNV");
+                                                          
 
         if (o_vkCmdSetFragmentShadingRateEnumNV == nullptr)
             o_vkCmdSetFragmentShadingRateEnumNV = (PFN_vkCmdSetFragmentShadingRateEnumNV) original;
@@ -8883,7 +8674,7 @@ PFN_vkVoidFunction Vulkan_wDx12::GetAddress(const PFN_vkVoidFunction original, c
     }
     if (procName == std::string("vkCmdSetVertexInputEXT"))
     {
-        // LOG_DEBUG("vkCmdSetVertexInputEXT");
+                                               
 
         if (o_vkCmdSetVertexInputEXT == nullptr)
             o_vkCmdSetVertexInputEXT = (PFN_vkCmdSetVertexInputEXT) original;
@@ -8892,7 +8683,7 @@ PFN_vkVoidFunction Vulkan_wDx12::GetAddress(const PFN_vkVoidFunction original, c
     }
     if (procName == std::string("vkCmdSubpassShadingHUAWEI"))
     {
-        // LOG_DEBUG("vkCmdSubpassShadingHUAWEI");
+                                                  
 
         if (o_vkCmdSubpassShadingHUAWEI == nullptr)
             o_vkCmdSubpassShadingHUAWEI = (PFN_vkCmdSubpassShadingHUAWEI) original;
@@ -8901,7 +8692,7 @@ PFN_vkVoidFunction Vulkan_wDx12::GetAddress(const PFN_vkVoidFunction original, c
     }
     if (procName == std::string("vkCmdBindInvocationMaskHUAWEI"))
     {
-        // LOG_DEBUG("vkCmdBindInvocationMaskHUAWEI");
+                                                      
 
         if (o_vkCmdBindInvocationMaskHUAWEI == nullptr)
             o_vkCmdBindInvocationMaskHUAWEI = (PFN_vkCmdBindInvocationMaskHUAWEI) original;
@@ -8910,7 +8701,7 @@ PFN_vkVoidFunction Vulkan_wDx12::GetAddress(const PFN_vkVoidFunction original, c
     }
     if (procName == std::string("vkCmdSetPatchControlPointsEXT"))
     {
-        // LOG_DEBUG("vkCmdSetPatchControlPointsEXT");
+                                                      
 
         if (o_vkCmdSetPatchControlPointsEXT == nullptr)
             o_vkCmdSetPatchControlPointsEXT = (PFN_vkCmdSetPatchControlPointsEXT) original;
@@ -8919,7 +8710,7 @@ PFN_vkVoidFunction Vulkan_wDx12::GetAddress(const PFN_vkVoidFunction original, c
     }
     if (procName == std::string("vkCmdSetRasterizerDiscardEnableEXT"))
     {
-        // LOG_DEBUG("vkCmdSetRasterizerDiscardEnableEXT");
+                                                           
 
         if (o_vkCmdSetRasterizerDiscardEnableEXT == nullptr)
             o_vkCmdSetRasterizerDiscardEnableEXT = (PFN_vkCmdSetRasterizerDiscardEnableEXT) original;
@@ -8928,7 +8719,7 @@ PFN_vkVoidFunction Vulkan_wDx12::GetAddress(const PFN_vkVoidFunction original, c
     }
     if (procName == std::string("vkCmdSetDepthBiasEnableEXT"))
     {
-        // LOG_DEBUG("vkCmdSetDepthBiasEnableEXT");
+                                                   
 
         if (o_vkCmdSetDepthBiasEnableEXT == nullptr)
             o_vkCmdSetDepthBiasEnableEXT = (PFN_vkCmdSetDepthBiasEnableEXT) original;
@@ -8937,7 +8728,7 @@ PFN_vkVoidFunction Vulkan_wDx12::GetAddress(const PFN_vkVoidFunction original, c
     }
     if (procName == std::string("vkCmdSetLogicOpEXT"))
     {
-        // LOG_DEBUG("vkCmdSetLogicOpEXT");
+                                           
 
         if (o_vkCmdSetLogicOpEXT == nullptr)
             o_vkCmdSetLogicOpEXT = (PFN_vkCmdSetLogicOpEXT) original;
@@ -8946,7 +8737,7 @@ PFN_vkVoidFunction Vulkan_wDx12::GetAddress(const PFN_vkVoidFunction original, c
     }
     if (procName == std::string("vkCmdSetPrimitiveRestartEnableEXT"))
     {
-        // LOG_DEBUG("vkCmdSetPrimitiveRestartEnableEXT");
+                                                          
 
         if (o_vkCmdSetPrimitiveRestartEnableEXT == nullptr)
             o_vkCmdSetPrimitiveRestartEnableEXT = (PFN_vkCmdSetPrimitiveRestartEnableEXT) original;
@@ -8955,7 +8746,7 @@ PFN_vkVoidFunction Vulkan_wDx12::GetAddress(const PFN_vkVoidFunction original, c
     }
     if (procName == std::string("vkCmdSetColorWriteEnableEXT"))
     {
-        // LOG_DEBUG("vkCmdSetColorWriteEnableEXT");
+                                                    
 
         if (o_vkCmdSetColorWriteEnableEXT == nullptr)
             o_vkCmdSetColorWriteEnableEXT = (PFN_vkCmdSetColorWriteEnableEXT) original;
@@ -8964,7 +8755,7 @@ PFN_vkVoidFunction Vulkan_wDx12::GetAddress(const PFN_vkVoidFunction original, c
     }
     if (procName == std::string("vkCmdDrawMultiEXT"))
     {
-        // LOG_DEBUG("vkCmdDrawMultiEXT");
+                                          
 
         if (o_vkCmdDrawMultiEXT == nullptr)
             o_vkCmdDrawMultiEXT = (PFN_vkCmdDrawMultiEXT) original;
@@ -8973,7 +8764,7 @@ PFN_vkVoidFunction Vulkan_wDx12::GetAddress(const PFN_vkVoidFunction original, c
     }
     if (procName == std::string("vkCmdDrawMultiIndexedEXT"))
     {
-        // LOG_DEBUG("vkCmdDrawMultiIndexedEXT");
+                                                 
 
         if (o_vkCmdDrawMultiIndexedEXT == nullptr)
             o_vkCmdDrawMultiIndexedEXT = (PFN_vkCmdDrawMultiIndexedEXT) original;
@@ -8982,7 +8773,7 @@ PFN_vkVoidFunction Vulkan_wDx12::GetAddress(const PFN_vkVoidFunction original, c
     }
     if (procName == std::string("vkCmdBuildMicromapsEXT"))
     {
-        // LOG_DEBUG("vkCmdBuildMicromapsEXT");
+                                               
 
         if (o_vkCmdBuildMicromapsEXT == nullptr)
             o_vkCmdBuildMicromapsEXT = (PFN_vkCmdBuildMicromapsEXT) original;
@@ -8991,7 +8782,7 @@ PFN_vkVoidFunction Vulkan_wDx12::GetAddress(const PFN_vkVoidFunction original, c
     }
     if (procName == std::string("vkCmdCopyMicromapEXT"))
     {
-        // LOG_DEBUG("vkCmdCopyMicromapEXT");
+                                             
 
         if (o_vkCmdCopyMicromapEXT == nullptr)
             o_vkCmdCopyMicromapEXT = (PFN_vkCmdCopyMicromapEXT) original;
@@ -9000,7 +8791,7 @@ PFN_vkVoidFunction Vulkan_wDx12::GetAddress(const PFN_vkVoidFunction original, c
     }
     if (procName == std::string("vkCmdCopyMicromapToMemoryEXT"))
     {
-        // LOG_DEBUG("vkCmdCopyMicromapToMemoryEXT");
+                                                     
 
         if (o_vkCmdCopyMicromapToMemoryEXT == nullptr)
             o_vkCmdCopyMicromapToMemoryEXT = (PFN_vkCmdCopyMicromapToMemoryEXT) original;
@@ -9009,7 +8800,7 @@ PFN_vkVoidFunction Vulkan_wDx12::GetAddress(const PFN_vkVoidFunction original, c
     }
     if (procName == std::string("vkCmdCopyMemoryToMicromapEXT"))
     {
-        // LOG_DEBUG("vkCmdCopyMemoryToMicromapEXT");
+                                                     
 
         if (o_vkCmdCopyMemoryToMicromapEXT == nullptr)
             o_vkCmdCopyMemoryToMicromapEXT = (PFN_vkCmdCopyMemoryToMicromapEXT) original;
@@ -9018,7 +8809,7 @@ PFN_vkVoidFunction Vulkan_wDx12::GetAddress(const PFN_vkVoidFunction original, c
     }
     if (procName == std::string("vkCmdWriteMicromapsPropertiesEXT"))
     {
-        // LOG_DEBUG("vkCmdWriteMicromapsPropertiesEXT");
+                                                         
 
         if (o_vkCmdWriteMicromapsPropertiesEXT == nullptr)
             o_vkCmdWriteMicromapsPropertiesEXT = (PFN_vkCmdWriteMicromapsPropertiesEXT) original;
@@ -9027,7 +8818,7 @@ PFN_vkVoidFunction Vulkan_wDx12::GetAddress(const PFN_vkVoidFunction original, c
     }
     if (procName == std::string("vkCmdDrawClusterHUAWEI"))
     {
-        // LOG_DEBUG("vkCmdDrawClusterHUAWEI");
+                                               
 
         if (o_vkCmdDrawClusterHUAWEI == nullptr)
             o_vkCmdDrawClusterHUAWEI = (PFN_vkCmdDrawClusterHUAWEI) original;
@@ -9036,7 +8827,7 @@ PFN_vkVoidFunction Vulkan_wDx12::GetAddress(const PFN_vkVoidFunction original, c
     }
     if (procName == std::string("vkCmdDrawClusterIndirectHUAWEI"))
     {
-        // LOG_DEBUG("vkCmdDrawClusterIndirectHUAWEI");
+                                                       
 
         if (o_vkCmdDrawClusterIndirectHUAWEI == nullptr)
             o_vkCmdDrawClusterIndirectHUAWEI = (PFN_vkCmdDrawClusterIndirectHUAWEI) original;
@@ -9045,7 +8836,7 @@ PFN_vkVoidFunction Vulkan_wDx12::GetAddress(const PFN_vkVoidFunction original, c
     }
     if (procName == std::string("vkCmdCopyMemoryIndirectNV"))
     {
-        // LOG_DEBUG("vkCmdCopyMemoryIndirectNV");
+                                                  
 
         if (o_vkCmdCopyMemoryIndirectNV == nullptr)
             o_vkCmdCopyMemoryIndirectNV = (PFN_vkCmdCopyMemoryIndirectNV) original;
@@ -9054,7 +8845,7 @@ PFN_vkVoidFunction Vulkan_wDx12::GetAddress(const PFN_vkVoidFunction original, c
     }
     if (procName == std::string("vkCmdCopyMemoryToImageIndirectNV"))
     {
-        // LOG_DEBUG("vkCmdCopyMemoryToImageIndirectNV");
+                                                         
 
         if (o_vkCmdCopyMemoryToImageIndirectNV == nullptr)
             o_vkCmdCopyMemoryToImageIndirectNV = (PFN_vkCmdCopyMemoryToImageIndirectNV) original;
@@ -9063,7 +8854,7 @@ PFN_vkVoidFunction Vulkan_wDx12::GetAddress(const PFN_vkVoidFunction original, c
     }
     if (procName == std::string("vkCmdDecompressMemoryNV"))
     {
-        // LOG_DEBUG("vkCmdDecompressMemoryNV");
+                                                
 
         if (o_vkCmdDecompressMemoryNV == nullptr)
             o_vkCmdDecompressMemoryNV = (PFN_vkCmdDecompressMemoryNV) original;
@@ -9072,7 +8863,7 @@ PFN_vkVoidFunction Vulkan_wDx12::GetAddress(const PFN_vkVoidFunction original, c
     }
     if (procName == std::string("vkCmdDecompressMemoryIndirectCountNV"))
     {
-        // LOG_DEBUG("vkCmdDecompressMemoryIndirectCountNV");
+                                                             
 
         if (o_vkCmdDecompressMemoryIndirectCountNV == nullptr)
             o_vkCmdDecompressMemoryIndirectCountNV = (PFN_vkCmdDecompressMemoryIndirectCountNV) original;
@@ -9081,7 +8872,7 @@ PFN_vkVoidFunction Vulkan_wDx12::GetAddress(const PFN_vkVoidFunction original, c
     }
     if (procName == std::string("vkCmdUpdatePipelineIndirectBufferNV"))
     {
-        // LOG_DEBUG("vkCmdUpdatePipelineIndirectBufferNV");
+                                                            
 
         if (o_vkCmdUpdatePipelineIndirectBufferNV == nullptr)
             o_vkCmdUpdatePipelineIndirectBufferNV = (PFN_vkCmdUpdatePipelineIndirectBufferNV) original;
@@ -9090,7 +8881,7 @@ PFN_vkVoidFunction Vulkan_wDx12::GetAddress(const PFN_vkVoidFunction original, c
     }
     if (procName == std::string("vkCmdSetDepthClampEnableEXT"))
     {
-        // LOG_DEBUG("vkCmdSetDepthClampEnableEXT");
+                                                    
 
         if (o_vkCmdSetDepthClampEnableEXT == nullptr)
             o_vkCmdSetDepthClampEnableEXT = (PFN_vkCmdSetDepthClampEnableEXT) original;
@@ -9099,7 +8890,7 @@ PFN_vkVoidFunction Vulkan_wDx12::GetAddress(const PFN_vkVoidFunction original, c
     }
     if (procName == std::string("vkCmdSetPolygonModeEXT"))
     {
-        // LOG_DEBUG("vkCmdSetPolygonModeEXT");
+                                               
 
         if (o_vkCmdSetPolygonModeEXT == nullptr)
             o_vkCmdSetPolygonModeEXT = (PFN_vkCmdSetPolygonModeEXT) original;
@@ -9108,7 +8899,7 @@ PFN_vkVoidFunction Vulkan_wDx12::GetAddress(const PFN_vkVoidFunction original, c
     }
     if (procName == std::string("vkCmdSetRasterizationSamplesEXT"))
     {
-        // LOG_DEBUG("vkCmdSetRasterizationSamplesEXT");
+                                                        
 
         if (o_vkCmdSetRasterizationSamplesEXT == nullptr)
             o_vkCmdSetRasterizationSamplesEXT = (PFN_vkCmdSetRasterizationSamplesEXT) original;
@@ -9117,7 +8908,7 @@ PFN_vkVoidFunction Vulkan_wDx12::GetAddress(const PFN_vkVoidFunction original, c
     }
     if (procName == std::string("vkCmdSetSampleMaskEXT"))
     {
-        // LOG_DEBUG("vkCmdSetSampleMaskEXT");
+                                              
 
         if (o_vkCmdSetSampleMaskEXT == nullptr)
             o_vkCmdSetSampleMaskEXT = (PFN_vkCmdSetSampleMaskEXT) original;
@@ -9126,7 +8917,7 @@ PFN_vkVoidFunction Vulkan_wDx12::GetAddress(const PFN_vkVoidFunction original, c
     }
     if (procName == std::string("vkCmdSetAlphaToCoverageEnableEXT"))
     {
-        // LOG_DEBUG("vkCmdSetAlphaToCoverageEnableEXT");
+                                                         
 
         if (o_vkCmdSetAlphaToCoverageEnableEXT == nullptr)
             o_vkCmdSetAlphaToCoverageEnableEXT = (PFN_vkCmdSetAlphaToCoverageEnableEXT) original;
@@ -9135,7 +8926,7 @@ PFN_vkVoidFunction Vulkan_wDx12::GetAddress(const PFN_vkVoidFunction original, c
     }
     if (procName == std::string("vkCmdSetAlphaToOneEnableEXT"))
     {
-        // LOG_DEBUG("vkCmdSetAlphaToOneEnableEXT");
+                                                    
 
         if (o_vkCmdSetAlphaToOneEnableEXT == nullptr)
             o_vkCmdSetAlphaToOneEnableEXT = (PFN_vkCmdSetAlphaToOneEnableEXT) original;
@@ -9144,7 +8935,7 @@ PFN_vkVoidFunction Vulkan_wDx12::GetAddress(const PFN_vkVoidFunction original, c
     }
     if (procName == std::string("vkCmdSetLogicOpEnableEXT"))
     {
-        // LOG_DEBUG("vkCmdSetLogicOpEnableEXT");
+                                                 
 
         if (o_vkCmdSetLogicOpEnableEXT == nullptr)
             o_vkCmdSetLogicOpEnableEXT = (PFN_vkCmdSetLogicOpEnableEXT) original;
@@ -9153,7 +8944,7 @@ PFN_vkVoidFunction Vulkan_wDx12::GetAddress(const PFN_vkVoidFunction original, c
     }
     if (procName == std::string("vkCmdSetColorBlendEnableEXT"))
     {
-        // LOG_DEBUG("vkCmdSetColorBlendEnableEXT");
+                                                    
 
         if (o_vkCmdSetColorBlendEnableEXT == nullptr)
             o_vkCmdSetColorBlendEnableEXT = (PFN_vkCmdSetColorBlendEnableEXT) original;
@@ -9162,7 +8953,7 @@ PFN_vkVoidFunction Vulkan_wDx12::GetAddress(const PFN_vkVoidFunction original, c
     }
     if (procName == std::string("vkCmdSetColorBlendEquationEXT"))
     {
-        // LOG_DEBUG("vkCmdSetColorBlendEquationEXT");
+                                                      
 
         if (o_vkCmdSetColorBlendEquationEXT == nullptr)
             o_vkCmdSetColorBlendEquationEXT = (PFN_vkCmdSetColorBlendEquationEXT) original;
@@ -9171,7 +8962,7 @@ PFN_vkVoidFunction Vulkan_wDx12::GetAddress(const PFN_vkVoidFunction original, c
     }
     if (procName == std::string("vkCmdSetColorWriteMaskEXT"))
     {
-        // LOG_DEBUG("vkCmdSetColorWriteMaskEXT");
+                                                  
 
         if (o_vkCmdSetColorWriteMaskEXT == nullptr)
             o_vkCmdSetColorWriteMaskEXT = (PFN_vkCmdSetColorWriteMaskEXT) original;
@@ -9180,7 +8971,7 @@ PFN_vkVoidFunction Vulkan_wDx12::GetAddress(const PFN_vkVoidFunction original, c
     }
     if (procName == std::string("vkCmdSetTessellationDomainOriginEXT"))
     {
-        // LOG_DEBUG("vkCmdSetTessellationDomainOriginEXT");
+                                                            
 
         if (o_vkCmdSetTessellationDomainOriginEXT == nullptr)
             o_vkCmdSetTessellationDomainOriginEXT = (PFN_vkCmdSetTessellationDomainOriginEXT) original;
@@ -9189,7 +8980,7 @@ PFN_vkVoidFunction Vulkan_wDx12::GetAddress(const PFN_vkVoidFunction original, c
     }
     if (procName == std::string("vkCmdSetRasterizationStreamEXT"))
     {
-        // LOG_DEBUG("vkCmdSetRasterizationStreamEXT");
+                                                       
 
         if (o_vkCmdSetRasterizationStreamEXT == nullptr)
             o_vkCmdSetRasterizationStreamEXT = (PFN_vkCmdSetRasterizationStreamEXT) original;
@@ -9198,7 +8989,7 @@ PFN_vkVoidFunction Vulkan_wDx12::GetAddress(const PFN_vkVoidFunction original, c
     }
     if (procName == std::string("vkCmdSetConservativeRasterizationModeEXT"))
     {
-        // LOG_DEBUG("vkCmdSetConservativeRasterizationModeEXT");
+                                                                 
 
         if (o_vkCmdSetConservativeRasterizationModeEXT == nullptr)
             o_vkCmdSetConservativeRasterizationModeEXT = (PFN_vkCmdSetConservativeRasterizationModeEXT) original;
@@ -9207,7 +8998,7 @@ PFN_vkVoidFunction Vulkan_wDx12::GetAddress(const PFN_vkVoidFunction original, c
     }
     if (procName == std::string("vkCmdSetExtraPrimitiveOverestimationSizeEXT"))
     {
-        // LOG_DEBUG("vkCmdSetExtraPrimitiveOverestimationSizeEXT");
+                                                                    
 
         if (o_vkCmdSetExtraPrimitiveOverestimationSizeEXT == nullptr)
             o_vkCmdSetExtraPrimitiveOverestimationSizeEXT = (PFN_vkCmdSetExtraPrimitiveOverestimationSizeEXT) original;
@@ -9216,7 +9007,7 @@ PFN_vkVoidFunction Vulkan_wDx12::GetAddress(const PFN_vkVoidFunction original, c
     }
     if (procName == std::string("vkCmdSetDepthClipEnableEXT"))
     {
-        // LOG_DEBUG("vkCmdSetDepthClipEnableEXT");
+                                                   
 
         if (o_vkCmdSetDepthClipEnableEXT == nullptr)
             o_vkCmdSetDepthClipEnableEXT = (PFN_vkCmdSetDepthClipEnableEXT) original;
@@ -9225,7 +9016,7 @@ PFN_vkVoidFunction Vulkan_wDx12::GetAddress(const PFN_vkVoidFunction original, c
     }
     if (procName == std::string("vkCmdSetSampleLocationsEnableEXT"))
     {
-        // LOG_DEBUG("vkCmdSetSampleLocationsEnableEXT");
+                                                         
 
         if (o_vkCmdSetSampleLocationsEnableEXT == nullptr)
             o_vkCmdSetSampleLocationsEnableEXT = (PFN_vkCmdSetSampleLocationsEnableEXT) original;
@@ -9234,7 +9025,7 @@ PFN_vkVoidFunction Vulkan_wDx12::GetAddress(const PFN_vkVoidFunction original, c
     }
     if (procName == std::string("vkCmdSetColorBlendAdvancedEXT"))
     {
-        // LOG_DEBUG("vkCmdSetColorBlendAdvancedEXT");
+                                                      
 
         if (o_vkCmdSetColorBlendAdvancedEXT == nullptr)
             o_vkCmdSetColorBlendAdvancedEXT = (PFN_vkCmdSetColorBlendAdvancedEXT) original;
@@ -9243,7 +9034,7 @@ PFN_vkVoidFunction Vulkan_wDx12::GetAddress(const PFN_vkVoidFunction original, c
     }
     if (procName == std::string("vkCmdSetProvokingVertexModeEXT"))
     {
-        // LOG_DEBUG("vkCmdSetProvokingVertexModeEXT");
+                                                       
 
         if (o_vkCmdSetProvokingVertexModeEXT == nullptr)
             o_vkCmdSetProvokingVertexModeEXT = (PFN_vkCmdSetProvokingVertexModeEXT) original;
@@ -9252,7 +9043,7 @@ PFN_vkVoidFunction Vulkan_wDx12::GetAddress(const PFN_vkVoidFunction original, c
     }
     if (procName == std::string("vkCmdSetLineRasterizationModeEXT"))
     {
-        // LOG_DEBUG("vkCmdSetLineRasterizationModeEXT");
+                                                         
 
         if (o_vkCmdSetLineRasterizationModeEXT == nullptr)
             o_vkCmdSetLineRasterizationModeEXT = (PFN_vkCmdSetLineRasterizationModeEXT) original;
@@ -9261,7 +9052,7 @@ PFN_vkVoidFunction Vulkan_wDx12::GetAddress(const PFN_vkVoidFunction original, c
     }
     if (procName == std::string("vkCmdSetLineStippleEnableEXT"))
     {
-        // LOG_DEBUG("vkCmdSetLineStippleEnableEXT");
+                                                     
 
         if (o_vkCmdSetLineStippleEnableEXT == nullptr)
             o_vkCmdSetLineStippleEnableEXT = (PFN_vkCmdSetLineStippleEnableEXT) original;
@@ -9270,7 +9061,7 @@ PFN_vkVoidFunction Vulkan_wDx12::GetAddress(const PFN_vkVoidFunction original, c
     }
     if (procName == std::string("vkCmdSetDepthClipNegativeOneToOneEXT"))
     {
-        // LOG_DEBUG("vkCmdSetDepthClipNegativeOneToOneEXT");
+                                                             
 
         if (o_vkCmdSetDepthClipNegativeOneToOneEXT == nullptr)
             o_vkCmdSetDepthClipNegativeOneToOneEXT = (PFN_vkCmdSetDepthClipNegativeOneToOneEXT) original;
@@ -9279,7 +9070,7 @@ PFN_vkVoidFunction Vulkan_wDx12::GetAddress(const PFN_vkVoidFunction original, c
     }
     if (procName == std::string("vkCmdSetViewportWScalingEnableNV"))
     {
-        // LOG_DEBUG("vkCmdSetViewportWScalingEnableNV");
+                                                         
 
         if (o_vkCmdSetViewportWScalingEnableNV == nullptr)
             o_vkCmdSetViewportWScalingEnableNV = (PFN_vkCmdSetViewportWScalingEnableNV) original;
@@ -9288,7 +9079,7 @@ PFN_vkVoidFunction Vulkan_wDx12::GetAddress(const PFN_vkVoidFunction original, c
     }
     if (procName == std::string("vkCmdSetViewportSwizzleNV"))
     {
-        // LOG_DEBUG("vkCmdSetViewportSwizzleNV");
+                                                  
 
         if (o_vkCmdSetViewportSwizzleNV == nullptr)
             o_vkCmdSetViewportSwizzleNV = (PFN_vkCmdSetViewportSwizzleNV) original;
@@ -9297,7 +9088,7 @@ PFN_vkVoidFunction Vulkan_wDx12::GetAddress(const PFN_vkVoidFunction original, c
     }
     if (procName == std::string("vkCmdSetCoverageToColorEnableNV"))
     {
-        // LOG_DEBUG("vkCmdSetCoverageToColorEnableNV");
+                                                        
 
         if (o_vkCmdSetCoverageToColorEnableNV == nullptr)
             o_vkCmdSetCoverageToColorEnableNV = (PFN_vkCmdSetCoverageToColorEnableNV) original;
@@ -9306,7 +9097,7 @@ PFN_vkVoidFunction Vulkan_wDx12::GetAddress(const PFN_vkVoidFunction original, c
     }
     if (procName == std::string("vkCmdSetCoverageToColorLocationNV"))
     {
-        // LOG_DEBUG("vkCmdSetCoverageToColorLocationNV");
+                                                          
 
         if (o_vkCmdSetCoverageToColorLocationNV == nullptr)
             o_vkCmdSetCoverageToColorLocationNV = (PFN_vkCmdSetCoverageToColorLocationNV) original;
@@ -9315,7 +9106,7 @@ PFN_vkVoidFunction Vulkan_wDx12::GetAddress(const PFN_vkVoidFunction original, c
     }
     if (procName == std::string("vkCmdSetCoverageModulationModeNV"))
     {
-        // LOG_DEBUG("vkCmdSetCoverageModulationModeNV");
+                                                         
 
         if (o_vkCmdSetCoverageModulationModeNV == nullptr)
             o_vkCmdSetCoverageModulationModeNV = (PFN_vkCmdSetCoverageModulationModeNV) original;
@@ -9324,7 +9115,7 @@ PFN_vkVoidFunction Vulkan_wDx12::GetAddress(const PFN_vkVoidFunction original, c
     }
     if (procName == std::string("vkCmdSetCoverageModulationTableEnableNV"))
     {
-        // LOG_DEBUG("vkCmdSetCoverageModulationTableEnableNV");
+                                                                
 
         if (o_vkCmdSetCoverageModulationTableEnableNV == nullptr)
             o_vkCmdSetCoverageModulationTableEnableNV = (PFN_vkCmdSetCoverageModulationTableEnableNV) original;
@@ -9333,7 +9124,7 @@ PFN_vkVoidFunction Vulkan_wDx12::GetAddress(const PFN_vkVoidFunction original, c
     }
     if (procName == std::string("vkCmdSetCoverageModulationTableNV"))
     {
-        // LOG_DEBUG("vkCmdSetCoverageModulationTableNV");
+                                                          
 
         if (o_vkCmdSetCoverageModulationTableNV == nullptr)
             o_vkCmdSetCoverageModulationTableNV = (PFN_vkCmdSetCoverageModulationTableNV) original;
@@ -9342,7 +9133,7 @@ PFN_vkVoidFunction Vulkan_wDx12::GetAddress(const PFN_vkVoidFunction original, c
     }
     if (procName == std::string("vkCmdSetShadingRateImageEnableNV"))
     {
-        // LOG_DEBUG("vkCmdSetShadingRateImageEnableNV");
+                                                         
 
         if (o_vkCmdSetShadingRateImageEnableNV == nullptr)
             o_vkCmdSetShadingRateImageEnableNV = (PFN_vkCmdSetShadingRateImageEnableNV) original;
@@ -9351,7 +9142,7 @@ PFN_vkVoidFunction Vulkan_wDx12::GetAddress(const PFN_vkVoidFunction original, c
     }
     if (procName == std::string("vkCmdSetRepresentativeFragmentTestEnableNV"))
     {
-        // LOG_DEBUG("vkCmdSetRepresentativeFragmentTestEnableNV");
+                                                                   
 
         if (o_vkCmdSetRepresentativeFragmentTestEnableNV == nullptr)
             o_vkCmdSetRepresentativeFragmentTestEnableNV = (PFN_vkCmdSetRepresentativeFragmentTestEnableNV) original;
@@ -9360,7 +9151,7 @@ PFN_vkVoidFunction Vulkan_wDx12::GetAddress(const PFN_vkVoidFunction original, c
     }
     if (procName == std::string("vkCmdSetCoverageReductionModeNV"))
     {
-        // LOG_DEBUG("vkCmdSetCoverageReductionModeNV");
+                                                        
 
         if (o_vkCmdSetCoverageReductionModeNV == nullptr)
             o_vkCmdSetCoverageReductionModeNV = (PFN_vkCmdSetCoverageReductionModeNV) original;
@@ -9369,7 +9160,7 @@ PFN_vkVoidFunction Vulkan_wDx12::GetAddress(const PFN_vkVoidFunction original, c
     }
     if (procName == std::string("vkCmdOpticalFlowExecuteNV"))
     {
-        // LOG_DEBUG("vkCmdOpticalFlowExecuteNV");
+                                                  
 
         if (o_vkCmdOpticalFlowExecuteNV == nullptr)
             o_vkCmdOpticalFlowExecuteNV = (PFN_vkCmdOpticalFlowExecuteNV) original;
@@ -9378,7 +9169,7 @@ PFN_vkVoidFunction Vulkan_wDx12::GetAddress(const PFN_vkVoidFunction original, c
     }
     if (procName == std::string("vkCmdBindShadersEXT"))
     {
-        // LOG_DEBUG("vkCmdBindShadersEXT");
+                                            
 
         if (o_vkCmdBindShadersEXT == nullptr)
             o_vkCmdBindShadersEXT = (PFN_vkCmdBindShadersEXT) original;
@@ -9387,7 +9178,7 @@ PFN_vkVoidFunction Vulkan_wDx12::GetAddress(const PFN_vkVoidFunction original, c
     }
     if (procName == std::string("vkCmdSetDepthClampRangeEXT"))
     {
-        // LOG_DEBUG("vkCmdSetDepthClampRangeEXT");
+                                                   
 
         if (o_vkCmdSetDepthClampRangeEXT == nullptr)
             o_vkCmdSetDepthClampRangeEXT = (PFN_vkCmdSetDepthClampRangeEXT) original;
@@ -9396,7 +9187,7 @@ PFN_vkVoidFunction Vulkan_wDx12::GetAddress(const PFN_vkVoidFunction original, c
     }
     if (procName == std::string("vkCmdConvertCooperativeVectorMatrixNV"))
     {
-        // LOG_DEBUG("vkCmdConvertCooperativeVectorMatrixNV");
+                                                              
 
         if (o_vkCmdConvertCooperativeVectorMatrixNV == nullptr)
             o_vkCmdConvertCooperativeVectorMatrixNV = (PFN_vkCmdConvertCooperativeVectorMatrixNV) original;
@@ -9405,7 +9196,7 @@ PFN_vkVoidFunction Vulkan_wDx12::GetAddress(const PFN_vkVoidFunction original, c
     }
     if (procName == std::string("vkCmdSetAttachmentFeedbackLoopEnableEXT"))
     {
-        // LOG_DEBUG("vkCmdSetAttachmentFeedbackLoopEnableEXT");
+                                                                
 
         if (o_vkCmdSetAttachmentFeedbackLoopEnableEXT == nullptr)
             o_vkCmdSetAttachmentFeedbackLoopEnableEXT = (PFN_vkCmdSetAttachmentFeedbackLoopEnableEXT) original;
@@ -9414,7 +9205,7 @@ PFN_vkVoidFunction Vulkan_wDx12::GetAddress(const PFN_vkVoidFunction original, c
     }
     if (procName == std::string("vkCmdBuildClusterAccelerationStructureIndirectNV"))
     {
-        // LOG_DEBUG("vkCmdBuildClusterAccelerationStructureIndirectNV");
+                                                                         
 
         if (o_vkCmdBuildClusterAccelerationStructureIndirectNV == nullptr)
             o_vkCmdBuildClusterAccelerationStructureIndirectNV =
@@ -9424,7 +9215,7 @@ PFN_vkVoidFunction Vulkan_wDx12::GetAddress(const PFN_vkVoidFunction original, c
     }
     if (procName == std::string("vkCmdBuildPartitionedAccelerationStructuresNV"))
     {
-        // LOG_DEBUG("vkCmdBuildPartitionedAccelerationStructuresNV");
+                                                                      
 
         if (o_vkCmdBuildPartitionedAccelerationStructuresNV == nullptr)
             o_vkCmdBuildPartitionedAccelerationStructuresNV =
@@ -9434,7 +9225,7 @@ PFN_vkVoidFunction Vulkan_wDx12::GetAddress(const PFN_vkVoidFunction original, c
     }
     if (procName == std::string("vkCmdPreprocessGeneratedCommandsEXT"))
     {
-        // LOG_DEBUG("vkCmdPreprocessGeneratedCommandsEXT");
+                                                            
 
         if (o_vkCmdPreprocessGeneratedCommandsEXT == nullptr)
             o_vkCmdPreprocessGeneratedCommandsEXT = (PFN_vkCmdPreprocessGeneratedCommandsEXT) original;
@@ -9443,7 +9234,7 @@ PFN_vkVoidFunction Vulkan_wDx12::GetAddress(const PFN_vkVoidFunction original, c
     }
     if (procName == std::string("vkCmdExecuteGeneratedCommandsEXT"))
     {
-        // LOG_DEBUG("vkCmdExecuteGeneratedCommandsEXT");
+                                                         
 
         if (o_vkCmdExecuteGeneratedCommandsEXT == nullptr)
             o_vkCmdExecuteGeneratedCommandsEXT = (PFN_vkCmdExecuteGeneratedCommandsEXT) original;
@@ -9452,7 +9243,7 @@ PFN_vkVoidFunction Vulkan_wDx12::GetAddress(const PFN_vkVoidFunction original, c
     }
     if (procName == std::string("vkCmdBuildAccelerationStructuresKHR"))
     {
-        // LOG_DEBUG("vkCmdBuildAccelerationStructuresKHR");
+                                                            
 
         if (o_vkCmdBuildAccelerationStructuresKHR == nullptr)
             o_vkCmdBuildAccelerationStructuresKHR = (PFN_vkCmdBuildAccelerationStructuresKHR) original;
@@ -9461,7 +9252,7 @@ PFN_vkVoidFunction Vulkan_wDx12::GetAddress(const PFN_vkVoidFunction original, c
     }
     if (procName == std::string("vkCmdBuildAccelerationStructuresIndirectKHR"))
     {
-        // LOG_DEBUG("vkCmdBuildAccelerationStructuresIndirectKHR");
+                                                                    
 
         if (o_vkCmdBuildAccelerationStructuresIndirectKHR == nullptr)
             o_vkCmdBuildAccelerationStructuresIndirectKHR = (PFN_vkCmdBuildAccelerationStructuresIndirectKHR) original;
@@ -9470,7 +9261,7 @@ PFN_vkVoidFunction Vulkan_wDx12::GetAddress(const PFN_vkVoidFunction original, c
     }
     if (procName == std::string("vkCmdCopyAccelerationStructureKHR"))
     {
-        // LOG_DEBUG("vkCmdCopyAccelerationStructureKHR");
+                                                          
 
         if (o_vkCmdCopyAccelerationStructureKHR == nullptr)
             o_vkCmdCopyAccelerationStructureKHR = (PFN_vkCmdCopyAccelerationStructureKHR) original;
@@ -9479,7 +9270,7 @@ PFN_vkVoidFunction Vulkan_wDx12::GetAddress(const PFN_vkVoidFunction original, c
     }
     if (procName == std::string("vkCmdCopyAccelerationStructureToMemoryKHR"))
     {
-        // LOG_DEBUG("vkCmdCopyAccelerationStructureToMemoryKHR");
+                                                                  
 
         if (o_vkCmdCopyAccelerationStructureToMemoryKHR == nullptr)
             o_vkCmdCopyAccelerationStructureToMemoryKHR = (PFN_vkCmdCopyAccelerationStructureToMemoryKHR) original;
@@ -9488,7 +9279,7 @@ PFN_vkVoidFunction Vulkan_wDx12::GetAddress(const PFN_vkVoidFunction original, c
     }
     if (procName == std::string("vkCmdCopyMemoryToAccelerationStructureKHR"))
     {
-        // LOG_DEBUG("vkCmdCopyMemoryToAccelerationStructureKHR");
+                                                                  
 
         if (o_vkCmdCopyMemoryToAccelerationStructureKHR == nullptr)
             o_vkCmdCopyMemoryToAccelerationStructureKHR = (PFN_vkCmdCopyMemoryToAccelerationStructureKHR) original;
@@ -9497,7 +9288,7 @@ PFN_vkVoidFunction Vulkan_wDx12::GetAddress(const PFN_vkVoidFunction original, c
     }
     if (procName == std::string("vkCmdWriteAccelerationStructuresPropertiesKHR"))
     {
-        // LOG_DEBUG("vkCmdWriteAccelerationStructuresPropertiesKHR");
+                                                                      
 
         if (o_vkCmdWriteAccelerationStructuresPropertiesKHR == nullptr)
             o_vkCmdWriteAccelerationStructuresPropertiesKHR =
@@ -9507,7 +9298,7 @@ PFN_vkVoidFunction Vulkan_wDx12::GetAddress(const PFN_vkVoidFunction original, c
     }
     if (procName == std::string("vkCmdTraceRaysKHR"))
     {
-        // LOG_DEBUG("vkCmdTraceRaysKHR");
+                                          
 
         if (o_vkCmdTraceRaysKHR == nullptr)
             o_vkCmdTraceRaysKHR = (PFN_vkCmdTraceRaysKHR) original;
@@ -9516,7 +9307,7 @@ PFN_vkVoidFunction Vulkan_wDx12::GetAddress(const PFN_vkVoidFunction original, c
     }
     if (procName == std::string("vkCmdTraceRaysIndirectKHR"))
     {
-        // LOG_DEBUG("vkCmdTraceRaysIndirectKHR");
+                                                  
 
         if (o_vkCmdTraceRaysIndirectKHR == nullptr)
             o_vkCmdTraceRaysIndirectKHR = (PFN_vkCmdTraceRaysIndirectKHR) original;
@@ -9525,7 +9316,7 @@ PFN_vkVoidFunction Vulkan_wDx12::GetAddress(const PFN_vkVoidFunction original, c
     }
     if (procName == std::string("vkCmdSetRayTracingPipelineStackSizeKHR"))
     {
-        // LOG_DEBUG("vkCmdSetRayTracingPipelineStackSizeKHR");
+                                                               
 
         if (o_vkCmdSetRayTracingPipelineStackSizeKHR == nullptr)
             o_vkCmdSetRayTracingPipelineStackSizeKHR = (PFN_vkCmdSetRayTracingPipelineStackSizeKHR) original;
@@ -9534,7 +9325,7 @@ PFN_vkVoidFunction Vulkan_wDx12::GetAddress(const PFN_vkVoidFunction original, c
     }
     if (procName == std::string("vkCmdDrawMeshTasksEXT"))
     {
-        // LOG_DEBUG("vkCmdDrawMeshTasksEXT");
+                                              
 
         if (o_vkCmdDrawMeshTasksEXT == nullptr)
             o_vkCmdDrawMeshTasksEXT = (PFN_vkCmdDrawMeshTasksEXT) original;
@@ -9543,7 +9334,7 @@ PFN_vkVoidFunction Vulkan_wDx12::GetAddress(const PFN_vkVoidFunction original, c
     }
     if (procName == std::string("vkCmdDrawMeshTasksIndirectEXT"))
     {
-        // LOG_DEBUG("vkCmdDrawMeshTasksIndirectEXT");
+                                                      
 
         if (o_vkCmdDrawMeshTasksIndirectEXT == nullptr)
             o_vkCmdDrawMeshTasksIndirectEXT = (PFN_vkCmdDrawMeshTasksIndirectEXT) original;
@@ -9552,7 +9343,7 @@ PFN_vkVoidFunction Vulkan_wDx12::GetAddress(const PFN_vkVoidFunction original, c
     }
     if (procName == std::string("vkCmdDrawMeshTasksIndirectCountEXT"))
     {
-        // LOG_DEBUG("vkCmdDrawMeshTasksIndirectCountEXT");
+                                                           
 
         if (o_vkCmdDrawMeshTasksIndirectCountEXT == nullptr)
             o_vkCmdDrawMeshTasksIndirectCountEXT = (PFN_vkCmdDrawMeshTasksIndirectCountEXT) original;
@@ -9572,7 +9363,7 @@ void Vulkan_wDx12::InitializeStateTrackerFunctionTable()
 
     vk_state::VulkanCmdFns fns {};
 
-    // Core command buffer functions
+                                    
     fns.CmdBindPipeline = o_vkCmdBindPipeline;
     fns.CmdBindDescriptorSets = o_vkCmdBindDescriptorSets;
     fns.CmdPushConstants = o_vkCmdPushConstants;
@@ -9582,7 +9373,7 @@ void Vulkan_wDx12::InitializeStateTrackerFunctionTable()
     fns.CmdBindIndexBuffer = o_vkCmdBindIndexBuffer;
     fns.CmdPipelineBarrier = o_vkCmdPipelineBarrier;
 
-    // Extended dynamic state functions (Vulkan 1.3 / VK_EXT_extended_dynamic_state)
+                                                                                    
     fns.CmdSetCullMode = o_vkCmdSetCullMode;
     fns.CmdSetFrontFace = o_vkCmdSetFrontFace;
     fns.CmdSetPrimitiveTopology = o_vkCmdSetPrimitiveTopology;
@@ -9593,7 +9384,7 @@ void Vulkan_wDx12::InitializeStateTrackerFunctionTable()
     fns.CmdSetStencilTestEnable = o_vkCmdSetStencilTestEnable;
     fns.CmdSetStencilOp = o_vkCmdSetStencilOp;
 
-    // Set the function table in the state tracker
+                                                  
     cmdBufferStateTracker.SetFunctionTable(fns);
 
     initialized = true;
@@ -9622,6 +9413,7 @@ void Vulkan_wDx12::Hook(HMODULE vulkanModule)
         (PFN_vkAllocateCommandBuffers) DetouredExport(vulkanModule, "vkAllocateCommandBuffers");
     o_vkDestroyCommandPool = (PFN_vkDestroyCommandPool) DetouredExport(vulkanModule, "vkDestroyCommandPool");
     o_vkCreateCommandPool = (PFN_vkCreateCommandPool) DetouredExport(vulkanModule, "vkCreateCommandPool");
+    o_vkDestroyDeviceNfru = (PFN_vkDestroyDevice) GetProcAddress(vulkanModule, "vkDestroyDevice");
 
 #pragma region vkCmd functions
 
@@ -9664,7 +9456,6 @@ void Vulkan_wDx12::Hook(HMODULE vulkanModule)
     o_vkCmdResetEvent = (PFN_vkCmdResetEvent) DetouredExport(vulkanModule, "vkCmdResetEvent");
     o_vkCmdWaitEvents = (PFN_vkCmdWaitEvents) DetouredExport(vulkanModule, "vkCmdWaitEvents");
     o_vkCmdPipelineBarrier = (PFN_vkCmdPipelineBarrier) DetouredExport(vulkanModule, "vkCmdPipelineBarrier");
-    o_vkDestroyImage = (PFN_vkDestroyImage) DetouredExport(vulkanModule, "vkDestroyImage");
     o_vkCmdBeginQuery = (PFN_vkCmdBeginQuery) DetouredExport(vulkanModule, "vkCmdBeginQuery");
     o_vkCmdEndQuery = (PFN_vkCmdEndQuery) DetouredExport(vulkanModule, "vkCmdEndQuery");
     o_vkCmdResetQueryPool = (PFN_vkCmdResetQueryPool) DetouredExport(vulkanModule, "vkCmdResetQueryPool");
@@ -10093,6 +9884,8 @@ void Vulkan_wDx12::Hook(HMODULE vulkanModule)
 
         if (o_vkCreateCommandPool)
             DetourAttach(&(PVOID&) o_vkCreateCommandPool, hk_vkCreateCommandPool);
+        if (o_vkDestroyDeviceNfru)
+            DetourAttach(&(PVOID&) o_vkDestroyDeviceNfru, hk_vkDestroyDeviceNfru);
 
 #pragma region CommandBuffer detours
 
@@ -10197,9 +9990,6 @@ void Vulkan_wDx12::Hook(HMODULE vulkanModule)
 
         if (o_vkCmdPipelineBarrier)
             DetourAttach(&(PVOID&) o_vkCmdPipelineBarrier, hk_vkCmdPipelineBarrier);
-
-        if (o_vkDestroyImage)
-            DetourAttach(&(PVOID&) o_vkDestroyImage, hk_vkDestroyImage);
 
         if (o_vkCmdBeginQuery)
             DetourAttach(&(PVOID&) o_vkCmdBeginQuery, hk_vkCmdBeginQuery);
@@ -11197,12 +10987,15 @@ void Vulkan_wDx12::Unhook()
         DetourDetach(&(PVOID&) o_vkQueueSubmit2, hk_vkQueueSubmit2);
 
     if (o_vkQueueSubmit2KHR)
-        DetourDetach(&(PVOID&) o_vkQueueSubmit2KHR, hk_vkQueueSubmit2KHR);
+        DetourDetach(&(PVOID&) o_vkQueueSubmit2KHR, hk_vkQueueSubmit2);
+
+    if (o_vkDestroyDeviceNfru)
+        DetourDetach(&(PVOID&) o_vkDestroyDeviceNfru, hk_vkDestroyDeviceNfru);
 
     auto detourResult = DetourTransactionCommit();
     if (detourResult != NO_ERROR)
     {
-        LOG_ERROR("Failed to detach Vulkan hooks: {}", detourResult);
+        LOG_ERROR("Failed to detach Vulkan hooks: %d", detourResult);
     }
     else
     {
@@ -11210,5 +11003,6 @@ void Vulkan_wDx12::Unhook()
         o_vkQueueSubmit = nullptr;
         o_vkQueueSubmit2 = nullptr;
         o_vkQueueSubmit2KHR = nullptr;
+        o_vkDestroyDeviceNfru = nullptr;
     }
 }

@@ -8,18 +8,18 @@
 
 class XeLL : public LowLatencyTech
 {
+    bool sent_sleep_frame_ids[64] {};
     uint64_t simulation_start_last_id {};
     uint64_t sleep_last_id {};
 
     xell_context_handle_t xell_context {};
-    ID3D12Device* dx12_device = nullptr;
 
-    // The sleep mode last sent to this context, the first one always goes out
+                                                                              
     uint32_t last_low_latency_mode = UINT32_MAX;
     uint32_t last_minimum_interval_us = UINT32_MAX;
     uint32_t last_low_latency_boost = UINT32_MAX;
 
-    // XeFG's own context next to a Reflex or AntiLag 2 output: it gets the game's markers and never sleeps
+                                                                                                           
     bool markers_only = false;
 
     decltype(&xellDestroyContext) o_xellDestroyContext = nullptr;
@@ -40,7 +40,7 @@ class XeLL : public LowLatencyTech
     {
         if (XeLLProxy::InitXeLL())
         {
-            // OptiScaler's XeLL exports, its own contexts reach the real XeLL
+                                                                              
             o_xellDestroyContext = XeLLProxy::DestroyContext();
             o_xellSetSleepMode = XeLLProxy::SetSleepMode();
             o_xellGetSleepMode = XeLLProxy::GetSleepMode();
@@ -53,13 +53,13 @@ class XeLL : public LowLatencyTech
         }
     }
 
-    // From LowLatencyTech
+                          
     bool init(IUnknown* pDevice) override;
     void deinit() override;
 
     LowLatencyMode get_mode() override { return LowLatencyMode::XeLL; };
     void* get_tech_context() override;
-    void set_fg_type(bool interpolated, uint64_t frame_id) override {}; // Not used by XeLL
+    void set_fg_type(bool interpolated, uint64_t frame_id) override {};                    
     void set_low_latency_override(ForceReflex low_latency_override) override
     {
         this->low_latency_override = low_latency_override;

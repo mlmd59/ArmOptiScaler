@@ -126,7 +126,7 @@ bool Reproject_Dx12::CreateStatsResources()
 
         _statsReadback[i]->SetName(L"Reproject_StatsReadback");
 
-        // Readback heaps can stay mapped, a slot is only read once the GPU is done with it
+                                                                                           
         void* mapped = nullptr;
         CD3DX12_RANGE readRange(0, StatsCount * sizeof(uint32_t));
         if (_statsReadback[i]->Map(0, &readRange, &mapped) != S_OK)
@@ -186,7 +186,7 @@ bool Reproject_Dx12::CreateCacheResources(uint32_t size, DXGI_FORMAT colorFormat
         _cacheGeo[i]->SetName(L"Reproject_CacheGeo");
     }
 
-    // Contents are undefined until the first update
+                                                    
     _cacheValid = false;
     return true;
 }
@@ -268,10 +268,10 @@ Reproject_Dx12::Reproject_Dx12(std::string InName, ID3D12Device* InDevice) : Sha
         sampler.AddressU = sampler.AddressV = sampler.AddressW = D3D12_TEXTURE_ADDRESS_MODE_CLAMP;
     }
 
-    // SRV: Hudless, PresentCopy, Depth, FakePresent, DepthMask, DepthMaskTemp,
-    //      PrevCacheColor, PrevCacheGeo, CacheColor, CacheGeo, Velocity
-    // UAV: Present, DepthMaskTemp, DepthMask, Latched, CacheColorOut, CacheGeoOut, Stats
-    // CBV: Params, LiveInput
+                                                                               
+                                                                        
+                                                                                         
+                             
     if (!SetupRootSignature(InDevice, 11, 7, 2, 0, 0, 2, samplers))
     {
         LOG_ERROR("Failed to setup root signature");
@@ -338,7 +338,7 @@ Reproject_Dx12::Reproject_Dx12(std::string InName, ID3D12Device* InDevice) : Sha
     if (!CreateStatsResources())
         return;
 
-    // Live mouse input, stays mapped for the whole lifetime so the input thread can write into it at any time
+                                                                                                              
     auto liveDesc = CD3DX12_RESOURCE_DESC::Buffer(D3D12_CONSTANT_BUFFER_DATA_PLACEMENT_ALIGNMENT);
     auto result =
         InDevice->CreateCommittedResource(&heapProps, D3D12_HEAP_FLAG_NONE, &liveDesc,
@@ -362,7 +362,7 @@ Reproject_Dx12::Reproject_Dx12(std::string InName, ID3D12Device* InDevice) : Sha
 
     std::memset(_liveInputMapped, 0, sizeof(ReprojectionLiveInput));
 
-    // Result of the latch pass, 3 rotation rows + used mouse delta
+                                                                   
     auto latchedDesc = CD3DX12_RESOURCE_DESC::Buffer(4 * sizeof(XMFLOAT4), D3D12_RESOURCE_FLAG_ALLOW_UNORDERED_ACCESS);
     auto defaultHeapProps = CD3DX12_HEAP_PROPERTIES(D3D12_HEAP_TYPE_DEFAULT);
     result = InDevice->CreateCommittedResource(&defaultHeapProps, D3D12_HEAP_FLAG_NONE, &latchedDesc,
@@ -381,8 +381,8 @@ Reproject_Dx12::Reproject_Dx12(std::string InName, ID3D12Device* InDevice) : Sha
     if (_init)
         InputCollection::getInstance().registerLiveSink(_liveInputMapped);
 
-    // TODO: make this owned or something, so that hooks stay in place if there are
-    // two instances of this shader and one gets destroyed
+                                                                                   
+                                                          
     RawInputHook::getInstance().start();
 }
 
@@ -403,7 +403,7 @@ bool Reproject_Dx12::Dispatch(ID3D12GraphicsCommandList* cmdList, ReprojectionPa
     FrameDescriptorHeap& currentHeap = _frameHeaps[_counter];
     auto& currentBuffer = _buffer[_counter];
 
-    // Recreated when the present size or format changes, kept in COPY_SOURCE between dispatches
+                                                                                                
     auto previousBuffer = currentBuffer;
     auto resourceFlags = D3D12_RESOURCE_FLAG_ALLOW_UNORDERED_ACCESS | D3D12_RESOURCE_FLAG_ALLOW_SIMULTANEOUS_ACCESS;
 
@@ -416,7 +416,7 @@ bool Reproject_Dx12::Dispatch(ID3D12GraphicsCommandList* cmdList, ReprojectionPa
     if (currentBuffer != previousBuffer)
         currentBuffer->SetName(L"Reproject_Buffer");
 
-    // Not every caller provides depth size
+                                           
     if (params.DepthWidth == 0 || params.DepthHeight == 0)
     {
         auto depthDesc = depth->GetDesc();
@@ -443,13 +443,13 @@ bool Reproject_Dx12::Dispatch(ID3D12GraphicsCommandList* cmdList, ReprojectionPa
         _loggedHudlessFormat = hudlessFormat;
     }
 
-    // R11G11B10 can't store negative values (scRGB) and loses precision every frame on the carried over texels,
-    // as they get premultiplied by a decaying confidence
+                                                                                                                
+                                                         
     constexpr auto cacheColorFormat = DXGI_FORMAT_R16G16B16A16_FLOAT;
 
     bool cacheReady = params.CacheEnabled && CreateCacheResources(params.CacheSize, cacheColorFormat);
 
-    // Keyed on the option, the third person bypass toggles too often to free on it
+                                                                                   
     if (!Config::Instance()->ReprojectionDirectionCache.value_or_default() && _cacheColor[0] != nullptr)
         ReleaseCacheResources();
     auto plan = PlanDispatch(params, cacheReady, velocity != nullptr);
@@ -459,7 +459,7 @@ bool Reproject_Dx12::Dispatch(ID3D12GraphicsCommandList* cmdList, ReprojectionPa
 
     cmdList->CopyResource(currentBuffer, realPresent);
 
-    // Make sure present is in D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE
+                                                                             
     if (fakePresent)
         ResourceBarrier(cmdList, fakePresent, fakePresentState, D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE);
     ResourceBarrier(cmdList, realPresent, D3D12_RESOURCE_STATE_COPY_SOURCE,
@@ -470,11 +470,11 @@ bool Reproject_Dx12::Dispatch(ID3D12GraphicsCommandList* cmdList, ReprojectionPa
         ResourceBarrier(cmdList, velocity, velocityState, D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE);
     ResourceBarrier(cmdList, currentBuffer, D3D12_RESOURCE_STATE_COPY_DEST, D3D12_RESOURCE_STATE_UNORDERED_ACCESS);
 
-    // Create views
+                   
     auto presentDesc = realPresent->GetDesc();
 
-    // Hudless is often a typeless version of the present format (Cyberpunk: R8G8B8A8_TYPELESS vs R8G8B8A8_UNORM),
-    // viewing it as present keeps the same encoding, anything else gets its own format as it can't be cast
+                                                                                                                  
+                                                                                                           
     auto hudlessViewFormat =
         CompareResourceFormats(presentDesc.Format, hudlessFormat) ? presentDesc.Format : hudlessFormat;
     CreateShaderResourceView(_device, hudless, currentHeap.GetSrvCPU(0), hudlessViewFormat);
@@ -510,7 +510,7 @@ bool Reproject_Dx12::Dispatch(ID3D12GraphicsCommandList* cmdList, ReprojectionPa
     statsUavDesc.Buffer.StructureByteStride = sizeof(uint32_t);
     _device->CreateUnorderedAccessView(_statsOutput, nullptr, &statsUavDesc, currentHeap.GetUavCPU(6));
 
-    // Cache views, null descriptors when there is no cache
+                                                           
     auto createCubeSrv = [&](ID3D12Resource* resource, DXGI_FORMAT format, D3D12_CPU_DESCRIPTOR_HANDLE handle)
     {
         D3D12_SHADER_RESOURCE_VIEW_DESC srvDesc {};
@@ -564,11 +564,11 @@ bool Reproject_Dx12::Dispatch(ID3D12GraphicsCommandList* cmdList, ReprojectionPa
     cmdList->SetComputeRootSignature(_rootSignature);
     cmdList->SetComputeRootDescriptorTable(0, currentHeap.GetTableGPUStart());
 
-    // Depth mask prepass
+                         
     UINT maskDispatchWidth = (params.DepthWidth + InNumThreadsX - 1) / InNumThreadsX;
     UINT maskDispatchHeight = (params.DepthHeight + InNumThreadsY - 1) / InNumThreadsY;
 
-    // Writes straight to _depthMask when CutoffExpandPx == 0
+                                                             
     cmdList->SetPipelineState(_maskPipelineH);
     cmdList->Dispatch(maskDispatchWidth, maskDispatchHeight, 1);
 
@@ -587,7 +587,7 @@ bool Reproject_Dx12::Dispatch(ID3D12GraphicsCommandList* cmdList, ReprojectionPa
     ResourceBarrier(cmdList, _depthMask, D3D12_RESOURCE_STATE_UNORDERED_ACCESS,
                     D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE);
 
-    // Motion vector statistics, a single group
+                                               
     if (plan.statsUpdate)
     {
         cmdList->SetPipelineState(_statsPipeline);
@@ -598,7 +598,7 @@ bool Reproject_Dx12::Dispatch(ID3D12GraphicsCommandList* cmdList, ReprojectionPa
         ResourceBarrier(cmdList, _statsOutput, D3D12_RESOURCE_STATE_COPY_SOURCE, D3D12_RESOURCE_STATE_UNORDERED_ACCESS);
     }
 
-    // Direction cache update, once per rendered frame
+                                                      
     if (plan.cacheUpdate)
     {
         ResourceBarrier(cmdList, _cacheColor[plan.newestCache], D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE,
@@ -619,7 +619,7 @@ bool Reproject_Dx12::Dispatch(ID3D12GraphicsCommandList* cmdList, ReprojectionPa
 
     PlanRecorded(plan);
 
-    // Late latch, as close as possible to the reprojection itself
+                                                                  
     cmdList->SetPipelineState(_latchPipeline);
     cmdList->Dispatch(1, 1, 1);
 
@@ -662,7 +662,7 @@ bool Reproject_Dx12::Dispatch(IDXGISwapChain3* sc, ID3D12GraphicsCommandList* cm
         return false;
     }
 
-    // Get SwapChain Buffer
+                           
     ComPtr<ID3D12Resource> scBuffer;
     auto scIndex = sc->GetCurrentBackBufferIndex();
     if (auto result = sc->GetBuffer(scIndex, IID_PPV_ARGS(&scBuffer)); result != S_OK)
@@ -678,7 +678,7 @@ bool Reproject_Dx12::Dispatch(IDXGISwapChain3* sc, ID3D12GraphicsCommandList* cm
 
     if (result)
     {
-        // Already in D3D12_RESOURCE_STATE_COPY_SOURCE
+                                                      
         auto currentBuffer = GetCurrentBuffer();
 
         ResourceBarrier(cmdList, present, presentState, D3D12_RESOURCE_STATE_COPY_DEST);
@@ -695,7 +695,7 @@ ID3D12Resource* Reproject_Dx12::GetCurrentBuffer() { return _buffer[_counter]; }
 
 Reproject_Dx12::~Reproject_Dx12()
 {
-    // Always stop the input thread from writing into the mapped memory
+                                                                       
     InputCollection::getInstance().unregisterLiveSink(_liveInputMapped);
 
     if (State::Instance().isShuttingDown)

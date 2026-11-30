@@ -4,12 +4,12 @@
 #include "precompile/dt_int_Shader_Vk.h"
 #include <Config.h>
 
-// Helper function to determine if format is integer or float
+                                                             
 static bool IsIntegerFormat(VkFormat format)
 {
     switch (format)
     {
-    // Integer formats
+                      
     case VK_FORMAT_R8_UINT:
     case VK_FORMAT_R8_SINT:
     case VK_FORMAT_R8G8_UINT:
@@ -54,7 +54,7 @@ static bool IsIntegerFormat(VkFormat format)
     case VK_FORMAT_A2B10G10R10_SINT_PACK32:
         return true;
 
-    // Float and depth formats
+                              
     default:
         return false;
     }
@@ -72,18 +72,18 @@ DepthTransfer_Vk::DepthTransfer_Vk(std::string InName, VkDevice InDevice, VkPhys
 
     LOG_DEBUG("{0} start!", _name);
 
-    // Setup Layouts
+                    
     std::vector<VkDescriptorSetLayoutBinding> bindings = { CreateBinding(0, VK_DESCRIPTOR_TYPE_SAMPLED_IMAGE),
                                                            CreateBinding(1, VK_DESCRIPTOR_TYPE_STORAGE_IMAGE) };
     CreateLayouts(bindings);
 
-    // Setup Descriptor Pools & Sets
+                                    
     std::vector<VkDescriptorPoolSize> poolSizes = { { VK_DESCRIPTOR_TYPE_SAMPLED_IMAGE, _maxFramesInFlight },
                                                     { VK_DESCRIPTOR_TYPE_STORAGE_IMAGE, _maxFramesInFlight } };
     CreateDescriptorPool(poolSizes, _maxFramesInFlight);
     CreateDescriptorSets(_descriptorSetLayout, _descriptorPool, _descriptorSets);
 
-    // Load precompiled shader based on format
+                                              
     std::vector<char> shaderCode;
     _isInteger = IsIntegerFormat(InFormat);
     if (_isInteger)
@@ -134,11 +134,11 @@ bool DepthTransfer_Vk::Dispatch(VkDevice InDevice, VkCommandBuffer InCmdList, Vk
     if (!InitializeViews(InResourceView, OutResourceView))
         return false;
 
-    // Advance frame index
+                          
     _currentSetIndex = (_currentSetIndex + 1) % _maxFramesInFlight;
     VkDescriptorSet currentSet = _descriptorSets[_currentSetIndex];
 
-    // Build Descriptor Writes
+                              
     VkDescriptorImageInfo sourceInfo { VK_NULL_HANDLE, InResourceView, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL };
     VkDescriptorImageInfo destInfo { VK_NULL_HANDLE, OutResourceView, VK_IMAGE_LAYOUT_GENERAL };
 
@@ -152,7 +152,7 @@ bool DepthTransfer_Vk::Dispatch(VkDevice InDevice, VkCommandBuffer InCmdList, Vk
     vkCmdBindPipeline(InCmdList, VK_PIPELINE_BIND_POINT_COMPUTE, _pipeline);
     vkCmdBindDescriptorSets(InCmdList, VK_PIPELINE_BIND_POINT_COMPUTE, _pipelineLayout, 0, 1, &currentSet, 0, nullptr);
 
-    // Dispatch
+               
     uint32_t dispatchWidth = (OutExtent.width + InNumThreadsX - 1) / InNumThreadsX;
     uint32_t dispatchHeight = (OutExtent.height + InNumThreadsY - 1) / InNumThreadsY;
     vkCmdDispatch(InCmdList, dispatchWidth, dispatchHeight, 1);

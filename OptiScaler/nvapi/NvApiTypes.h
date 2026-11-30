@@ -10,7 +10,7 @@
 
 typedef void*(__stdcall* PFN_NvApi_QueryInterface)(unsigned int InterfaceId);
 
-// Separate to break up a circular dependency
+                                             
 class NvApiTypes
 {
     std::unordered_map<std::string, unsigned int> lookupTable;

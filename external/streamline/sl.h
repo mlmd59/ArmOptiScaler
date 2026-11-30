@@ -35,7 +35,7 @@
 #include "sl_core_types.h"
 
 #define SL_FUN_DECL(name) PFun_##name* name{}
-//! IMPORTANT: Macros which use `slGetFeatureFunction` can only be used AFTER device is set by calling either slSetD3DDevice or slSetVulkanInfo.
+                                                                                                                                                
 #define SL_FEATURE_FUN_IMPORT(feature, func) slGetFeatureFunction(feature, #func, (void*&) ##func)
 #define SL_FEATURE_FUN_IMPORT_STATIC(feature, func)                             \
 static PFun_##func* s_ ##func{};                                                \

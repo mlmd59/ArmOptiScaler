@@ -1,6 +1,6 @@
 #define A_GPU 1
 #define A_HLSL 1
-//#define A_HALF
+                
 #define FSR_RCAS_F
 
 #include "ffx_a.h"
@@ -38,7 +38,7 @@ void Sharpen(int2 pos)
 [numthreads(64, 1, 1)]
 void main(uint3 LocalThreadId : SV_GroupThreadID, uint3 WorkGroupId : SV_GroupID, uint3 Dtid : SV_DispatchThreadID)
 {
-	// Do remapping of local xy in workgroup for a more PS-like swizzle pattern.
+	                                                                            
 	AU2 gxy = ARmp8x8(LocalThreadId.x) + AU2(WorkGroupId.x << 4u, WorkGroupId.y << 4u);
 	AU2 groupCentre = AU2((WorkGroupId.x << 4u) + 8u, (WorkGroupId.y << 4u) + 8u);
 	AU2 dc = ProjCentre - groupCentre;
@@ -46,7 +46,7 @@ void main(uint3 LocalThreadId : SV_GroupThreadID, uint3 WorkGroupId : SV_GroupID
     
     if (dot(dc, dc) <= SquaredRadius)
     {
-		// only do RCAS for workgroups inside the given radius
+		                                                      
         Sharpen(pos);
         pos.x += 8u;
         Sharpen(pos);

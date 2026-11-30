@@ -1,20 +1,20 @@
-// Auto exposure from the log average luminance of the renderSize part of color, same as FSR2.
-// FSR3 clamps the log luma instead of the luma, which makes every pixel darker than 1 count as 1
-// and caps the exposure way too low for typical pre-exposed input.
+                                                                                              
+                                                                                                 
+                                                                   
 
 cbuffer Params : register(b0)
 {
     uint2 RenderSize;
     uint GroupCountX;
     uint GroupCount;
-    float DeltaTime; // seconds
+    float DeltaTime;           
     uint Reset;
     uint PassIndex;
     float PreExposure;
 };
 
 Texture2D<float4> Color : register(t0);
-// [0] smoothed log luma carried between frames, [1..] per group log luma sums
+                                                                              
 RWStructuredBuffer<float> Data : register(u0);
 RWTexture2D<float> Exposure : register(u1);
 
@@ -28,7 +28,7 @@ groupshared float Shared[THREADS];
 
 float LogLuma(uint2 pos)
 {
-    // Exposure is applied after FSR removes pre-exposure, so it has to be measured without it too
+                                                                                                  
     const float3 rgb = max(0.0f, Color.Load(int3(pos, 0)).rgb) / PreExposure;
     const float luma = min(dot(rgb, float3(0.2126f, 0.7152f, 0.0722f)), Fp16Max);
     return log(max(Epsilon, luma));
@@ -55,7 +55,7 @@ float ComputeAutoExposureFromLavg(float Lavg)
 {
     Lavg = exp(Lavg);
 
-    const float S = 100.0f; // ISO arithmetic speed
+    const float S = 100.0f;                        
     const float K = 12.5f;
     const float ExposureISO100 = log2((Lavg * S) / K);
 

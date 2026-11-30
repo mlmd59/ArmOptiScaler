@@ -34,8 +34,8 @@
 
 #pragma intrinsic(_ReturnAddress)
 
-// Used RenderDoc's wrapped object as referance
-// https://github.com/baldurk/renderdoc/blob/v1.x/renderdoc/driver/dxgi/dxgi_wrapped.cpp
+                                               
+                                                                                        
 
 static int scCount = 0;
 static UINT64 _frameCounter = 0;
@@ -47,36 +47,56 @@ const GUID IID_IUnwrappedDXGISwapChain = {
     0xe8a33b4a, 0x1405, 0x424c, { 0xae, 0x88, 0xd, 0x3e, 0x9d, 0x46, 0xc9, 0x14 }
 };
 
-// Object is the swapchain's command queue, resizes are rare so the fence is made on its device each time
+static ID3D12Fence* resizeFence = nullptr;
+static UINT64 resizeFenceValue = 0;
+static HANDLE resizeFenceEvent = nullptr;
+
 static void WaitForGPUIdle(IUnknown* object)
 {
-    if (object == nullptr)
+    if (State::Instance().currentD3D12Device == nullptr || object == nullptr)
         return;
 
-    ComPtr<ID3D12CommandQueue> queue;
-    ComPtr<ID3D12Device> device;
-    ComPtr<ID3D12Fence> fence;
+    ID3D12CommandQueue* queue = nullptr;
 
-    if (object->QueryInterface(IID_PPV_ARGS(&queue)) != S_OK || queue->GetDevice(IID_PPV_ARGS(&device)) != S_OK ||
-        device->CreateFence(0, D3D12_FENCE_FLAG_NONE, IID_PPV_ARGS(&fence)) != S_OK ||
-        queue->Signal(fence.Get(), 1) != S_OK || fence->GetCompletedValue() >= 1)
+    if (object->QueryInterface(IID_PPV_ARGS(&queue)) == S_OK)
     {
-        return;
+        LOG_DEBUG("Command queue obtained for GPU idle wait");
+        queue->Release();
     }
 
-    HANDLE event = CreateEvent(nullptr, FALSE, FALSE, nullptr);
-
-    if (event != nullptr && fence->SetEventOnCompletion(1, event) == S_OK)
+    if (queue != nullptr && resizeFence != nullptr && resizeFenceEvent != nullptr)
     {
+        if (State::Instance().currentD3D12Device != nullptr)
+        {
+            if (resizeFence != nullptr)
+            {
+                resizeFence->Release();
+                resizeFence = nullptr;
+            }
+
+            if (resizeFenceEvent != nullptr)
+            {
+                CloseHandle(resizeFenceEvent);
+                resizeFenceEvent = nullptr;
+            }
+
+            State::Instance().currentD3D12Device->CreateFence(0, D3D12_FENCE_FLAG_NONE, IID_PPV_ARGS(&resizeFence));
+            resizeFenceEvent = CreateEvent(nullptr, FALSE, FALSE, nullptr);
+        }
+
         LOG_DEBUG("Waiting for GPU to finish before resizing buffers");
 
-        // Max 5 sec
-        auto waitResult = WaitForSingleObject(event, 5000);
-        LOG_DEBUG("WaitForSingleObject result: {:X}", waitResult);
-    }
+        resizeFenceValue++;
+        queue->Signal(resizeFence, resizeFenceValue);
 
-    if (event != nullptr)
-        CloseHandle(event);
+        if (resizeFence->GetCompletedValue() < resizeFenceValue)
+        {
+            resizeFence->SetEventOnCompletion(resizeFenceValue, resizeFenceEvent);
+                        
+            auto waitResult = WaitForSingleObject(resizeFenceEvent, 5000);
+            LOG_DEBUG("WaitForSingleObject result: {:X}", waitResult);
+        }
+    }
 }
 
 #ifdef DXGI_DEBUG_ENABLED
@@ -133,7 +153,7 @@ static HRESULT LocalPresent(IDXGISwapChain* pSwapChain, UINT SyncInterval, UINT 
 
     LOG_DEBUG("Calling original present");
 
-    // swapchain present
+                        
     if (pPresentParameters == nullptr)
         presentResult = pSwapChain->Present(SyncInterval, Flags);
     else
@@ -301,7 +321,7 @@ ULONG STDMETHODCALLTYPE ReprojectionDXGISwapChain::Release()
     return ret;
 }
 
-//
+  
 HRESULT STDMETHODCALLTYPE ReprojectionDXGISwapChain::SetPrivateData(REFGUID Name, UINT DataSize, const void* pData)
 {
     return _real->SetPrivateData(Name, DataSize, pData);
@@ -322,13 +342,13 @@ HRESULT STDMETHODCALLTYPE ReprojectionDXGISwapChain::GetParent(REFIID riid, void
     return _real->GetParent(riid, ppParent);
 }
 
-//
+  
 HRESULT STDMETHODCALLTYPE ReprojectionDXGISwapChain::GetDevice(REFIID riid, void** ppDevice)
 {
     return _real->GetDevice(riid, ppDevice);
 }
 
-//
+  
 HRESULT STDMETHODCALLTYPE ReprojectionDXGISwapChain::Present(UINT SyncInterval, UINT Flags)
 {
     if (_real == nullptr)
@@ -409,7 +429,7 @@ HRESULT STDMETHODCALLTYPE ReprojectionDXGISwapChain::GetLastPresentCount(UINT* p
     return _real->GetLastPresentCount(pLastPresentCount);
 }
 
-//
+  
 HRESULT STDMETHODCALLTYPE ReprojectionDXGISwapChain::GetDesc1(DXGI_SWAP_CHAIN_DESC1* pDesc)
 {
     return _real1->GetDesc1(pDesc);
@@ -477,7 +497,7 @@ HRESULT STDMETHODCALLTYPE ReprojectionDXGISwapChain::GetRotation(DXGI_MODE_ROTAT
     return _real1->GetRotation(pRotation);
 }
 
-//
+  
 HRESULT STDMETHODCALLTYPE ReprojectionDXGISwapChain::SetSourceSize(UINT Width, UINT Height)
 {
     return _real2->SetSourceSize(Width, Height);
@@ -516,7 +536,7 @@ HRESULT STDMETHODCALLTYPE ReprojectionDXGISwapChain::GetMatrixTransform(DXGI_MAT
 UINT STDMETHODCALLTYPE ReprojectionDXGISwapChain::GetCurrentBackBufferIndex(void)
 {
     auto index = _real3->GetCurrentBackBufferIndex();
-    // LOG_TRACE("index: {}", index);
+                                     
     return index;
 }
 
@@ -539,15 +559,14 @@ HRESULT STDMETHODCALLTYPE ReprojectionDXGISwapChain::ResizeBuffers1(UINT BufferC
     WaitForGPUIdle(_device);
 
     _lastFlags = SwapChainFlags;
-    auto result =
-        _real3->ResizeBuffers1(BufferCount, Width, Height, Format, SwapChainFlags, pCreationNodeMask, ppPresentQueue);
+    auto result = _real3->ResizeBuffers(BufferCount, Width, Height, Format, SwapChainFlags);
 
     LOG_DEBUG("result: {0:X}", (UINT) result);
 
     return result;
 }
 
-//
+  
 HRESULT STDMETHODCALLTYPE ReprojectionDXGISwapChain::SetHDRMetaData(DXGI_HDR_METADATA_TYPE Type, UINT Size,
                                                                     void* pMetaData)
 {

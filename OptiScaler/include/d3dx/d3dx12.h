@@ -42,17 +42,17 @@ struct CD3DX12_DEFAULT
 };
 extern const DECLSPEC_SELECTANY CD3DX12_DEFAULT D3D12_DEFAULT;
 
-//------------------------------------------------------------------------------------------------
+                                                                                                  
 inline bool operator==(const D3D12_VIEWPORT& l, const D3D12_VIEWPORT& r)
 {
     return l.TopLeftX == r.TopLeftX && l.TopLeftY == r.TopLeftY && l.Width == r.Width && l.Height == r.Height &&
            l.MinDepth == r.MinDepth && l.MaxDepth == r.MaxDepth;
 }
 
-//------------------------------------------------------------------------------------------------
+                                                                                                  
 inline bool operator!=(const D3D12_VIEWPORT& l, const D3D12_VIEWPORT& r) { return !(l == r); }
 
-//------------------------------------------------------------------------------------------------
+                                                                                                  
 struct CD3DX12_RECT : public D3D12_RECT
 {
     CD3DX12_RECT() = default;
@@ -66,7 +66,7 @@ struct CD3DX12_RECT : public D3D12_RECT
     }
 };
 
-//------------------------------------------------------------------------------------------------
+                                                                                                  
 struct CD3DX12_VIEWPORT : public D3D12_VIEWPORT
 {
     CD3DX12_VIEWPORT() = default;
@@ -117,7 +117,7 @@ struct CD3DX12_VIEWPORT : public D3D12_VIEWPORT
     }
 };
 
-//------------------------------------------------------------------------------------------------
+                                                                                                  
 struct CD3DX12_BOX : public D3D12_BOX
 {
     CD3DX12_BOX() = default;
@@ -157,7 +157,7 @@ inline bool operator==(const D3D12_BOX& l, const D3D12_BOX& r)
 }
 inline bool operator!=(const D3D12_BOX& l, const D3D12_BOX& r) { return !(l == r); }
 
-//------------------------------------------------------------------------------------------------
+                                                                                                  
 struct CD3DX12_DEPTH_STENCIL_DESC : public D3D12_DEPTH_STENCIL_DESC
 {
     CD3DX12_DEPTH_STENCIL_DESC() = default;
@@ -200,7 +200,7 @@ struct CD3DX12_DEPTH_STENCIL_DESC : public D3D12_DEPTH_STENCIL_DESC
     }
 };
 
-//------------------------------------------------------------------------------------------------
+                                                                                                  
 struct CD3DX12_DEPTH_STENCIL_DESC1 : public D3D12_DEPTH_STENCIL_DESC1
 {
     CD3DX12_DEPTH_STENCIL_DESC1() = default;
@@ -282,7 +282,7 @@ struct CD3DX12_DEPTH_STENCIL_DESC1 : public D3D12_DEPTH_STENCIL_DESC1
     }
 };
 
-//------------------------------------------------------------------------------------------------
+                                                                                                  
 struct CD3DX12_BLEND_DESC : public D3D12_BLEND_DESC
 {
     CD3DX12_BLEND_DESC() = default;
@@ -308,7 +308,7 @@ struct CD3DX12_BLEND_DESC : public D3D12_BLEND_DESC
     }
 };
 
-//------------------------------------------------------------------------------------------------
+                                                                                                  
 struct CD3DX12_RASTERIZER_DESC : public D3D12_RASTERIZER_DESC
 {
     CD3DX12_RASTERIZER_DESC() = default;
@@ -346,7 +346,7 @@ struct CD3DX12_RASTERIZER_DESC : public D3D12_RASTERIZER_DESC
     }
 };
 
-//------------------------------------------------------------------------------------------------
+                                                                                                  
 struct CD3DX12_RESOURCE_ALLOCATION_INFO : public D3D12_RESOURCE_ALLOCATION_INFO
 {
     CD3DX12_RESOURCE_ALLOCATION_INFO() = default;
@@ -361,7 +361,7 @@ struct CD3DX12_RESOURCE_ALLOCATION_INFO : public D3D12_RESOURCE_ALLOCATION_INFO
     }
 };
 
-//------------------------------------------------------------------------------------------------
+                                                                                                  
 struct CD3DX12_HEAP_PROPERTIES : public D3D12_HEAP_PROPERTIES
 {
     CD3DX12_HEAP_PROPERTIES() = default;
@@ -398,7 +398,7 @@ inline bool operator==(const D3D12_HEAP_PROPERTIES& l, const D3D12_HEAP_PROPERTI
 }
 inline bool operator!=(const D3D12_HEAP_PROPERTIES& l, const D3D12_HEAP_PROPERTIES& r) { return !(l == r); }
 
-//------------------------------------------------------------------------------------------------
+                                                                                                  
 struct CD3DX12_HEAP_DESC : public D3D12_HEAP_DESC
 {
     CD3DX12_HEAP_DESC() = default;
@@ -460,7 +460,7 @@ inline bool operator==(const D3D12_HEAP_DESC& l, const D3D12_HEAP_DESC& r)
 }
 inline bool operator!=(const D3D12_HEAP_DESC& l, const D3D12_HEAP_DESC& r) { return !(l == r); }
 
-//------------------------------------------------------------------------------------------------
+                                                                                                  
 struct CD3DX12_CLEAR_VALUE : public D3D12_CLEAR_VALUE
 {
     CD3DX12_CLEAR_VALUE() = default;
@@ -473,13 +473,13 @@ struct CD3DX12_CLEAR_VALUE : public D3D12_CLEAR_VALUE
     CD3DX12_CLEAR_VALUE(DXGI_FORMAT format, FLOAT depth, UINT8 stencil)
     {
         Format = format;
-        /* Use memcpy to preserve NAN values */
+                                               
         memcpy(&DepthStencil.Depth, &depth, sizeof(depth));
         DepthStencil.Stencil = stencil;
     }
 };
 
-//------------------------------------------------------------------------------------------------
+                                                                                                  
 struct CD3DX12_RANGE : public D3D12_RANGE
 {
     CD3DX12_RANGE() = default;
@@ -491,7 +491,7 @@ struct CD3DX12_RANGE : public D3D12_RANGE
     }
 };
 
-//------------------------------------------------------------------------------------------------
+                                                                                                  
 struct CD3DX12_RANGE_UINT64 : public D3D12_RANGE_UINT64
 {
     CD3DX12_RANGE_UINT64() = default;
@@ -503,7 +503,7 @@ struct CD3DX12_RANGE_UINT64 : public D3D12_RANGE_UINT64
     }
 };
 
-//------------------------------------------------------------------------------------------------
+                                                                                                  
 struct CD3DX12_SUBRESOURCE_RANGE_UINT64 : public D3D12_SUBRESOURCE_RANGE_UINT64
 {
     CD3DX12_SUBRESOURCE_RANGE_UINT64() = default;
@@ -524,7 +524,7 @@ struct CD3DX12_SUBRESOURCE_RANGE_UINT64 : public D3D12_SUBRESOURCE_RANGE_UINT64
     }
 };
 
-//------------------------------------------------------------------------------------------------
+                                                                                                  
 struct CD3DX12_SHADER_BYTECODE : public D3D12_SHADER_BYTECODE
 {
     CD3DX12_SHADER_BYTECODE() = default;
@@ -541,7 +541,7 @@ struct CD3DX12_SHADER_BYTECODE : public D3D12_SHADER_BYTECODE
     }
 };
 
-//------------------------------------------------------------------------------------------------
+                                                                                                  
 struct CD3DX12_TILED_RESOURCE_COORDINATE : public D3D12_TILED_RESOURCE_COORDINATE
 {
     CD3DX12_TILED_RESOURCE_COORDINATE() = default;
@@ -558,7 +558,7 @@ struct CD3DX12_TILED_RESOURCE_COORDINATE : public D3D12_TILED_RESOURCE_COORDINAT
     }
 };
 
-//------------------------------------------------------------------------------------------------
+                                                                                                  
 struct CD3DX12_TILE_REGION_SIZE : public D3D12_TILE_REGION_SIZE
 {
     CD3DX12_TILE_REGION_SIZE() = default;
@@ -573,7 +573,7 @@ struct CD3DX12_TILE_REGION_SIZE : public D3D12_TILE_REGION_SIZE
     }
 };
 
-//------------------------------------------------------------------------------------------------
+                                                                                                  
 struct CD3DX12_SUBRESOURCE_TILING : public D3D12_SUBRESOURCE_TILING
 {
     CD3DX12_SUBRESOURCE_TILING() = default;
@@ -588,7 +588,7 @@ struct CD3DX12_SUBRESOURCE_TILING : public D3D12_SUBRESOURCE_TILING
     }
 };
 
-//------------------------------------------------------------------------------------------------
+                                                                                                  
 struct CD3DX12_TILE_SHAPE : public D3D12_TILE_SHAPE
 {
     CD3DX12_TILE_SHAPE() = default;
@@ -601,7 +601,7 @@ struct CD3DX12_TILE_SHAPE : public D3D12_TILE_SHAPE
     }
 };
 
-//------------------------------------------------------------------------------------------------
+                                                                                                  
 struct CD3DX12_RESOURCE_BARRIER : public D3D12_RESOURCE_BARRIER
 {
     CD3DX12_RESOURCE_BARRIER() = default;
@@ -641,7 +641,7 @@ struct CD3DX12_RESOURCE_BARRIER : public D3D12_RESOURCE_BARRIER
     }
 };
 
-//------------------------------------------------------------------------------------------------
+                                                                                                  
 struct CD3DX12_PACKED_MIP_INFO : public D3D12_PACKED_MIP_INFO
 {
     CD3DX12_PACKED_MIP_INFO() = default;
@@ -656,7 +656,7 @@ struct CD3DX12_PACKED_MIP_INFO : public D3D12_PACKED_MIP_INFO
     }
 };
 
-//------------------------------------------------------------------------------------------------
+                                                                                                  
 struct CD3DX12_SUBRESOURCE_FOOTPRINT : public D3D12_SUBRESOURCE_FOOTPRINT
 {
     CD3DX12_SUBRESOURCE_FOOTPRINT() = default;
@@ -679,7 +679,7 @@ struct CD3DX12_SUBRESOURCE_FOOTPRINT : public D3D12_SUBRESOURCE_FOOTPRINT
     }
 };
 
-//------------------------------------------------------------------------------------------------
+                                                                                                  
 struct CD3DX12_TEXTURE_COPY_LOCATION : public D3D12_TEXTURE_COPY_LOCATION
 {
     CD3DX12_TEXTURE_COPY_LOCATION() = default;
@@ -704,7 +704,7 @@ struct CD3DX12_TEXTURE_COPY_LOCATION : public D3D12_TEXTURE_COPY_LOCATION
     }
 };
 
-//------------------------------------------------------------------------------------------------
+                                                                                                  
 struct CD3DX12_DESCRIPTOR_RANGE : public D3D12_DESCRIPTOR_RANGE
 {
     CD3DX12_DESCRIPTOR_RANGE() = default;
@@ -735,7 +735,7 @@ struct CD3DX12_DESCRIPTOR_RANGE : public D3D12_DESCRIPTOR_RANGE
     }
 };
 
-//------------------------------------------------------------------------------------------------
+                                                                                                  
 struct CD3DX12_ROOT_DESCRIPTOR_TABLE : public D3D12_ROOT_DESCRIPTOR_TABLE
 {
     CD3DX12_ROOT_DESCRIPTOR_TABLE() = default;
@@ -760,7 +760,7 @@ struct CD3DX12_ROOT_DESCRIPTOR_TABLE : public D3D12_ROOT_DESCRIPTOR_TABLE
     }
 };
 
-//------------------------------------------------------------------------------------------------
+                                                                                                  
 struct CD3DX12_ROOT_CONSTANTS : public D3D12_ROOT_CONSTANTS
 {
     CD3DX12_ROOT_CONSTANTS() = default;
@@ -784,7 +784,7 @@ struct CD3DX12_ROOT_CONSTANTS : public D3D12_ROOT_CONSTANTS
     }
 };
 
-//------------------------------------------------------------------------------------------------
+                                                                                                  
 struct CD3DX12_ROOT_DESCRIPTOR : public D3D12_ROOT_DESCRIPTOR
 {
     CD3DX12_ROOT_DESCRIPTOR() = default;
@@ -800,7 +800,7 @@ struct CD3DX12_ROOT_DESCRIPTOR : public D3D12_ROOT_DESCRIPTOR
     }
 };
 
-//------------------------------------------------------------------------------------------------
+                                                                                                  
 struct CD3DX12_ROOT_PARAMETER : public D3D12_ROOT_PARAMETER
 {
     CD3DX12_ROOT_PARAMETER() = default;
@@ -884,7 +884,7 @@ struct CD3DX12_ROOT_PARAMETER : public D3D12_ROOT_PARAMETER
     }
 };
 
-//------------------------------------------------------------------------------------------------
+                                                                                                  
 struct CD3DX12_STATIC_SAMPLER_DESC : public D3D12_STATIC_SAMPLER_DESC
 {
     CD3DX12_STATIC_SAMPLER_DESC() = default;
@@ -944,7 +944,7 @@ struct CD3DX12_STATIC_SAMPLER_DESC : public D3D12_STATIC_SAMPLER_DESC
     }
 };
 
-//------------------------------------------------------------------------------------------------
+                                                                                                  
 struct CD3DX12_ROOT_SIGNATURE_DESC : public D3D12_ROOT_SIGNATURE_DESC
 {
     CD3DX12_ROOT_SIGNATURE_DESC() = default;
@@ -982,7 +982,7 @@ struct CD3DX12_ROOT_SIGNATURE_DESC : public D3D12_ROOT_SIGNATURE_DESC
     }
 };
 
-//------------------------------------------------------------------------------------------------
+                                                                                                  
 struct CD3DX12_DESCRIPTOR_RANGE1 : public D3D12_DESCRIPTOR_RANGE1
 {
     CD3DX12_DESCRIPTOR_RANGE1() = default;
@@ -1017,7 +1017,7 @@ struct CD3DX12_DESCRIPTOR_RANGE1 : public D3D12_DESCRIPTOR_RANGE1
     }
 };
 
-//------------------------------------------------------------------------------------------------
+                                                                                                  
 struct CD3DX12_ROOT_DESCRIPTOR_TABLE1 : public D3D12_ROOT_DESCRIPTOR_TABLE1
 {
     CD3DX12_ROOT_DESCRIPTOR_TABLE1() = default;
@@ -1042,7 +1042,7 @@ struct CD3DX12_ROOT_DESCRIPTOR_TABLE1 : public D3D12_ROOT_DESCRIPTOR_TABLE1
     }
 };
 
-//------------------------------------------------------------------------------------------------
+                                                                                                  
 struct CD3DX12_ROOT_DESCRIPTOR1 : public D3D12_ROOT_DESCRIPTOR1
 {
     CD3DX12_ROOT_DESCRIPTOR1() = default;
@@ -1068,7 +1068,7 @@ struct CD3DX12_ROOT_DESCRIPTOR1 : public D3D12_ROOT_DESCRIPTOR1
     }
 };
 
-//------------------------------------------------------------------------------------------------
+                                                                                                  
 struct CD3DX12_ROOT_PARAMETER1 : public D3D12_ROOT_PARAMETER1
 {
     CD3DX12_ROOT_PARAMETER1() = default;
@@ -1158,7 +1158,7 @@ struct CD3DX12_ROOT_PARAMETER1 : public D3D12_ROOT_PARAMETER1
     }
 };
 
-//------------------------------------------------------------------------------------------------
+                                                                                                  
 struct CD3DX12_VERSIONED_ROOT_SIGNATURE_DESC : public D3D12_VERSIONED_ROOT_SIGNATURE_DESC
 {
     CD3DX12_VERSIONED_ROOT_SIGNATURE_DESC() = default;
@@ -1244,7 +1244,7 @@ struct CD3DX12_VERSIONED_ROOT_SIGNATURE_DESC : public D3D12_VERSIONED_ROOT_SIGNA
     }
 };
 
-//------------------------------------------------------------------------------------------------
+                                                                                                  
 struct CD3DX12_CPU_DESCRIPTOR_HANDLE : public D3D12_CPU_DESCRIPTOR_HANDLE
 {
     CD3DX12_CPU_DESCRIPTOR_HANDLE() = default;
@@ -1302,7 +1302,7 @@ struct CD3DX12_CPU_DESCRIPTOR_HANDLE : public D3D12_CPU_DESCRIPTOR_HANDLE
     }
 };
 
-//------------------------------------------------------------------------------------------------
+                                                                                                  
 struct CD3DX12_GPU_DESCRIPTOR_HANDLE : public D3D12_GPU_DESCRIPTOR_HANDLE
 {
     CD3DX12_GPU_DESCRIPTOR_HANDLE() = default;
@@ -1360,13 +1360,13 @@ struct CD3DX12_GPU_DESCRIPTOR_HANDLE : public D3D12_GPU_DESCRIPTOR_HANDLE
     }
 };
 
-//------------------------------------------------------------------------------------------------
+                                                                                                  
 inline UINT D3D12CalcSubresource(UINT MipSlice, UINT ArraySlice, UINT PlaneSlice, UINT MipLevels, UINT ArraySize)
 {
     return MipSlice + ArraySlice * MipLevels + PlaneSlice * MipLevels * ArraySize;
 }
 
-//------------------------------------------------------------------------------------------------
+                                                                                                  
 template <typename T, typename U, typename V>
 inline void D3D12DecomposeSubresource(UINT Subresource, UINT MipLevels, UINT ArraySize, _Out_ T& MipSlice,
                                       _Out_ U& ArraySlice, _Out_ V& PlaneSlice)
@@ -1376,7 +1376,7 @@ inline void D3D12DecomposeSubresource(UINT Subresource, UINT MipLevels, UINT Arr
     PlaneSlice = static_cast<V>(Subresource / (MipLevels * ArraySize));
 }
 
-//------------------------------------------------------------------------------------------------
+                                                                                                  
 inline UINT8 D3D12GetFormatPlaneCount(_In_ ID3D12Device* pDevice, DXGI_FORMAT Format)
 {
     D3D12_FEATURE_DATA_FORMAT_INFO formatInfo = { Format, 0 };
@@ -1387,7 +1387,7 @@ inline UINT8 D3D12GetFormatPlaneCount(_In_ ID3D12Device* pDevice, DXGI_FORMAT Fo
     return formatInfo.PlaneCount;
 }
 
-//------------------------------------------------------------------------------------------------
+                                                                                                  
 struct CD3DX12_RESOURCE_DESC : public D3D12_RESOURCE_DESC
 {
     CD3DX12_RESOURCE_DESC() = default;
@@ -1465,7 +1465,7 @@ inline bool operator==(const D3D12_RESOURCE_DESC& l, const D3D12_RESOURCE_DESC& 
 }
 inline bool operator!=(const D3D12_RESOURCE_DESC& l, const D3D12_RESOURCE_DESC& r) { return !(l == r); }
 
-//------------------------------------------------------------------------------------------------
+                                                                                                  
 struct CD3DX12_VIEW_INSTANCING_DESC : public D3D12_VIEW_INSTANCING_DESC
 {
     CD3DX12_VIEW_INSTANCING_DESC() = default;
@@ -1486,8 +1486,8 @@ struct CD3DX12_VIEW_INSTANCING_DESC : public D3D12_VIEW_INSTANCING_DESC
     }
 };
 
-//------------------------------------------------------------------------------------------------
-// Row-by-row memcpy
+                                                                                                  
+                    
 inline void MemcpySubresource(_In_ const D3D12_MEMCPY_DEST* pDest, _In_ const D3D12_SUBRESOURCE_DATA* pSrc,
                               SIZE_T RowSizeInBytes, UINT NumRows, UINT NumSlices)
 {
@@ -1502,8 +1502,8 @@ inline void MemcpySubresource(_In_ const D3D12_MEMCPY_DEST* pDest, _In_ const D3
     }
 }
 
-//------------------------------------------------------------------------------------------------
-// Returns required size of a buffer to be used for data upload
+                                                                                                  
+                                                               
 inline UINT64 GetRequiredIntermediateSize(_In_ ID3D12Resource* pDestinationResource,
                                           _In_range_(0, D3D12_REQ_SUBRESOURCES) UINT FirstSubresource,
                                           _In_range_(0, D3D12_REQ_SUBRESOURCES - FirstSubresource) UINT NumSubresources)
@@ -1520,8 +1520,8 @@ inline UINT64 GetRequiredIntermediateSize(_In_ ID3D12Resource* pDestinationResou
     return RequiredSize;
 }
 
-//------------------------------------------------------------------------------------------------
-// All arrays must be populated (e.g. by calling GetCopyableFootprints)
+                                                                                                  
+                                                                       
 inline UINT64 UpdateSubresources(_In_ ID3D12GraphicsCommandList* pCmdList, _In_ ID3D12Resource* pDestinationResource,
                                  _In_ ID3D12Resource* pIntermediate,
                                  _In_range_(0, D3D12_REQ_SUBRESOURCES) UINT FirstSubresource,
@@ -1532,7 +1532,7 @@ inline UINT64 UpdateSubresources(_In_ ID3D12GraphicsCommandList* pCmdList, _In_ 
                                  _In_reads_(NumSubresources) const UINT64* pRowSizesInBytes,
                                  _In_reads_(NumSubresources) const D3D12_SUBRESOURCE_DATA* pSrcData)
 {
-    // Minor validation
+                       
     auto IntermediateDesc = pIntermediate->GetDesc();
     auto DestinationDesc = pDestinationResource->GetDesc();
     if (IntermediateDesc.Dimension != D3D12_RESOURCE_DIMENSION_BUFFER ||
@@ -1578,8 +1578,8 @@ inline UINT64 UpdateSubresources(_In_ ID3D12GraphicsCommandList* pCmdList, _In_ 
     return RequiredSize;
 }
 
-//------------------------------------------------------------------------------------------------
-// Heap-allocating UpdateSubresources implementation
+                                                                                                  
+                                                    
 inline UINT64 UpdateSubresources(_In_ ID3D12GraphicsCommandList* pCmdList, _In_ ID3D12Resource* pDestinationResource,
                                  _In_ ID3D12Resource* pIntermediate, UINT64 IntermediateOffset,
                                  _In_range_(0, D3D12_REQ_SUBRESOURCES) UINT FirstSubresource,
@@ -1616,8 +1616,8 @@ inline UINT64 UpdateSubresources(_In_ ID3D12GraphicsCommandList* pCmdList, _In_ 
     return Result;
 }
 
-//------------------------------------------------------------------------------------------------
-// Stack-allocating UpdateSubresources implementation
+                                                                                                  
+                                                     
 template <UINT MaxSubresources>
 inline UINT64 UpdateSubresources(_In_ ID3D12GraphicsCommandList* pCmdList, _In_ ID3D12Resource* pDestinationResource,
                                  _In_ ID3D12Resource* pIntermediate, UINT64 IntermediateOffset,
@@ -1641,27 +1641,27 @@ inline UINT64 UpdateSubresources(_In_ ID3D12GraphicsCommandList* pCmdList, _In_ 
                               RequiredSize, Layouts, NumRows, RowSizesInBytes, pSrcData);
 }
 
-//------------------------------------------------------------------------------------------------
+                                                                                                  
 inline bool D3D12IsLayoutOpaque(D3D12_TEXTURE_LAYOUT Layout)
 {
     return Layout == D3D12_TEXTURE_LAYOUT_UNKNOWN || Layout == D3D12_TEXTURE_LAYOUT_64KB_UNDEFINED_SWIZZLE;
 }
 
-//------------------------------------------------------------------------------------------------
+                                                                                                  
 template <typename t_CommandListType> inline ID3D12CommandList* const* CommandListCast(t_CommandListType* const* pp)
 {
-    // This cast is useful for passing strongly typed command list pointers into
-    // ExecuteCommandLists.
-    // This cast is valid as long as the const-ness is respected. D3D12 APIs do
-    // respect the const-ness of their arguments.
+                                                                                
+                           
+                                                                               
+                                                 
     return reinterpret_cast<ID3D12CommandList* const*>(pp);
 }
 
-//------------------------------------------------------------------------------------------------
-// D3D12 exports a new method for serializing root signatures in the Windows 10 Anniversary Update.
-// To help enable root signature 1.1 features when they are available and not require maintaining
-// two code paths for building root signatures, this helper method reconstructs a 1.0 signature when
-// 1.1 is not supported.
+                                                                                                  
+                                                                                                   
+                                                                                                 
+                                                                                                    
+                        
 inline HRESULT D3DX12SerializeVersionedRootSignature(_In_ const D3D12_VERSIONED_ROOT_SIGNATURE_DESC* pRootSignatureDesc,
                                                      D3D_ROOT_SIGNATURE_VERSION MaxVersion, _Outptr_ ID3DBlob** ppBlob,
                                                      _Always_(_Outptr_opt_result_maybenull_) ID3DBlob** ppErrorBlob)
@@ -1787,7 +1787,7 @@ inline HRESULT D3DX12SerializeVersionedRootSignature(_In_ const D3D12_VERSIONED_
     return E_INVALIDARG;
 }
 
-//------------------------------------------------------------------------------------------------
+                                                                                                  
 struct CD3DX12_RT_FORMAT_ARRAY : public D3D12_RT_FORMAT_ARRAY
 {
     CD3DX12_RT_FORMAT_ARRAY() = default;
@@ -1796,16 +1796,16 @@ struct CD3DX12_RT_FORMAT_ARRAY : public D3D12_RT_FORMAT_ARRAY
     {
         NumRenderTargets = NumFormats;
         memcpy(RTFormats, pFormats, sizeof(RTFormats));
-        // assumes ARRAY_SIZE(pFormats) == ARRAY_SIZE(RTFormats)
+                                                                
     }
 };
 
-//------------------------------------------------------------------------------------------------
-// Pipeline State Stream Helpers
-//------------------------------------------------------------------------------------------------
+                                                                                                  
+                                
+                                                                                                  
 
-//------------------------------------------------------------------------------------------------
-// Stream Subobjects, i.e. elements of a stream
+                                                                                                  
+                                               
 
 struct DefaultSampleMask
 {
@@ -1898,12 +1898,12 @@ typedef CD3DX12_PIPELINE_STATE_STREAM_SUBOBJECT<CD3DX12_VIEW_INSTANCING_DESC,
                                                 D3D12_PIPELINE_STATE_SUBOBJECT_TYPE_VIEW_INSTANCING, CD3DX12_DEFAULT>
     CD3DX12_PIPELINE_STATE_STREAM_VIEW_INSTANCING;
 
-//------------------------------------------------------------------------------------------------
-// Stream Parser Helpers
+                                                                                                  
+                        
 
 struct ID3DX12PipelineParserCallbacks
 {
-    // Subobject Callbacks
+                          
     virtual void FlagsCb(D3D12_PIPELINE_STATE_FLAGS) {}
     virtual void NodeMaskCb(UINT) {}
     virtual void RootSignatureCb(ID3D12RootSignature*) {}
@@ -1928,16 +1928,16 @@ struct ID3DX12PipelineParserCallbacks
     virtual void ViewInstancingCb(const D3D12_VIEW_INSTANCING_DESC&) {}
     virtual void CachedPSOCb(const D3D12_CACHED_PIPELINE_STATE&) {}
 
-    // Error Callbacks
-    virtual void ErrorBadInputParameter(UINT /*ParameterIndex*/) {}
-    virtual void ErrorDuplicateSubobject(D3D12_PIPELINE_STATE_SUBOBJECT_TYPE /*DuplicateType*/) {}
-    virtual void ErrorUnknownSubobject(UINT /*UnknownTypeValue*/) {}
+                      
+    virtual void ErrorBadInputParameter(UINT                   ) {}
+    virtual void ErrorDuplicateSubobject(D3D12_PIPELINE_STATE_SUBOBJECT_TYPE                  ) {}
+    virtual void ErrorUnknownSubobject(UINT                     ) {}
 
     virtual ~ID3DX12PipelineParserCallbacks() = default;
 };
 
-// CD3DX12_PIPELINE_STATE_STREAM1 Works on RS3+ (where there is a new view instancing subobject).
-// Use CD3DX12_PIPELINE_STATE_STREAM for RS2+ support.
+                                                                                                 
+                                                      
 struct CD3DX12_PIPELINE_STATE_STREAM1
 {
     CD3DX12_PIPELINE_STATE_STREAM1() = default;
@@ -2019,8 +2019,8 @@ struct CD3DX12_PIPELINE_STATE_STREAM1
     }
 };
 
-// CD3DX12_PIPELINE_STATE_STREAM works on RS2+ but does not support new subobject(s) added in RS3+.
-// See CD3DX12_PIPELINE_STATE_STREAM1 for instance.
+                                                                                                   
+                                                   
 struct CD3DX12_PIPELINE_STATE_STREAM
 {
     CD3DX12_PIPELINE_STATE_STREAM() = default;
@@ -2104,14 +2104,14 @@ struct CD3DX12_PIPELINE_STATE_STREAM_PARSE_HELPER : public ID3DX12PipelineParser
     CD3DX12_PIPELINE_STATE_STREAM1 PipelineStream;
     CD3DX12_PIPELINE_STATE_STREAM_PARSE_HELPER() noexcept : SeenDSS(false)
     {
-        // Adjust defaults to account for absent members.
+                                                         
         PipelineStream.PrimitiveTopologyType = D3D12_PRIMITIVE_TOPOLOGY_TYPE_TRIANGLE;
 
-        // Depth disabled if no DSV format specified.
+                                                     
         static_cast<D3D12_DEPTH_STENCIL_DESC1&>(PipelineStream.DepthStencilState).DepthEnable = false;
     }
 
-    // ID3DX12PipelineParserCallbacks
+                                     
     void FlagsCb(D3D12_PIPELINE_STATE_FLAGS Flags) override { PipelineStream.Flags = Flags; }
     void NodeMaskCb(UINT NodeMask) override { PipelineStream.NodeMask = NodeMask; }
     void RootSignatureCb(ID3D12RootSignature* pRootSignature) override
@@ -2159,7 +2159,7 @@ struct CD3DX12_PIPELINE_STATE_STREAM_PARSE_HELPER : public ID3DX12PipelineParser
         PipelineStream.DSVFormat = DSVFormat;
         if (!SeenDSS && DSVFormat != DXGI_FORMAT_UNKNOWN)
         {
-            // Re-enable depth for the default state.
+                                                     
             static_cast<D3D12_DEPTH_STENCIL_DESC1&>(PipelineStream.DepthStencilState).DepthEnable = true;
         }
     }
@@ -2201,7 +2201,7 @@ inline HRESULT D3DX12ParsePipelineStream(const D3D12_PIPELINE_STATE_STREAM_DESC&
 
     if (Desc.SizeInBytes == 0 || Desc.pPipelineStateSubobjectStream == nullptr)
     {
-        pCallbacks->ErrorBadInputParameter(1); // first parameter issue
+        pCallbacks->ErrorBadInputParameter(1);                         
         return E_INVALIDARG;
     }
 
@@ -2218,7 +2218,7 @@ inline HRESULT D3DX12ParsePipelineStream(const D3D12_PIPELINE_STATE_STREAM_DESC&
         if (SubobjectSeen[D3DX12GetBaseSubobjectType(SubobjectType)])
         {
             pCallbacks->ErrorDuplicateSubobject(SubobjectType);
-            return E_INVALIDARG; // disallow subobject duplicates in a stream
+            return E_INVALIDARG;                                             
         }
         SubobjectSeen[SubobjectType] = true;
         switch (SubobjectType)
@@ -2333,7 +2333,7 @@ inline HRESULT D3DX12ParsePipelineStream(const D3D12_PIPELINE_STATE_STREAM_DESC&
     return S_OK;
 }
 
-//------------------------------------------------------------------------------------------------
+                                                                                                  
 inline bool operator==(const D3D12_CLEAR_VALUE& a, const D3D12_CLEAR_VALUE& b)
 {
     if (a.Format != b.Format)
@@ -2418,26 +2418,26 @@ inline bool operator==(const D3D12_RENDER_PASS_DEPTH_STENCIL_DESC& a, const D3D1
 
 #ifndef D3DX12_NO_STATE_OBJECT_HELPERS
 
-//================================================================================================
-// D3DX12 State Object Creation Helpers
-//
-// Helper classes for creating new style state objects out of an arbitrary set of subobjects.
-// Uses STL
-//
-// Start by instantiating CD3DX12_STATE_OBJECT_DESC (see it's public methods).
-// One of its methods is CreateSubobject(), which has a comment showing a couple of options for
-// defining subobjects using the helper classes for each subobject (CD3DX12_DXIL_LIBRARY_SUBOBJECT
-// etc.). The subobject helpers each have methods specific to the subobject for configuring it's
-// contents.
-//
-//================================================================================================
+                                                                                                  
+                                       
+  
+                                                                                             
+           
+  
+                                                                              
+                                                                                               
+                                                                                                  
+                                                                                                
+            
+  
+                                                                                                  
 #include <list>
 #include <vector>
 #include <string>
 #include <memory>
 #include <wrl/client.h>
 
-//------------------------------------------------------------------------------------------------
+                                                                                                  
 class CD3DX12_STATE_OBJECT_DESC
 {
   public:
@@ -2446,20 +2446,20 @@ class CD3DX12_STATE_OBJECT_DESC
     void SetStateObjectType(D3D12_STATE_OBJECT_TYPE Type) { m_Desc.Type = Type; }
     operator const D3D12_STATE_OBJECT_DESC&()
     {
-        // Do final preparation work
+                                    
         m_RepointedAssociations.clear();
         m_SubobjectArray.clear();
         m_SubobjectArray.reserve(m_Desc.NumSubobjects);
-        // Flatten subobjects into an array (each flattened subobject still has a
-        // member that's a pointer to it's desc that's not flattened)
+                                                                                 
+                                                                     
         for (auto Iter = m_SubobjectList.begin(); Iter != m_SubobjectList.end(); Iter++)
         {
             m_SubobjectArray.push_back(*Iter);
-            // Store new location in array so we can redirect pointers contained in subobjects
+                                                                                              
             Iter->pSubobjectArrayLocation = &m_SubobjectArray.back();
         }
-        // For subobjects with pointer fields, create a new copy of those subobject definitions
-        // with fixed pointers
+                                                                                               
+                              
         for (UINT i = 0; i < m_Desc.NumSubobjects; i++)
         {
             if (m_SubobjectArray[i].Type == D3D12_STATE_SUBOBJECT_TYPE_SUBOBJECT_TO_EXPORTS_ASSOCIATION)
@@ -2474,40 +2474,40 @@ class CD3DX12_STATE_OBJECT_DESC
                 m_SubobjectArray[i].pDesc = &m_RepointedAssociations.back();
             }
         }
-        // Below: using ugly way to get pointer in case .data() is not defined
+                                                                              
         m_Desc.pSubobjects = m_Desc.NumSubobjects ? &m_SubobjectArray[0] : nullptr;
         return m_Desc;
     }
     operator const D3D12_STATE_OBJECT_DESC*()
     {
-        // Cast calls the above final preparation work
+                                                      
         return &static_cast<const D3D12_STATE_OBJECT_DESC&>(*this);
     }
 
-    // CreateSubobject creates a sububject helper (e.g. CD3DX12_HIT_GROUP_SUBOBJECT)
-    // whose lifetime is owned by this class.
-    // e.g.
-    //
-    //    CD3DX12_STATE_OBJECT_DESC Collection1(D3D12_STATE_OBJECT_TYPE_COLLECTION);
-    //    auto Lib0 = Collection1.CreateSubobject<CD3DX12_DXIL_LIBRARY_SUBOBJECT>();
-    //    Lib0->SetDXILLibrary(&pMyAppDxilLibs[0]);
-    //    Lib0->DefineExport(L"rayGenShader0"); // in practice these export listings might be
-    //                                          // data/engine driven
-    //    etc.
-    //
-    // Alternatively, users can instantiate sububject helpers explicitly, such as via local
-    // variables instead, passing the state object desc that should point to it into the helper
-    // constructor (or call mySubobjectHelper.AddToStateObject(Collection1)).
-    // In this alternative scenario, the user must keep the subobject alive as long as the state
-    // object it is associated with is alive, else it's pointer references will be stale.
-    // e.g.
-    //
-    //    CD3DX12_STATE_OBJECT_DESC RaytracingState2(D3D12_STATE_OBJECT_TYPE_RAYTRACING_PIPELINE);
-    //    CD3DX12_DXIL_LIBRARY_SUBOBJECT LibA(RaytracingState2);
-    //    LibA.SetDXILLibrary(&pMyAppDxilLibs[4]); // not manually specifying exports
-    //                                             // - meaning all exports in the libraries
-    //                                             // are exported
-    //    etc.
+                                                                                    
+                                             
+           
+      
+                                                                                    
+                                                                                    
+                                                   
+                                                                                             
+                                                                     
+              
+      
+                                                                                           
+                                                                                               
+                                                                             
+                                                                                                
+                                                                                         
+           
+      
+                                                                                                  
+                                                                
+                                                                                     
+                                                                                            
+                                                                  
+              
 
     template <typename T> T* CreateSubobject()
     {
@@ -2538,17 +2538,17 @@ class CD3DX12_STATE_OBJECT_DESC
     }
     typedef struct SUBOBJECT_WRAPPER : public D3D12_STATE_SUBOBJECT
     {
-        D3D12_STATE_SUBOBJECT* pSubobjectArrayLocation; // new location when flattened into array
-                                                        // for repointing pointers in subobjects
+        D3D12_STATE_SUBOBJECT* pSubobjectArrayLocation;                                          
+                                                                                                
     } SUBOBJECT_WRAPPER;
     D3D12_STATE_OBJECT_DESC m_Desc;
-    std::list<SUBOBJECT_WRAPPER> m_SubobjectList;        // Pointers to list nodes handed out so
-                                                         // these can be edited live
-    std::vector<D3D12_STATE_SUBOBJECT> m_SubobjectArray; // Built at the end, copying list contents
+    std::list<SUBOBJECT_WRAPPER> m_SubobjectList;                                               
+                                                                                    
+    std::vector<D3D12_STATE_SUBOBJECT> m_SubobjectArray;                                           
 
     std::list<D3D12_SUBOBJECT_TO_EXPORTS_ASSOCIATION>
-        m_RepointedAssociations; // subobject type that contains pointers to other subobjects,
-                                 // repointed to flattened array
+        m_RepointedAssociations;                                                              
+                                                                
 
     class StringContainer
     {
@@ -2623,7 +2623,7 @@ class CD3DX12_STATE_OBJECT_DESC
     friend class CD3DX12_NODE_MASK_SUBOBJECT;
 };
 
-//------------------------------------------------------------------------------------------------
+                                                                                                  
 class CD3DX12_DXIL_LIBRARY_SUBOBJECT : public CD3DX12_STATE_OBJECT_DESC::SUBOBJECT_HELPER_BASE
 {
   public:
@@ -2645,7 +2645,7 @@ class CD3DX12_DXIL_LIBRARY_SUBOBJECT : public CD3DX12_STATE_OBJECT_DESC::SUBOBJE
         Export.ExportToRename = m_Strings.LocalCopy(ExportToRename);
         Export.Flags = Flags;
         m_Exports.push_back(Export);
-        m_Desc.pExports = &m_Exports[0]; // using ugly way to get pointer in case .data() is not defined
+        m_Desc.pExports = &m_Exports[0];                                                                
         m_Desc.NumExports = static_cast<UINT>(m_Exports.size());
     }
     template <size_t N> void DefineExports(LPCWSTR (&Exports)[N])
@@ -2680,7 +2680,7 @@ class CD3DX12_DXIL_LIBRARY_SUBOBJECT : public CD3DX12_STATE_OBJECT_DESC::SUBOBJE
     std::vector<D3D12_EXPORT_DESC> m_Exports;
 };
 
-//------------------------------------------------------------------------------------------------
+                                                                                                  
 class CD3DX12_EXISTING_COLLECTION_SUBOBJECT : public CD3DX12_STATE_OBJECT_DESC::SUBOBJECT_HELPER_BASE
 {
   public:
@@ -2702,7 +2702,7 @@ class CD3DX12_EXISTING_COLLECTION_SUBOBJECT : public CD3DX12_STATE_OBJECT_DESC::
         Export.ExportToRename = m_Strings.LocalCopy(ExportToRename);
         Export.Flags = Flags;
         m_Exports.push_back(Export);
-        m_Desc.pExports = &m_Exports[0]; // using ugly way to get pointer in case .data() is not defined
+        m_Desc.pExports = &m_Exports[0];                                                                
         m_Desc.NumExports = static_cast<UINT>(m_Exports.size());
     }
     template <size_t N> void DefineExports(LPCWSTR (&Exports)[N])
@@ -2739,7 +2739,7 @@ class CD3DX12_EXISTING_COLLECTION_SUBOBJECT : public CD3DX12_STATE_OBJECT_DESC::
     std::vector<D3D12_EXPORT_DESC> m_Exports;
 };
 
-//------------------------------------------------------------------------------------------------
+                                                                                                  
 class CD3DX12_SUBOBJECT_TO_EXPORTS_ASSOCIATION_SUBOBJECT : public CD3DX12_STATE_OBJECT_DESC::SUBOBJECT_HELPER_BASE
 {
   public:
@@ -2757,7 +2757,7 @@ class CD3DX12_SUBOBJECT_TO_EXPORTS_ASSOCIATION_SUBOBJECT : public CD3DX12_STATE_
     {
         m_Desc.NumExports++;
         m_Exports.push_back(m_Strings.LocalCopy(Export));
-        m_Desc.pExports = &m_Exports[0]; // using ugly way to get pointer in case .data() is not defined
+        m_Desc.pExports = &m_Exports[0];                                                                
     }
     template <size_t N> void AddExports(LPCWSTR (&Exports)[N])
     {
@@ -2791,7 +2791,7 @@ class CD3DX12_SUBOBJECT_TO_EXPORTS_ASSOCIATION_SUBOBJECT : public CD3DX12_STATE_
     std::vector<LPCWSTR> m_Exports;
 };
 
-//------------------------------------------------------------------------------------------------
+                                                                                                  
 class CD3DX12_DXIL_SUBOBJECT_TO_EXPORTS_ASSOCIATION : public CD3DX12_STATE_OBJECT_DESC::SUBOBJECT_HELPER_BASE
 {
   public:
@@ -2809,7 +2809,7 @@ class CD3DX12_DXIL_SUBOBJECT_TO_EXPORTS_ASSOCIATION : public CD3DX12_STATE_OBJEC
     {
         m_Desc.NumExports++;
         m_Exports.push_back(m_Strings.LocalCopy(Export));
-        m_Desc.pExports = &m_Exports[0]; // using ugly way to get pointer in case .data() is not defined
+        m_Desc.pExports = &m_Exports[0];                                                                
     }
     template <size_t N> void AddExports(LPCWSTR (&Exports)[N])
     {
@@ -2845,7 +2845,7 @@ class CD3DX12_DXIL_SUBOBJECT_TO_EXPORTS_ASSOCIATION : public CD3DX12_STATE_OBJEC
     std::vector<LPCWSTR> m_Exports;
 };
 
-//------------------------------------------------------------------------------------------------
+                                                                                                  
 class CD3DX12_HIT_GROUP_SUBOBJECT : public CD3DX12_STATE_OBJECT_DESC::SUBOBJECT_HELPER_BASE
 {
   public:
@@ -2886,10 +2886,10 @@ class CD3DX12_HIT_GROUP_SUBOBJECT : public CD3DX12_STATE_OBJECT_DESC::SUBOBJECT_
     void* Data() { return &m_Desc; }
     D3D12_HIT_GROUP_DESC m_Desc;
     static const UINT m_NumStrings = 4;
-    CD3DX12_STATE_OBJECT_DESC::StringContainer m_Strings[m_NumStrings]; // one string for every entrypoint name
+    CD3DX12_STATE_OBJECT_DESC::StringContainer m_Strings[m_NumStrings];                                        
 };
 
-//------------------------------------------------------------------------------------------------
+                                                                                                  
 class CD3DX12_RAYTRACING_SHADER_CONFIG_SUBOBJECT : public CD3DX12_STATE_OBJECT_DESC::SUBOBJECT_HELPER_BASE
 {
   public:
@@ -2918,7 +2918,7 @@ class CD3DX12_RAYTRACING_SHADER_CONFIG_SUBOBJECT : public CD3DX12_STATE_OBJECT_D
     D3D12_RAYTRACING_SHADER_CONFIG m_Desc;
 };
 
-//------------------------------------------------------------------------------------------------
+                                                                                                  
 class CD3DX12_RAYTRACING_PIPELINE_CONFIG_SUBOBJECT : public CD3DX12_STATE_OBJECT_DESC::SUBOBJECT_HELPER_BASE
 {
   public:
@@ -2943,7 +2943,7 @@ class CD3DX12_RAYTRACING_PIPELINE_CONFIG_SUBOBJECT : public CD3DX12_STATE_OBJECT
     D3D12_RAYTRACING_PIPELINE_CONFIG m_Desc;
 };
 
-//------------------------------------------------------------------------------------------------
+                                                                                                  
 class CD3DX12_GLOBAL_ROOT_SIGNATURE_SUBOBJECT : public CD3DX12_STATE_OBJECT_DESC::SUBOBJECT_HELPER_BASE
 {
   public:
@@ -2968,7 +2968,7 @@ class CD3DX12_GLOBAL_ROOT_SIGNATURE_SUBOBJECT : public CD3DX12_STATE_OBJECT_DESC
     Microsoft::WRL::ComPtr<ID3D12RootSignature> m_pRootSig;
 };
 
-//------------------------------------------------------------------------------------------------
+                                                                                                  
 class CD3DX12_LOCAL_ROOT_SIGNATURE_SUBOBJECT : public CD3DX12_STATE_OBJECT_DESC::SUBOBJECT_HELPER_BASE
 {
   public:
@@ -2993,7 +2993,7 @@ class CD3DX12_LOCAL_ROOT_SIGNATURE_SUBOBJECT : public CD3DX12_STATE_OBJECT_DESC:
     Microsoft::WRL::ComPtr<ID3D12RootSignature> m_pRootSig;
 };
 
-//------------------------------------------------------------------------------------------------
+                                                                                                  
 class CD3DX12_STATE_OBJECT_CONFIG_SUBOBJECT : public CD3DX12_STATE_OBJECT_DESC::SUBOBJECT_HELPER_BASE
 {
   public:
@@ -3018,7 +3018,7 @@ class CD3DX12_STATE_OBJECT_CONFIG_SUBOBJECT : public CD3DX12_STATE_OBJECT_DESC::
     D3D12_STATE_OBJECT_CONFIG m_Desc;
 };
 
-//------------------------------------------------------------------------------------------------
+                                                                                                  
 class CD3DX12_NODE_MASK_SUBOBJECT : public CD3DX12_STATE_OBJECT_DESC::SUBOBJECT_HELPER_BASE
 {
   public:
@@ -3043,9 +3043,9 @@ class CD3DX12_NODE_MASK_SUBOBJECT : public CD3DX12_STATE_OBJECT_DESC::SUBOBJECT_
     D3D12_NODE_MASK m_Desc;
 };
 
-#endif // #ifndef D3DX12_NO_STATE_OBJECT_HELPERS
+#endif                                          
 #endif
 
-#endif // defined( __cplusplus )
+#endif                          
 
-#endif //__D3DX12_H__
+#endif               

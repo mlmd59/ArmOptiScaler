@@ -4,7 +4,7 @@
 
 #include "precompile/UiUnblend_Shader_Vk.h"
 
-// Rebuilds a hudless frame by removing the game's UI texture from it, same bindings as HudCopy
+                                                                                               
 class UiUnblend_Vk : public HudCopy_Vk
 {
     struct alignas(256) InternalUnblendParams
@@ -19,7 +19,7 @@ class UiUnblend_Vk : public HudCopy_Vk
     {
     }
 
-    // InFrameInfo holds the presented frame and gets the frame without UI
+                                                                          
     bool Dispatch(VkCommandBuffer InCmdList, const VkImageInfo& InUiInfo, VkImageLayout UiState,
                   const VkImageInfo& InFrameInfo, VkImageLayout FrameState, bool Premultiplied)
     {

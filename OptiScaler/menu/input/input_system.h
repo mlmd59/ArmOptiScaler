@@ -17,10 +17,10 @@ enum class InputAcquisitionMode : std::uint32_t
 
 struct InitializeOptions
 {
-    // Target/game window. Can be foreign-process in external overlay mode.
+                                                                           
     HWND TargetHwnd = nullptr;
 
-    // Local input window. Null means TargetHwnd is used when it belongs to this process.
+                                                                                         
     HWND InputHwnd = nullptr;
 
     bool IsUwp = false;
@@ -230,4 +230,4 @@ bool ShouldBlockVirtualKey(int vk);
 bool IsExternalVirtualMouseAuthoritative();
 InputAcquisitionMode GetInputAcquisitionMode();
 
-} // namespace OptiInput
+}                       

@@ -14,11 +14,11 @@ constexpr wchar_t WindowsGamingInputModuleName[] = L"Windows.Gaming.Input.dll";
 constexpr char GameInputCreateExportName[] = "GameInputCreate";
 
 HMODULE GetAlreadyLoadedModule(const wchar_t* moduleName) { return GetModuleHandleW(moduleName); }
-} // namespace
+}             
 
 void UpdateGameInputIntegration()
 {
-    // A module may be mapped before its DllMain has completed
+                                                              
     HMODULE gameInputModule = GetAlreadyLoadedModule(GameInputModuleName);
     HMODULE windowsGamingInputModule = GetAlreadyLoadedModule(WindowsGamingInputModuleName);
     FARPROC gameInputCreate = nullptr;
@@ -126,4 +126,4 @@ HRESULT WINAPI hkGameInputCreate(void** gameInput)
     return result;
 }
 
-} // namespace OptiInput
+}                       

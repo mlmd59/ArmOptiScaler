@@ -15,7 +15,7 @@ Shader_Dx12::~Shader_Dx12()
     if (State::Instance().isShuttingDown)
         return;
 
-    // Command lists in flight can still reference these
+                                                        
     DeferredRelease::Release(_pipelineState);
     DeferredRelease::Release(_rootSignature);
     DeferredRelease::Release(_constantBuffer);
@@ -35,7 +35,7 @@ DXGI_FORMAT Shader_Dx12::TranslateTypelessFormats(DXGI_FORMAT format)
         return DXGI_FORMAT_R16G16B16A16_FLOAT;
 
     case DXGI_FORMAT_R10G10B10A2_TYPELESS:
-        return DXGI_FORMAT_R10G10B10A2_UNORM;
+        return DXGI_FORMAT_R10G10B10A2_UINT;
 
     case DXGI_FORMAT_R8G8B8A8_TYPELESS:
         return DXGI_FORMAT_R8G8B8A8_UNORM;
@@ -49,7 +49,7 @@ DXGI_FORMAT Shader_Dx12::TranslateTypelessFormats(DXGI_FORMAT format)
     case DXGI_FORMAT_R32G32_TYPELESS:
         return DXGI_FORMAT_R32G32_FLOAT;
 
-    // Some shaders didn't have those conversions and I'm not 100% sure if it's fine to do for them
+                                                                                                   
     case DXGI_FORMAT_R24G8_TYPELESS:
     case DXGI_FORMAT_D24_UNORM_S8_UINT:
         return DXGI_FORMAT_R24_UNORM_X8_TYPELESS;
@@ -99,17 +99,9 @@ bool Shader_Dx12::CreateComputePipeline(ID3D12Device* device, ID3D12PipelineStat
 {
     ComPtr<ID3DBlob> shaderBlob;
 
-    // Compile if not using precompiled or when there is no precompiled version
-    const bool hasPrecompiled = bytecode != nullptr && bytecodeSize > 0;
-
-    if ((!hasPrecompiled || !Config::Instance()->UsePrecompiledShaders.value_or_default()) && source)
-        shaderBlob.Attach(CompileShader(source, "CSMain", "cs_5_0"));
-
-    if (!hasPrecompiled && shaderBlob.Get() == nullptr)
-    {
-        LOG_ERROR("[{0}] No precompiled shader and the compilation failed", _name);
-        return false;
-    }
+                                       
+    if (!Config::Instance()->UsePrecompiledShaders.value_or_default() && source)
+        shaderBlob = CompileShader(source, "CSMain", "cs_5_0");
 
     return CreateComputeShader(device, _rootSignature, pipelineState, shaderBlob.Get(),
                                CD3DX12_SHADER_BYTECODE(bytecode, bytecodeSize));
@@ -140,7 +132,7 @@ bool Shader_Dx12::CreateBufferResource(ID3D12Device* InDevice, ID3D12Resource* I
 
         if (bufDesc.Width != inDesc.Width || bufDesc.Height != inDesc.Height || bufDesc.Format != inDesc.Format)
         {
-            // Previous frames can still be using it
+                                                    
             DeferredRelease::Release(*OutResource);
             LOG_WARN("Release {}x{}, new one: {}x{}", bufDesc.Width, bufDesc.Height, inDesc.Width, inDesc.Height);
         }
@@ -154,12 +146,12 @@ bool Shader_Dx12::CreateBufferResource(ID3D12Device* InDevice, ID3D12Resource* I
     D3D12_HEAP_FLAGS heapFlags;
     HRESULT hr = InResource->GetHeapProperties(&heapProperties, &heapFlags);
 
-    // Reserved resources have no heap
+                                      
     if (hr != S_OK)
         heapProperties = CD3DX12_HEAP_PROPERTIES(D3D12_HEAP_TYPE_DEFAULT);
 
-    // Only what the shader needs, source flags like ALLOW_DEPTH_STENCIL or DENY_SHADER_RESOURCE
-    // are invalid together with UAV and inherited mips would only waste memory
+                                                                                                
+                                                                               
     inDesc.Flags = ResourceFlags;
     inDesc.MipLevels = 1;
     inDesc.Alignment = 0;

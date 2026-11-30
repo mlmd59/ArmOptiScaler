@@ -5,9 +5,7 @@
 #include <with_dx12/dx11_with_dx12_sync.h>
 
 #include <hooks/FG_Hooks.h>
-#include <hooks/DxgiFactory_Hooks.h>
 #include <menu/menu_overlay_dx.h>
-#include <wrapped/wrapped_factory.h>
 
 #include <hudfix/Hudfix_Dx11.h>
 #include <resource_tracking/ResTrack_dx11.h>
@@ -123,43 +121,6 @@ DXGI_FORMAT ResolveBufferFormat(IDXGISwapChain* swapchain, IDXGISwapChain1* swap
     return DXGI_FORMAT_UNKNOWN;
 }
 
-// FG swapchain is flip model, game's resize params can be for blt model
-bool PrepareFGResize(IDXGISwapChain* fgSwapChain, UINT& bufferCount, DXGI_FORMAT& format, UINT& flags)
-{
-    if (format != DXGI_FORMAT_UNKNOWN && !DxgiFactoryHooks::PrepareDx12FlipFormat(format))
-        return false;
-
-    // 0 keeps the current count
-    if (bufferCount == 1)
-        bufferCount = 2;
-
-    flags &= ~DXGI_SWAP_CHAIN_FLAG_GDI_COMPATIBLE;
-
-    // ALLOW_TEARING can't change on resize
-    DXGI_SWAP_CHAIN_DESC desc {};
-    if (fgSwapChain != nullptr && SUCCEEDED(fgSwapChain->GetDesc(&desc)))
-        flags = (flags & ~DXGI_SWAP_CHAIN_FLAG_ALLOW_TEARING) | (desc.Flags & DXGI_SWAP_CHAIN_FLAG_ALLOW_TEARING);
-
-    return true;
-}
-
-// Game's flags are for its swapchain, DXGI rejects ALLOW_TEARING on a swapchain without the flag, in fullscreen or
-// with a sync interval
-UINT ValidPresentFlags(IDXGISwapChain* swapchain, UINT syncInterval, UINT flags)
-{
-    if ((flags & DXGI_PRESENT_ALLOW_TEARING) == 0)
-        return flags;
-
-    DXGI_SWAP_CHAIN_DESC desc {};
-    if (syncInterval != 0 || swapchain == nullptr || FAILED(swapchain->GetDesc(&desc)) ||
-        (desc.Flags & DXGI_SWAP_CHAIN_FLAG_ALLOW_TEARING) == 0 || !desc.Windowed)
-    {
-        flags &= ~DXGI_PRESENT_ALLOW_TEARING;
-    }
-
-    return flags;
-}
-
 bool IsSame(IDXGISwapChain* swapchain, UINT bufferCount, UINT width, UINT height, DXGI_FORMAT format, UINT flags)
 {
     if (swapchain == nullptr)
@@ -177,7 +138,7 @@ bool IsSame(IDXGISwapChain* swapchain, UINT bufferCount, UINT width, UINT height
     return resolvedBufferCount == desc.BufferCount && resolvedWidth == desc.BufferDesc.Width &&
            resolvedHeight == desc.BufferDesc.Height && resolvedFormat == desc.BufferDesc.Format && flags == desc.Flags;
 }
-} // namespace
+}             
 
 Dx11wDx12SC::Dx11wDx12SC(IDXGISwapChain* real, IDXGISwapChain4* fgSC, ID3D11Device* pDevice, HWND hWnd, UINT flags)
     : _real(real), _fgSwapChain(fgSC), _dx11Device(pDevice), _handle(hWnd), _refcount(1)
@@ -230,9 +191,6 @@ Dx11wDx12SC::Dx11wDx12SC(IDXGISwapChain* real, IDXGISwapChain4* fgSC, ID3D11Devi
     }
 
     State::Instance().swapchainInteropApi = SwapchainInteropApi::Dx11wDx12;
-
-    // The DX12 swapchain presenting under this one isn't the current swapchain, its present doesn't set the api
-    State::Instance().swapchainApi = DX12;
 
     _RefreshCachedSwapchainDesc();
 
@@ -390,15 +348,7 @@ HRESULT STDMETHODCALLTYPE Dx11wDx12SC::GetPrivateData(REFGUID Name, UINT* pDataS
 
 HRESULT STDMETHODCALLTYPE Dx11wDx12SC::GetParent(REFIID riid, void** ppParent)
 {
-    if (_real == nullptr)
-        return DXGI_ERROR_DEVICE_REMOVED;
-
-    auto result = _real->GetParent(riid, ppParent);
-
-    if (result == S_OK && Config::Instance()->DxgiFactoryWrapping.value_or_default())
-        WrappedIDXGIFactory7::WrapParent(riid, ppParent, _ReturnAddress());
-
-    return result;
+    return _real != nullptr ? _real->GetParent(riid, ppParent) : DXGI_ERROR_DEVICE_REMOVED;
 }
 
 HRESULT STDMETHODCALLTYPE Dx11wDx12SC::GetDevice(REFIID riid, void** ppDevice)
@@ -414,21 +364,8 @@ HRESULT STDMETHODCALLTYPE Dx11wDx12SC::Present(UINT SyncInterval, UINT Flags)
     if (_fg == nullptr)
         _fg = State::Instance().currentFG;
 
-    // Occlusion test belongs to the game window's swapchain, the real one is on a hidden window
     if ((Flags & DXGI_PRESENT_TEST) != 0)
-        return _fgSwapChain->Present(SyncInterval, ValidPresentFlags(_fgSwapChain, SyncInterval, Flags));
-
-    if (_fgColorSpaceDirty && _gameColorSpace.has_value())
-    {
-        _fgColorSpaceDirty = false;
-
-        auto csResult = _fgSwapChain->SetColorSpace1(_gameColorSpace.value());
-        LOG_DEBUG("Re-applied {} to FG swapchain: {:X}", (UINT) _gameColorSpace.value(), (UINT) csResult);
-    }
-
-    // The FG library's swapchain isn't the current one, game's frames are counted here
-    if (State::Instance().currentSwapchain == this)
-        State::Instance().frameCount++;
+        return _real->Present(SyncInterval, Flags);
 
     const bool dx11HudfixPresent = Config::Instance()->FGHUDFix.value_or_default() &&
                                    State::Instance().activeFgInput == FGInput::Upscaler &&
@@ -439,32 +376,33 @@ HRESULT STDMETHODCALLTYPE Dx11wDx12SC::Present(UINT SyncInterval, UINT Flags)
         Hudfix_Dx11::PresentStart();
     }
 
-    if (State::Instance().activeFgInput == FGInput::Upscaler && State::Instance().currentSwapchain == this)
-        Hudfix_Dx11::PublishGameHudless(Dx11WithDx12::GetD3D11DeviceContext());
+    if (!_InitInteropObjects())
+        return DXGI_ERROR_DEVICE_REMOVED;
 
-    // The device is fine when the interop copy fails, keep presenting the FG swapchain
-    bool frameCopied = _InitInteropObjects();
-    UINT dx11Index = 0;
+    auto dx11Index = _GetDx11BackBufferIndexForPresent();
 
-    if (frameCopied)
-    {
-        dx11Index = _GetDx11BackBufferIndexForPresent();
+    if (!_RequestSharedBackBuffer(dx11Index))
+        return DXGI_ERROR_DEVICE_REMOVED;
 
-        frameCopied = _RequestSharedBackBuffer(dx11Index) && _WaitForCopyAllocator(_currentFakeIndex) &&
-                      _CopyDx11BackBufferToShared(dx11Index) && _WaitDx11ThenDx12() &&
-                      _CopyDx11SharedToDx12FGBackBuffer(dx11Index) && _WaitForInteropCopyOnPresentQueue();
-    }
+    if (!_CopyDx11BackBufferToShared(dx11Index))
+        return DXGI_ERROR_DEVICE_REMOVED;
 
-    if (!frameCopied)
-        LOG_ERROR("Interop copy failed, presenting without the new frame");
+    if (!_WaitDx11ThenDx12())
+        return DXGI_ERROR_DEVICE_REMOVED;
+
+    if (!_CopyDx11SharedToDx12FGBackBuffer(dx11Index))
+        return DXGI_ERROR_DEVICE_REMOVED;
+
+    if (!_WaitForInteropCopyOnPresentQueue())
+        return DXGI_ERROR_DEVICE_REMOVED;
 
     const bool fgHookedPresenter =
         State::Instance().currentFGSwapchain == _fgSwapChain && !FGHooks::IsDx12InteropPresentSC(_fgSwapChain);
 
-    // The game-facing DX11 swapchain is never presented in this wrapper.
-    // For a plain external DX12 presenter, draw Opti's overlay here.
-    // For a real FG swapchain, FGHooks::FGPresent/LocalPresent owns overlay/present-side work;
-    // drawing it here would double-enter the overlay path before the FG present hook.
+                                                                         
+                                                                     
+                                                                                               
+                                                                                      
     if (!fgHookedPresenter)
         MenuOverlayDx::Present(_fgSwapChain, SyncInterval, Flags, nullptr, _dx12CommandQueue, _handle, false);
     else
@@ -474,27 +412,27 @@ HRESULT STDMETHODCALLTYPE Dx11wDx12SC::Present(UINT SyncInterval, UINT Flags)
               dx11Index, _real3 != nullptr ? _real3->GetCurrentBackBufferIndex() : 0xFFFFFFFF, _currentFakeIndex,
               _bufferCount);
 
-    // Some memes with Vk swapchains on Lunyx and overlays
+                                                          
     if (_real != nullptr && !State::Instance().isRunningOnLinux)
     {
         UINT realFlags = Flags;
 
-        // Do not wait for it
+                             
         auto realPresentResult = _real->Present(0, realFlags);
 
         if (FAILED(realPresentResult))
             LOG_WARN("hidden real DX11 Present failed: {:X}", (UINT) realPresentResult);
     }
 
-    auto result = _fgSwapChain->Present(SyncInterval, ValidPresentFlags(_fgSwapChain, SyncInterval, Flags));
+    auto result = _fgSwapChain->Present(SyncInterval, Flags);
 
     if (dx11HudfixPresent)
         Hudfix_Dx11::PresentEnd();
 
-    if (FAILED(result))
-        LOG_ERROR("fg Present failed: {:X}", (UINT) result);
-    else if (frameCopied)
+    if (SUCCEEDED(result))
         _AdvanceFakeBackBufferIndex();
+    else
+        LOG_ERROR("fg Present failed: {:X}", (UINT) result);
 
     return result;
 }
@@ -532,14 +470,7 @@ HRESULT STDMETHODCALLTYPE Dx11wDx12SC::GetDesc(DXGI_SWAP_CHAIN_DESC* pDesc)
 
     auto result = _real->GetDesc(pDesc);
     if (SUCCEEDED(result) && pDesc != nullptr)
-    {
         pDesc->OutputWindow = _handle;
-
-        // Real one is always windowed on its hidden window
-        BOOL fullscreen = FALSE;
-        if (_fgSwapChain != nullptr && SUCCEEDED(_fgSwapChain->GetFullscreenState(&fullscreen, nullptr)))
-            pDesc->Windowed = !fullscreen;
-    }
 
     return result;
 }
@@ -550,22 +481,7 @@ HRESULT STDMETHODCALLTYPE Dx11wDx12SC::ResizeBuffers(UINT BufferCount, UINT Widt
     LOG_DEBUG("Dx11wDx12SC ResizeBuffers: count {}, size {}x{}, format {}, flags {:X}", BufferCount, Width, Height,
               (UINT) NewFormat, SwapChainFlags);
 
-    DxgiFactoryHooks::ResolveInteropSize(_handle, Width, Height);
-
-    UINT fgBufferCount = BufferCount;
-    DXGI_FORMAT fgFormat = NewFormat;
-    UINT fgFlags = SwapChainFlags;
-
-    if (!PrepareFGResize(_fgSwapChain, fgBufferCount, fgFormat, fgFlags))
-        return DXGI_ERROR_INVALID_CALL;
-
-    // Flip model presents fail after a fullscreen change until the buffers are resized, DXGI can change it on its own
-    BOOL fgFullscreen = FALSE;
-    if (_fgSwapChain != nullptr)
-        _fgSwapChain->GetFullscreenState(&fgFullscreen, nullptr);
-
-    const bool skipFgResize =
-        fgFullscreen == _fgResizedFullscreen && IsSame(_fgSwapChain, fgBufferCount, Width, Height, fgFormat, fgFlags);
+    const bool skipFgResize = IsSame(_fgSwapChain, BufferCount, Width, Height, NewFormat, SwapChainFlags);
     const bool synchronizeXeFGPresent = skipFgResize && State::Instance().activeFgOutput == FGOutput::XeFG &&
                                         State::Instance().swapchainInteropApi == SwapchainInteropApi::Dx11wDx12;
 
@@ -609,7 +525,7 @@ HRESULT STDMETHODCALLTYPE Dx11wDx12SC::ResizeBuffers(UINT BufferCount, UINT Widt
         }
         else
         {
-            fgResult = _fgSwapChain->ResizeBuffers(fgBufferCount, Width, Height, fgFormat, fgFlags);
+            fgResult = _fgSwapChain->ResizeBuffers(BufferCount, Width, Height, NewFormat, SwapChainFlags);
         }
     }
 
@@ -617,8 +533,6 @@ HRESULT STDMETHODCALLTYPE Dx11wDx12SC::ResizeBuffers(UINT BufferCount, UINT Widt
 
     if (SUCCEEDED(realResult) && SUCCEEDED(fgResult))
     {
-        _fgResizedFullscreen = fgFullscreen;
-        _fgColorSpaceDirty = true;
         _RefreshCachedSwapchainDesc();
 
         if (Config::Instance()->IsFGEnabled())
@@ -798,20 +712,8 @@ HRESULT STDMETHODCALLTYPE Dx11wDx12SC::CheckColorSpaceSupport(DXGI_COLOR_SPACE_T
 
 HRESULT STDMETHODCALLTYPE Dx11wDx12SC::SetColorSpace1(DXGI_COLOR_SPACE_TYPE ColorSpace)
 {
-    LOG_DEBUG("Dx11wDx12SC SetColorSpace1: {}", (UINT) ColorSpace);
-
     if (_fgSwapChain != nullptr)
-    {
-        auto result = _fgSwapChain->SetColorSpace1(ColorSpace);
-
-        if (SUCCEEDED(result))
-        {
-            _gameColorSpace = ColorSpace;
-            _fgColorSpaceDirty = true;
-        }
-
-        return result;
-    }
+        return _fgSwapChain->SetColorSpace1(ColorSpace);
 
     return _real3 != nullptr ? _real3->SetColorSpace1(ColorSpace) : DXGI_ERROR_DEVICE_REMOVED;
 }
@@ -826,22 +728,7 @@ HRESULT STDMETHODCALLTYPE Dx11wDx12SC::ResizeBuffers1(UINT BufferCount, UINT Wid
     if (_real3 == nullptr)
         return ResizeBuffers(BufferCount, Width, Height, Format, SwapChainFlags);
 
-    DxgiFactoryHooks::ResolveInteropSize(_handle, Width, Height);
-
-    UINT fgBufferCount = BufferCount;
-    DXGI_FORMAT fgFormat = Format;
-    UINT fgFlags = SwapChainFlags;
-
-    if (!PrepareFGResize(_fgSwapChain, fgBufferCount, fgFormat, fgFlags))
-        return DXGI_ERROR_INVALID_CALL;
-
-    // Flip model presents fail after a fullscreen change until the buffers are resized, DXGI can change it on its own
-    BOOL fgFullscreen = FALSE;
-    if (_fgSwapChain != nullptr)
-        _fgSwapChain->GetFullscreenState(&fgFullscreen, nullptr);
-
-    const bool skipFgResize =
-        fgFullscreen == _fgResizedFullscreen && IsSame(_fgSwapChain, fgBufferCount, Width, Height, fgFormat, fgFlags);
+    const bool skipFgResize = IsSame(_fgSwapChain, BufferCount, Width, Height, Format, SwapChainFlags);
     const bool synchronizeXeFGPresent = skipFgResize && State::Instance().activeFgOutput == FGOutput::XeFG &&
                                         State::Instance().swapchainInteropApi == SwapchainInteropApi::Dx11wDx12;
 
@@ -878,7 +765,7 @@ HRESULT STDMETHODCALLTYPE Dx11wDx12SC::ResizeBuffers1(UINT BufferCount, UINT Wid
     HRESULT fgResult = DXGI_ERROR_DEVICE_REMOVED;
     if (SUCCEEDED(realResult) && _fgSwapChain != nullptr)
     {
-        // The game's ppPresentQueue is not valid for the DX12 FG swapchain. Use ResizeBuffers for phase 1.
+                                                                                                           
         if (skipFgResize)
         {
             LOG_DEBUG("Skipping FG ResizeBuffers1");
@@ -886,7 +773,7 @@ HRESULT STDMETHODCALLTYPE Dx11wDx12SC::ResizeBuffers1(UINT BufferCount, UINT Wid
         }
         else
         {
-            fgResult = _fgSwapChain->ResizeBuffers(fgBufferCount, Width, Height, fgFormat, fgFlags);
+            fgResult = _fgSwapChain->ResizeBuffers(BufferCount, Width, Height, Format, SwapChainFlags);
         }
     }
 
@@ -894,8 +781,6 @@ HRESULT STDMETHODCALLTYPE Dx11wDx12SC::ResizeBuffers1(UINT BufferCount, UINT Wid
 
     if (SUCCEEDED(realResult) && SUCCEEDED(fgResult))
     {
-        _fgResizedFullscreen = fgFullscreen;
-        _fgColorSpaceDirty = true;
         _RefreshCachedSwapchainDesc();
 
         if (Config::Instance()->IsFGEnabled())
@@ -907,14 +792,6 @@ HRESULT STDMETHODCALLTYPE Dx11wDx12SC::ResizeBuffers1(UINT BufferCount, UINT Wid
 
         State::Instance().scChanged = true;
         State::Instance().SCAllowTearing = (SwapChainFlags & DXGI_SWAP_CHAIN_FLAG_ALLOW_TEARING) != 0;
-
-        if (State::Instance().currentFeature == nullptr)
-        {
-            State::Instance().screenWidth = static_cast<float>(Width);
-            State::Instance().screenHeight = static_cast<float>(Height);
-            State::Instance().lastMipBias = 100.0f;
-            State::Instance().lastMipBiasMax = -100.0f;
-        }
     }
 
     return FAILED(realResult) ? realResult : fgResult;
@@ -964,9 +841,6 @@ bool Dx11wDx12SC::_InitInteropObjects()
     }
 
     HRESULT result = S_OK;
-
-    // A failed FG resize skips the refresh, the cached count can be stale
-    _RefreshCachedSwapchainDesc();
 
     const UINT copyAllocatorCount = std::max<UINT>(_bufferCount != 0 ? _bufferCount : 3, 3);
 
@@ -1114,7 +988,7 @@ bool Dx11wDx12SC::_RequestSharedBackBuffer(UINT index)
     if (_openedDx11BackBuffers[_currentFakeIndex] != nullptr)
         return true;
 
-    // Read Dx11 sc backbuffer
+                              
     ID3D11Texture2D* sourceTexture = nullptr;
     auto result = _real->GetBuffer(index, IID_PPV_ARGS(&sourceTexture));
     if (FAILED(result) || sourceTexture == nullptr)
@@ -1123,7 +997,7 @@ bool Dx11wDx12SC::_RequestSharedBackBuffer(UINT index)
         return false;
     }
 
-    // Create shared copy
+                         
     IDXGIResource1* dxgiResource = nullptr;
     if (_sharedBackBufferHandles[_currentFakeIndex] == nullptr)
     {
@@ -1145,7 +1019,6 @@ bool Dx11wDx12SC::_RequestSharedBackBuffer(UINT index)
         if (FAILED(result) || dxgiResource == nullptr)
         {
             LOG_ERROR("shadow IDXGIResource1 query {} failed: {:X}", _currentFakeIndex, (UINT) result);
-            SafeRelease(_sharedDx11BackBufferCopies[_currentFakeIndex]);
             sourceTexture->Release();
             return false;
         }
@@ -1157,14 +1030,12 @@ bool Dx11wDx12SC::_RequestSharedBackBuffer(UINT index)
         if (FAILED(result) || _sharedBackBufferHandles[_currentFakeIndex] == nullptr)
         {
             LOG_ERROR("shadow CreateSharedHandle {} failed: {:X}", _currentFakeIndex, (UINT) result);
-            SafeRelease(_sharedDx11BackBufferCopies[_currentFakeIndex]);
-            _sharedBackBufferHandles[_currentFakeIndex] = nullptr;
             sourceTexture->Release();
             return false;
         }
     }
 
-    // Dx12 handle to Dx11 shared texture
+                                         
     result = _dx12Device->OpenSharedHandle(_sharedBackBufferHandles[_currentFakeIndex],
                                            IID_PPV_ARGS(&_openedDx11BackBuffers[_currentFakeIndex]));
     sourceTexture->Release();
@@ -1223,9 +1094,9 @@ bool Dx11wDx12SC::_WaitDx11ThenDx12()
 
     _dx11Context4->Flush();
 
-    // Important:
-    // Do not block the FG/present queue on the D3D11 shared fence.
-    // Isolate the cross-API wait on the interop copy queue.
+                 
+                                                                   
+                                                            
     result = _dx12CommandQueue->Wait(_dx12SharedFence, waitValue);
     if (FAILED(result))
     {
@@ -1285,13 +1156,6 @@ bool Dx11wDx12SC::_CopyDx11SharedToDx12FGBackBuffer(UINT dx11Index)
     }
 
     const UINT copySlot = _currentFakeIndex;
-
-    if (copySlot >= _copyAllocators.size() || copySlot >= _copyCommandLists.size())
-    {
-        LOG_ERROR("copy slot {} out of range {}", copySlot, _copyAllocators.size());
-        return false;
-    }
-
     auto allocator = _copyAllocators[copySlot];
 
     if (allocator == nullptr)
@@ -1486,10 +1350,15 @@ void Dx11wDx12SC::_RefreshCachedSwapchainDesc()
 {
     _bufferCount = ResolveBufferCount(_real, _real1);
     _bufferFormat = ResolveBufferFormat(_real, _real1);
-    _currentFakeIndex = _bufferCount > 0 ? _currentFakeIndex % _bufferCount : 0;
+    _currentFakeIndex = _bufferCount > 0 ? _currentFakeIndex : 0;
 }
 
-// D3D11 always renders to buffer 0, the runtime rotates the buffers
-UINT Dx11wDx12SC::_GetDx11BackBufferIndexForPresent() const { return 0; }
+UINT Dx11wDx12SC::_GetDx11BackBufferIndexForPresent() const
+{
+    if (_real3 != nullptr)
+        return _real3->GetCurrentBackBufferIndex();
+
+    return _bufferCount > 0 ? _currentFakeIndex : 0;
+}
 
 void Dx11wDx12SC::_AdvanceFakeBackBufferIndex() { _currentFakeIndex = (_currentFakeIndex + 1) % _bufferCount; }

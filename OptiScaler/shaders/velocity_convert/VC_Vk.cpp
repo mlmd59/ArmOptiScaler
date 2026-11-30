@@ -13,18 +13,18 @@ VelocityConvert_Vk::VelocityConvert_Vk(std::string InName, VkDevice InDevice, Vk
 
     LOG_DEBUG("{0} start!", _name);
 
-    // Setup descriptor layouts
+                               
     std::vector<VkDescriptorSetLayoutBinding> bindings = { CreateBinding(0, VK_DESCRIPTOR_TYPE_SAMPLED_IMAGE),
                                                            CreateBinding(1, VK_DESCRIPTOR_TYPE_STORAGE_IMAGE) };
     CreateLayouts(bindings);
 
-    // Setup descriptor pool sizes and allocate sets
+                                                    
     std::vector<VkDescriptorPoolSize> poolSizes = { { VK_DESCRIPTOR_TYPE_SAMPLED_IMAGE, _maxFramesInFlight },
                                                     { VK_DESCRIPTOR_TYPE_STORAGE_IMAGE, _maxFramesInFlight } };
     CreateDescriptorPool(poolSizes, _maxFramesInFlight);
     CreateDescriptorSets(_descriptorSetLayout, _descriptorPool, _descriptorSets);
 
-    // Load precompiled shader and create compute pipeline
+                                                          
     std::vector<char> shaderCode(vc_spv, vc_spv + sizeof(vc_spv));
     if (!CreateComputePipeline(_device, _pipelineLayout, &_pipeline, shaderCode))
     {
@@ -54,8 +54,8 @@ bool VelocityConvert_Vk::Dispatch(VkCommandBuffer InCmdList, VkImageView InResou
     barrier.image = _intermediateImage;
     barrier.subresourceRange = { VK_IMAGE_ASPECT_COLOR_BIT, 0, 1, 0, 1 };
 
-    // Whole image gets overwritten, previous contents can be discarded.
-    // Only an execution dependency is needed against the previous frame's reads
+                                                                        
+                                                                                
     barrier.oldLayout = VK_IMAGE_LAYOUT_UNDEFINED;
     barrier.newLayout = VK_IMAGE_LAYOUT_GENERAL;
     barrier.srcAccessMask = 0;

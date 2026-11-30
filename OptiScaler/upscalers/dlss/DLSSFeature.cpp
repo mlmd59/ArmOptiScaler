@@ -8,18 +8,20 @@ void DLSSFeature::ProcessEvaluateParams(NVSDK_NGX_Parameter* InParameters)
 {
     LOG_FUNC();
 
-    // override sharpness, _sharpness is zeroed by the base when RCAS runs this frame
+                         
     if (Config::Instance()->OverrideSharpness.value_or_default() && !Config::Instance()->RcasEnabled.value_or_default())
     {
-        InParameters->Set(NVSDK_NGX_Parameter_Sharpness, _sharpness);
+        auto sharpness = Config::Instance()->Sharpness.value_or_default();
+        sharpness = std::min(sharpness, 1.0f);
+        InParameters->Set(NVSDK_NGX_Parameter_Sharpness, sharpness);
     }
-    // rcas enabled
-    else if (Config::Instance()->RcasEnabled.value_or_default())
+                   
+    else
     {
         InParameters->Set(NVSDK_NGX_Parameter_Sharpness, 0.0f);
     }
 
-    // Read render resolution
+                             
     unsigned int width;
     unsigned int height;
     GetRenderResolution(InParameters, &width, &height);
@@ -32,7 +34,7 @@ void DLSSFeature::ProcessInitParams(NVSDK_NGX_Parameter* InParameters)
 {
     LOG_FUNC();
 
-    // Create flags -----------------------------
+                                                 
     unsigned int featureFlags = 0;
 
     if (DepthInverted())
@@ -55,7 +57,7 @@ void DLSSFeature::ProcessInitParams(NVSDK_NGX_Parameter* InParameters)
 
     InParameters->Set(NVSDK_NGX_Parameter_DLSS_Feature_Create_Flags, featureFlags);
 
-    // Resolution -----------------------------
+                                               
     if (Config::Instance()->OutputScalingEnabled.value_or_default() && (LowResMV() || RenderWidth() == DisplayWidth()))
     {
         LOG_DEBUG("Output Scaling is active");
@@ -89,7 +91,7 @@ void DLSSFeature::ProcessInitParams(NVSDK_NGX_Parameter* InParameters)
         _targetWidth = RenderWidth();
         _targetHeight = RenderHeight();
 
-        // enable output scaling to restore image
+                                                 
         if (LowResMV())
         {
             Config::Instance()->OutputScalingMultiplier.set_volatile_value(1.0f);
@@ -321,7 +323,8 @@ void DLSSFeature::Shutdown()
 {
     LOG_FUNC();
 
-    // NGX requirement hooks are shared by all features and stay for the session
+    if (NVNGXProxy::NVNGXModule() != nullptr)
+        UnhookApis();
 
     LOG_FUNC_RESULT(0);
 }

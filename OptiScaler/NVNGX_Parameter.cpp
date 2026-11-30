@@ -7,12 +7,11 @@
 #include <ankerl/unordered_dense.h>
 #include <misc/IdentifyGpu.h>
 #include <framegen/nvngx/Nvngx_FG.h>
-#include <upscalers/nvngx/Nvngx_RR.h>
 
-/// @brief Calculates the resolution scaling ratio override based on the provided quality level and current
-/// configuration.
-/// @param input The performance quality value (e.g. Quality, Balanced, Performance).
-/// @return An optional float containing the ratio if an override applies.
+                                                                                                           
+                  
+                                                                                     
+                                                                          
 std::optional<float> GetQualityOverrideRatio(const NVSDK_NGX_PerfQuality_Value input)
 {
     std::optional<float> output;
@@ -28,7 +27,7 @@ std::optional<float> GetQualityOverrideRatio(const NVSDK_NGX_PerfQuality_Value i
     }
 
     if (!Config::Instance()->QualityRatioOverrideEnabled.value_or_default())
-        return output; // override not enabled
+        return output;                        
 
     switch (input)
     {
@@ -78,9 +77,9 @@ std::optional<float> GetQualityOverrideRatio(const NVSDK_NGX_PerfQuality_Value i
 
 NVNGX_Parameters::NVNGX_Parameters(API api, bool isPersistent) : Api(api)
 {
-    // Old flag used to indicate custom table. Obsolete?
+                                                        
     Set("OptiScaler", 1);
-    // New tracking flag
+                        
     Set(NGX_AllocTypes::AllocKey.data(),
         isPersistent ? NGX_AllocTypes::InternPersistent : NGX_AllocTypes::InternDynamic);
 }
@@ -148,7 +147,7 @@ NVSDK_NGX_Result NVNGX_Parameters::Get(const char* key, unsigned long long* valu
             return result;
         }
     }
-#endif // ENABLE_ENCAPSULATED_PARAMS
+#endif                              
 
     return NVSDK_NGX_Result_Fail;
 }
@@ -174,7 +173,7 @@ NVSDK_NGX_Result NVNGX_Parameters::Get(const char* key, float* value) const
             return result;
         }
     }
-#endif // ENABLE_ENCAPSULATED_PARAMS
+#endif                              
 
     return NVSDK_NGX_Result_Fail;
 }
@@ -200,7 +199,7 @@ NVSDK_NGX_Result NVNGX_Parameters::Get(const char* key, double* value) const
             return result;
         }
     }
-#endif // ENABLE_ENCAPSULATED_PARAMS
+#endif                              
 
     return NVSDK_NGX_Result_Fail;
 }
@@ -226,7 +225,7 @@ NVSDK_NGX_Result NVNGX_Parameters::Get(const char* key, unsigned int* value) con
             return result;
         }
     }
-#endif // ENABLE_ENCAPSULATED_PARAMS
+#endif                              
 
     return NVSDK_NGX_Result_Fail;
 }
@@ -252,7 +251,7 @@ NVSDK_NGX_Result NVNGX_Parameters::Get(const char* key, int* value) const
             return result;
         }
     }
-#endif // ENABLE_ENCAPSULATED_PARAMS
+#endif                              
 
     return NVSDK_NGX_Result_Fail;
 }
@@ -278,7 +277,7 @@ NVSDK_NGX_Result NVNGX_Parameters::Get(const char* key, void** value) const
             return result;
         }
     }
-#endif // ENABLE_ENCAPSULATED_PARAMS
+#endif                              
 
     return NVSDK_NGX_Result_Fail;
 }
@@ -304,7 +303,7 @@ NVSDK_NGX_Result NVNGX_Parameters::Get(const char* key, ID3D11Resource** value) 
             return result;
         }
     }
-#endif // ENABLE_ENCAPSULATED_PARAMS
+#endif                              
 
     return NVSDK_NGX_Result_Fail;
 }
@@ -330,28 +329,27 @@ NVSDK_NGX_Result NVNGX_Parameters::Get(const char* key, ID3D12Resource** value) 
             return result;
         }
     }
-#endif // ENABLE_ENCAPSULATED_PARAMS
+#endif                              
 
     return NVSDK_NGX_Result_Fail;
 }
 
 void NVNGX_Parameters::Reset()
 {
-    // Preserve usage type if set
-    uint32_t allocType = NGX_AllocTypes::Unknown;
-    NVSDK_NGX_Result result = Get(NGX_AllocTypes::AllocKey.data(), &allocType);
-
+    if (!m_values.empty())
     {
-        const std::lock_guard<std::mutex> lock(m_mutex);
+                                     
+        uint32_t allocType = NGX_AllocTypes::Unknown;
+        NVSDK_NGX_Result result = Get(NGX_AllocTypes::AllocKey.data(), &allocType);
         m_values.clear();
-    }
 
-    if (result != NVSDK_NGX_Result_Fail)
-        Set(NGX_AllocTypes::AllocKey.data(), allocType);
+        if (result != NVSDK_NGX_Result_Fail)
+            Set(NGX_AllocTypes::AllocKey.data(), allocType);
+    }
 
     LOG_DEBUG("Start");
 
-    // As fallback using api during params creation
+                                                   
     InitNGXParameters(this, Api);
 
     LOG_DEBUG("End");
@@ -359,7 +357,6 @@ void NVNGX_Parameters::Reset()
 
 std::vector<std::string> NVNGX_Parameters::enumerate() const
 {
-    const std::lock_guard<std::mutex> lock(m_mutex);
     std::vector<std::string> keys;
     for (auto& value : m_values)
     {
@@ -479,7 +476,7 @@ NVSDK_NGX_Result NVSDK_CONV NVSDK_NGX_DLSS_GetOptimalSettingsCallback(NVSDK_NGX_
     InParams->Set(NVSDK_NGX_Parameter_OutWidth, OutWidth);
     InParams->Set(NVSDK_NGX_Parameter_OutHeight, OutHeight);
 
-    // DRS minimum resolution
+                             
     if (Config::Instance()->DrsMinOverrideEnabled.value_or_default() || enumPQValue == NVSDK_NGX_PerfQuality_Value_DLAA)
     {
         InParams->Set(NVSDK_NGX_Parameter_DLSS_Get_Dynamic_Min_Render_Width, OutWidth);
@@ -494,7 +491,7 @@ NVSDK_NGX_Result NVSDK_CONV NVSDK_NGX_DLSS_GetOptimalSettingsCallback(NVSDK_NGX_
         }
         else
         {
-            // DLSS normally only supports DRS in range of 0.5 and 1.0
+                                                                      
             auto drsMinWidth = (unsigned int) ((float) Width * 0.5f);
             auto drsMinHeight = (unsigned int) ((float) Height * 0.5f);
 
@@ -511,7 +508,7 @@ NVSDK_NGX_Result NVSDK_CONV NVSDK_NGX_DLSS_GetOptimalSettingsCallback(NVSDK_NGX_
         }
     }
 
-    // DRS maximum resolution
+                             
 
     if (Config::Instance()->DrsMaxOverrideEnabled.value_or_default())
     {
@@ -555,7 +552,7 @@ NVSDK_NGX_Result NVSDK_CONV NVSDK_NGX_DLSSD_GetOptimalSettingsCallback(NVSDK_NGX
     float scalingRatio = 0.0f;
     int PerfQualityValue;
 
-    // If any of these params are uninitialized, return fail
+                                                            
     if (InParams->Get(NVSDK_NGX_Parameter_Width, &Width) != NVSDK_NGX_Result_Success ||
         InParams->Get(NVSDK_NGX_Parameter_Height, &Height) != NVSDK_NGX_Result_Success ||
         InParams->Get(NVSDK_NGX_Parameter_PerfQualityValue, &PerfQualityValue) != NVSDK_NGX_Result_Success)
@@ -634,7 +631,7 @@ NVSDK_NGX_Result NVSDK_CONV NVSDK_NGX_DLSSD_GetOptimalSettingsCallback(NVSDK_NGX
     InParams->Set(NVSDK_NGX_Parameter_OutWidth, OutWidth);
     InParams->Set(NVSDK_NGX_Parameter_OutHeight, OutHeight);
 
-    // DRS minimum resolution
+                             
     if (Config::Instance()->DrsMinOverrideEnabled.value_or_default())
     {
         InParams->Set(NVSDK_NGX_Parameter_DLSS_Get_Dynamic_Min_Render_Width, OutWidth);
@@ -647,7 +644,7 @@ NVSDK_NGX_Result NVSDK_CONV NVSDK_NGX_DLSSD_GetOptimalSettingsCallback(NVSDK_NGX
     }
     else
     {
-        // DLSS normally only supports DRS in range of 0.5 and 1.0
+                                                                  
         auto drsMinWidth = (unsigned int) ((float) Width * 0.5f);
         auto drsMinHeight = (unsigned int) ((float) Height * 0.5f);
 
@@ -663,7 +660,7 @@ NVSDK_NGX_Result NVSDK_CONV NVSDK_NGX_DLSSD_GetOptimalSettingsCallback(NVSDK_NGX
         }
     }
 
-    // DRS maximum resolution
+                             
     if (Config::Instance()->DrsMaxOverrideEnabled.value_or_default())
     {
         InParams->Set(NVSDK_NGX_Parameter_DLSS_Get_Dynamic_Max_Render_Width, OutWidth);
@@ -812,12 +809,12 @@ void InitNGXParameters(NVSDK_NGX_Parameter* InParams, API api)
         InParams->Set(NVSDK_NGX_Parameter_FrameInterpolation_NeedsUpdatedDriver, 0);
         InParams->Set(NVSDK_NGX_Parameter_FrameInterpolation_FeatureInitResult, 1);
 
-        // Streamline handle the max interpolated frame count
-        // Nvngx replacement overrides whatever the real driver table reports (e.g. 1 on RTX 40)
+                                                             
+                                                                                                
         int countMax = 1;
 
         if (State::Instance().activeFgNvngx != FGNvngxReplacement::None)
-            countMax = Nvngx_FG::streamlineMaxFakeFramesCount(api);
+            countMax = std::max(1, Nvngx_FG::getMaxFakeFramesCount());
         else
             InParams->Get("DLSSG.MultiFrameCountMax", &countMax);
 
@@ -836,9 +833,6 @@ void InitNGXParameters(NVSDK_NGX_Parameter* InParams, API api)
             InParams->Set("FrameGeneration.MinDriverVersionMajor", 0);
         }
     }
-
-    // Ray reconstruction is available when it doesn't run on NVIDIA's DLSSD
-    Nvngx_RR::PopulateParameters(InParams, api);
 }
 
 NVNGX_Parameters* GetNGXParameters(API api, bool isPersistent)

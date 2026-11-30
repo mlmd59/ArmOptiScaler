@@ -19,23 +19,23 @@ typedef decltype(&VerQueryValueW) PFN_VerQueryValueW;
 
 static IID streamlineRiid {};
 
-/// <summary>
-/// Returns caller module filename
-/// Don't forget to add #pragma intrinsic(_ReturnAddress)
-/// </summary>
-/// <param name="returnAddress">Use _ReturnAddress() for this</param>
-/// <returns>Caller module filename</returns>
+             
+                                  
+                                                         
+              
+                                                                     
+                                             
 std::string Util::WhoIsTheCaller(void* returnAddress)
 {
     char callerPath[MAX_PATH] = { 0 };
 
-    // Get the return address from the current function call.
-    // void* returnAddress = _ReturnAddress();
+                                                             
+                                              
 
-    // Get the base address of the module containing the return address.
+                                                                        
     if (HMODULE hModule = GetCallerModule(returnAddress); hModule != nullptr)
     {
-        // Get the full path of the calling module.
+                                                   
         GetModuleFileNameA(hModule, callerPath, sizeof(callerPath));
         auto path = std::filesystem::path(callerPath);
 
@@ -67,11 +67,11 @@ std::wstring Util::GetWindowTitle(HWND hwnd)
     const int maxLength = 512;
     wchar_t buffer[maxLength] = { 0 };
 
-    // First, check if the window is valid and visible
+                                                      
     if (!IsWindow(hwnd) || !IsWindowVisible(hwnd))
         return L"";
 
-    // Try to get the text using SendMessageTimeout to avoid hanging
+                                                                    
     LRESULT result = 0;
     if (SendMessageTimeoutW(hwnd, WM_GETTEXT, (WPARAM) maxLength, (LPARAM) buffer, SMTO_ABORTIFHUNG | SMTO_BLOCK, 2,
                             (PDWORD_PTR) &result) != 0)
@@ -92,7 +92,7 @@ bool Util::GetRealWindowsVersion(OSVERSIONINFOW& osInfo)
         {
             osInfo.dwOSVersionInfoSize = sizeof(osInfo);
 
-            if (fxPtr(&osInfo) == 0) // STATUS_SUCCESS == 0
+            if (fxPtr(&osInfo) == 0)                       
                 return true;
         }
     }
@@ -172,8 +172,8 @@ static bool HasUnrealBinariesParentStructure(const std::filesystem::path& exePat
 
 void Util::GetExeInfo()
 {
-    // In case of working ag version.dll
-    // Loading original dll from system
+                                        
+                                       
 
     auto exePath = Util::ExePath();
     auto exeDir = exePath.parent_path();
@@ -314,8 +314,8 @@ std::filesystem::path Util::DllPath()
 
 std::optional<std::filesystem::path> Util::NvngxPath()
 {
-    // Checking _nvngx.dll / nvngx.dll location from registry based on DLSSTweaks
-    // https://github.com/emoose/DLSSTweaks/blob/7ebf418c79670daad60a079c0e7b84096c6a7037/src/ProxyNvngx.cpp#L303
+                                                                                 
+                                                                                                                 
     LOG_INFO("trying to load nvngx from registry path!");
 
     HKEY regNGXCore;
@@ -377,7 +377,7 @@ std::filesystem::path Util::ExePath()
     return exe;
 }
 
-// ReShade checks for "d3d12" in its own name so also accept d3d12-ReShade64.dll
+                                                                                
 std::filesystem::path Util::ReShadePath()
 {
     auto dir = ExePath().parent_path();
@@ -419,31 +419,6 @@ HWND Util::GetProcessWindow()
     return hwnd;
 }
 
-// Overlays and hook libraries use small swapchains, 0 size means the window's client size
-bool Util::IsOverlaySwapchain(HWND hwnd, UINT width, UINT height)
-{
-    RECT rect {};
-    bool windowSize = false;
-    if ((width == 0 || height == 0) && hwnd != nullptr && GetClientRect(hwnd, &rect))
-    {
-        windowSize = true;
-
-        if (width == 0)
-            width = static_cast<UINT>(rect.right - rect.left);
-
-        if (height == 0)
-            height = static_cast<UINT>(rect.bottom - rect.top);
-    }
-
-    const bool overlay = (width != 0 && width < 100) || (height != 0 && height < 100);
-
-    // Shows games which create their swapchain on a small window and resize it later
-    if (overlay && windowSize)
-        LOG_INFO("0 sized swapchain uses window size {}x{}, treating it as overlay", width, height);
-
-    return overlay;
-}
-
 static inline std::string LogLastError()
 {
     DWORD errorCode = GetLastError();
@@ -471,36 +446,36 @@ static inline std::string LogLastError()
 
 bool Util::GetFileVersion(std::wstring dllPath, version_t* fileVersionOut, version_t* productVersionOut)
 {
-    // Step 1: Get the size of the version information
+                                                      
     DWORD handle = 0;
     DWORD versionSize = GetFileVersionInfoSizeW(dllPath.c_str(), &handle);
 
     if (versionSize == 0)
     {
-        // LOG_ERROR("Failed to get version info size: {0:X}", LogLastError());
+                                                                               
         return false;
     }
 
-    // Step 2: Allocate buffer and get the version information
+                                                              
     std::vector<BYTE> versionInfo(versionSize);
     if (!GetFileVersionInfoW(dllPath.c_str(), handle, versionSize, versionInfo.data()))
     {
-        // LOG_ERROR("Failed to get version info: {0:X}", LogLastError());
+                                                                          
         return false;
     }
 
-    // Step 3: Extract the version information
+                                              
     VS_FIXEDFILEINFO* fileInfo = nullptr;
     UINT size = 0;
     if (!VerQueryValueW(versionInfo.data(), L"\\", reinterpret_cast<LPVOID*>(&fileInfo), &size))
     {
-        // LOG_ERROR("Failed to query version value: {0:X}", LogLastError());
+                                                                             
         return false;
     }
 
     if (fileInfo != nullptr && fileVersionOut != nullptr)
     {
-        // Extract major, minor, build, and revision numbers from version information
+                                                                                     
         DWORD fileVersionMS = fileInfo->dwFileVersionMS;
         DWORD fileVersionLS = fileInfo->dwFileVersionLS;
 
@@ -528,7 +503,7 @@ bool Util::GetFileVersion(std::wstring dllPath, version_t* fileVersionOut, versi
     return true;
 }
 
-// ProductVersion string from the version resource, falling back to FileVersion
+                                                                               
 std::string Util::GetFileVersionString(std::wstring dllPath)
 {
     DWORD handle = 0;
@@ -590,14 +565,12 @@ std::optional<std::filesystem::path> Util::FindFilePath(const std::filesystem::p
                                                         const std::filesystem::path& fileName)
 {
     std::filesystem::path optiPath(Config::Instance()->MainDllPath.value());
-    auto normalizedStreamlinePath = (optiPath / L"streamline").lexically_normal();
-
-    // Custom provider dlls use the standard names but are only loaded from their own folders
-    auto normalizedCustomPath = (optiPath / L"custom").lexically_normal();
+    optiPath /= L"streamline";
+    auto normalizedStreamlinePath = optiPath.lexically_normal();
 
     const bool isDlssgOutput = State::Instance().activeFgOutput == FGOutput::DLSSG;
 
-    // 1) Direct check in startDir
+                                  
     std::filesystem::path candidate = startDir / fileName;
     if (std::filesystem::exists(candidate) && std::filesystem::is_regular_file(candidate))
     {
@@ -605,7 +578,7 @@ std::optional<std::filesystem::path> Util::FindFilePath(const std::filesystem::p
         return candidate;
     }
 
-    // Helper lambda to perform a Breadth-First Search (shallowest files first)
+                                                                               
     auto SearchDirectoryBFS = [&](const std::filesystem::path& root) -> std::optional<std::filesystem::path>
     {
         std::queue<std::filesystem::path> directoriesToSearch;
@@ -632,8 +605,7 @@ std::optional<std::filesystem::path> Util::FindFilePath(const std::filesystem::p
                 else if (entry.path().filename() == fileName)
                 {
                     auto normalizedPath = entry.path().lexically_normal();
-                    if (!IsSubpath(normalizedPath, normalizedCustomPath) &&
-                        (isDlssgOutput || !IsSubpath(normalizedPath, normalizedStreamlinePath)))
+                    if (isDlssgOutput || !IsSubpath(normalizedPath, normalizedStreamlinePath))
                     {
                         return entry.path();
                     }
@@ -643,27 +615,27 @@ std::optional<std::filesystem::path> Util::FindFilePath(const std::filesystem::p
         return std::nullopt;
     };
 
-    // 2) Breadth-First search under startDir
+                                             
     if (auto foundPath = SearchDirectoryBFS(startDir))
     {
         LOG_INFO(L"{} found at {}", fileName.wstring(), foundPath.value().wstring());
         return foundPath;
     }
 
-    // 3) Unreal-Engine/WinGDK fallback: check for Win64 or WinGDK in parent (and for other special games)
+                                                                            
     std::filesystem::path parent = startDir.parent_path().parent_path();
     uint32_t cnt = 0;
     for (const char* folder : { "Win64", "WinGDK", "Win64MasterMasterSteamPGO" })
     {
         if (std::filesystem::exists(parent / folder) && std::filesystem::is_directory(parent / folder))
         {
-            // Move up two more levels from 'parent' to reach UE project root, but one level for KCD2
+                                                                                                    
             std::filesystem::path gameRoot;
             if (cnt < 2)
             {
                 do
                 {
-                    // Check one below Win64, old UE games have binaries here
+                                                                             
                     gameRoot = parent.parent_path();
 
                     if (std::filesystem::exists(gameRoot / "Binaries") &&
@@ -673,7 +645,7 @@ std::optional<std::filesystem::path> Util::FindFilePath(const std::filesystem::p
                         break;
                     }
 
-                    // Check two below Win64, newer UE games have binaries here
+                                                                               
                     gameRoot = gameRoot.parent_path();
 
                     if (std::filesystem::exists(gameRoot / "Binaries") &&
@@ -687,93 +659,47 @@ std::optional<std::filesystem::path> Util::FindFilePath(const std::filesystem::p
             else
                 gameRoot = parent.parent_path();
 
-            // Run Breadth-First Search on the gameRoot fallback
+                                                                
             if (auto foundPath = SearchDirectoryBFS(gameRoot))
             {
                 LOG_INFO(L"{} found at {}", fileName.wstring(), foundPath.value().wstring());
                 return foundPath;
             }
 
-            // If not found under this folder, break to avoid double-search
+                                                                           
             break;
         }
 
         cnt++;
     }
 
-    // 4) Optional extended search for special games. Search for Plugins and its subdirectories
-    if (State::Instance().gameQuirks & GameQuirk::ExtendedSearch)
-
-    {
-        std::filesystem::path ancestor = startDir;
-        for (uint32_t level = 0; level < 4 && !ancestor.empty(); ++level)
-        {
-            std::vector<std::filesystem::path> pluginRoots;
-            std::error_code ec;
-            if (std::filesystem::is_directory(ancestor, ec) && !ec)
-            {
-                std::filesystem::recursive_directory_iterator it(
-                    ancestor, std::filesystem::directory_options::skip_permission_denied, ec);
-                const std::filesystem::recursive_directory_iterator end;
-                while (!ec && it != end)
-                {
-                    if (it.depth() >= 5)
-                        it.disable_recursion_pending();
-                    std::error_code entryEc;
-                    if (it->is_directory(entryEc) && !entryEc && it->path().filename() == L"Plugins")
-                    {
-                        pluginRoots.push_back(it->path());
-                        it.disable_recursion_pending();
-                    }
-                    it.increment(ec);
-                }
-            }
-            for (const auto& pluginRoot : pluginRoots)
-            {
-                LOG_INFO(L"Extended search: searching at {}", pluginRoot.wstring());
-                if (auto foundPath = SearchDirectoryBFS(pluginRoot))
-                {
-                    LOG_INFO(L"{} found by extended search at {}", fileName.wstring(), foundPath.value().wstring());
-                    return foundPath;
-                }
-            }
-
-            if (!pluginRoots.empty())
-                break;
-            const auto parentPath = ancestor.parent_path();
-            if (parentPath == ancestor)
-                break;
-            ancestor = parentPath;
-        }
-    }
-
-    // Not found anywhere
+                         
     return std::nullopt;
 }
 
 int Util::GetActiveRefreshRate(HWND hwnd)
 {
-    // Step 1: Get monitor handle
+                                 
     HMONITOR hMon = MonitorFromWindow(hwnd, MONITOR_DEFAULTTONEAREST);
     if (!hMon)
         return 0;
 
-    // Step 2: Get monitor device name
+                                      
     MONITORINFOEXW mi = {};
     mi.cbSize = sizeof(mi);
 
     if (!GetMonitorInfoW(hMon, &mi))
         return 0;
 
-    // Step 3: Query active display mode
+                                        
     DEVMODEW dm = {};
     dm.dmSize = sizeof(dm);
 
-    // Use ENUM_CURRENT_SETTINGS to get ACTUAL active mode
+                                                          
     if (!EnumDisplaySettingsW(mi.szDevice, ENUM_CURRENT_SETTINGS, &dm))
         return 0;
 
-    // Note: dmDisplayFrequency may contain 0 or 1 for "unspecified" in rare driver cases.
+                                                                                          
     return dm.dmDisplayFrequency;
 }
 
@@ -829,56 +755,9 @@ Util::MonitorInfo Util::GetMonitorInfoForOutput(IDXGIOutput* pOutput)
     return out;
 }
 
-// ReShade's IID_UnwrappedObject (6.7+) and its D3D12CommandQueue proxy
-static constexpr GUID ReShadeUnwrappedObject = {
-    0x7f2c9a11, 0x3b4e, 0x4d6a, { 0x81, 0x2f, 0x5e, 0x9c, 0xd3, 0x7a, 0x1b, 0x42 }
-};
-static constexpr GUID ReShadeCommandQueue = {
-    0x2c576d2a, 0x0c1c, 0x4d1d, { 0xad, 0x7c, 0xbc, 0x4f, 0xae, 0xc1, 0x5a, 0xbc }
-};
-
-// Special K's IWrapDXGISwapChain
-static constexpr GUID SpecialKSwapChain = {
-    0x24430a12, 0x6e3c, 0x4706, { 0xaf, 0xfa, 0xb3, 0xee, 0xf2, 0xdf, 0x41, 0x02 }
-};
-
-static bool HasInterface(IUnknown* pObject, const GUID& riid)
-{
-    IUnknown* result = nullptr;
-
-    if (pObject->QueryInterface(riid, (void**) &result) != S_OK || result == nullptr)
-        return false;
-
-    result->Release();
-    return true;
-}
-
-void Util::WarnIfProxy(std::string functionName, IUnknown* pObject)
-{
-    if (pObject == nullptr)
-        return;
-
-    if (HasInterface(pObject, ReShadeUnwrappedObject))
-        LOG_WARN("{} ReShade proxy found", functionName);
-    else if (HasInterface(pObject, ReShadeCommandQueue))
-        LOG_WARN("{} ReShade proxy found, ReShade before 6.7 can't be unwrapped", functionName);
-    else if (HasInterface(pObject, SpecialKSwapChain))
-        LOG_WARN("{} Special K proxy found", functionName);
-}
-
-IUnknown* Util::GetReShadeOriginal(IUnknown* pObject)
-{
-    IUnknown* original = nullptr;
-
-    if (pObject == nullptr || pObject->QueryInterface(ReShadeUnwrappedObject, (void**) &original) != S_OK)
-        return nullptr;
-
-    return original;
-}
-
 bool Util::CheckForRealObject(std::string functionName, IUnknown* pObject, IUnknown** ppRealObject)
 {
-    // Need to check if this is necessary
+                                         
 
     if (streamlineRiid.Data1 == 0)
     {
@@ -1039,7 +918,7 @@ std::map<Util::Luid, std::filesystem::path> Util::GetDriverStore()
 {
     std::map<Util::Luid, std::filesystem::path> result;
 
-    // Load D3DKMT functions dynamically
+                                        
     bool libraryLoaded = false;
     HMODULE hGdi32 = KernelBaseProxy::GetModuleHandleW_()(L"Gdi32.dll");
 
@@ -1079,14 +958,14 @@ std::map<Util::Luid, std::filesystem::path> Util::GetDriverStore()
 
         D3DKMT_ENUMADAPTERS enumAdapters = {};
 
-        // Query the number of adapters first
+                                             
         if (o_D3DKMTEnumAdapters(&enumAdapters) != 0)
         {
             LOG_ERROR("Failed to enumerate adapters.");
             break;
         }
 
-        // If there are any adapters, the first one should be in the list
+                                                                         
         if (enumAdapters.NumAdapters > 0)
         {
             for (size_t i = 0; i < enumAdapters.NumAdapters; i++)

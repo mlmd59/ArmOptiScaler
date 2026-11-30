@@ -7,7 +7,7 @@
 
 namespace
 {
-// Every known version takes 2 or 3 arguments, the extra ones are forwarded untouched
+                                                                                     
 typedef uint32_t (*PFN_CreateModel)(void* context, uint32_t preset, void* arg3, void* arg4);
 
 struct HookedModule
@@ -16,8 +16,8 @@ struct HookedModule
     PFN_CreateModel o_CreateModel = nullptr;
 };
 
-// Each hooked module needs a detour of its own to know which original to call,
-// one for the driver dll and the rest for FFX SDK dlls the game and Opti load, custom upscalers included
+                                                                               
+                                                                                                         
 std::array<HookedModule, 8> hookedModules {};
 std::mutex hookMutex;
 
@@ -25,7 +25,7 @@ uint32_t CorrectedPreset(uint32_t preset)
 {
     auto correctedPreset = preset;
 
-    // Fixup for Quality preset sometimes using model 0, sometimes using model 1
+                                                                                
     if (State::Instance().currentFeature)
     {
         auto target = State::Instance().currentFeature->TargetWidth();
@@ -90,7 +90,7 @@ std::vector<Instruction> Disassemble(std::span<const uint8_t> code)
 
 uint8_t Rex(const Instruction& instruction) { return (instruction.bytes[0] & 0xF0) == 0x40 ? instruction.bytes[0] : 0; }
 
-// cmp r/m32, 4 - opcode 83 with 7 in the ModRM reg field, optionally after a REX prefix
+                                                                                        
 bool IsCompareWith4(const Instruction& instruction)
 {
     auto bytes = instruction.bytes;
@@ -100,7 +100,7 @@ bool IsCompareWith4(const Instruction& instruction)
            bytes[instruction.length - 1] == 4;
 }
 
-// mov r32, imm32 - opcode B8+r, REX.B extends the register number
+                                                                  
 bool IsMoveImmediate(const Instruction& instruction, uint8_t& reg, uint32_t& value)
 {
     auto rex = Rex(instruction);
@@ -114,7 +114,7 @@ bool IsMoveImmediate(const Instruction& instruction, uint8_t& reg, uint32_t& val
     return true;
 }
 
-// cmp r/m32, r32 or cmp r32, r/m32 (opcodes 39 and 3B) where either register is in the mask
+                                                                                            
 bool IsCompareWithRegister(const Instruction& instruction, uint16_t registers)
 {
     auto rex = Rex(instruction);
@@ -138,14 +138,14 @@ bool IsJumpIfEqual(const Instruction& instruction)
 
 bool IsDirectCall(const Instruction& instruction) { return instruction.length == 5 && instruction.bytes[0] == 0xE8; }
 
-// call rel32 or call r/m64 (FF with 2 in the ModRM reg field)
+                                                              
 bool IsCall(const Instruction& instruction)
 {
     auto opcode = instruction.bytes + (Rex(instruction) != 0 ? 1 : 0);
     return IsDirectCall(instruction) || (instruction.length >= 2 && opcode[0] == 0xFF && ((opcode[1] >> 3) & 7) == 2);
 }
 
-// rax, rcx, rdx, r8-r11, a call can change any of them
+                                                       
 constexpr uint16_t VolatileRegisters = 0x0F07;
 
 void* CallTarget(const Instruction& call)
@@ -155,13 +155,13 @@ void* CallTarget(const Instruction& call)
     return const_cast<uint8_t*>(call.bytes + call.length + displacement);
 }
 
-// The dispatch only recreates the network when needed, preset 4 is the one used for dynamic resolution:
-//
-//     if (!created || flagsChanged || (preset != context->preset && context->preset != 4))
-//         CreateModel(context, preset, ...);
-//
-// Every version so far compiles the last check into `cmp reg, 4` + `jz`, then sets up the arguments and calls it.
-// Newer ones (SDK 4.1.2) keep the 4 in a register instead, `mov r15d, 4` ... `cmp eax, r15d` + `jz`
+                                                                                                        
+  
+                                                                                           
+                                             
+  
+                                                                                                                  
+                                                                                                    
 void* FindCreateModel(HMODULE module)
 {
     constexpr size_t MaxArgumentSetupInstructions = 6;
@@ -175,12 +175,12 @@ void* FindCreateModel(HMODULE module)
         return nullptr;
     }
 
-    // Dispatch is the last virtual function of FFX providers
+                                                             
     auto dispatch = vtable[virtualFunctions - 1];
 
     std::vector<void*> candidates;
 
-    // Bit per register last loaded with 4
+                                          
     uint16_t registersWith4 = 0;
 
     for (auto chunk : scanner::GetFunctionChunks(module, dispatch))
@@ -231,7 +231,7 @@ void* FindCreateModel(HMODULE module)
     return candidates.front();
 }
 
-} // namespace
+}             
 
 void FSR4Presets::Hook(HMODULE module)
 {

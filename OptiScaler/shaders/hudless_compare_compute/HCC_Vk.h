@@ -4,7 +4,7 @@
 
 #include "precompile/HCC_Shader_Vk.h"
 
-// Tints what differs between hudless and present pink, same bindings as HudCopy
+                                                                                
 class HCC_Vk : public HudCopy_Vk
 {
     struct alignas(256) InternalCompareParams

@@ -4,15 +4,15 @@
 #include <framegen/IFGFeature_Vk.h>
 #include <shaders/reproject/Reproject_Vk.h>
 
-// The game's own swapchain, the presented image gets reprojected with the newest mouse input right before the present
+                                                                                                                      
 class Reprojection_Vk : public virtual IFGFeature_Vk
 {
   private:
     std::unique_ptr<Reproject_Vk> _reproject;
 
     std::vector<VkImage> _swapchainImages;
-    std::vector<VkSemaphore> _reprojectedSemaphores; // one per swapchain image, its present waits for it
-    bool _canReproject = false;                      // swapchain images can be copied from and blitted to
+    std::vector<VkSemaphore> _reprojectedSemaphores;                                                     
+    bool _canReproject = false;                                                                           
 
     ImageCopy _presentCopy;
     ImageCopy _hudlessCopy;
@@ -20,11 +20,11 @@ class Reprojection_Vk : public virtual IFGFeature_Vk
 
     void ReleaseSwapchainResources();
 
-    // Records and submits the reprojection of the presented image, returns the semaphore the present has to wait for
+                                                                                                                     
     VkSemaphore ReprojectPresent(VkQueue queue, const VkPresentInfoKHR* pPresentInfo);
 
   public:
-    // IFGFeature
+                 
     const char* Name() override final { return "Reprojection"; }
     feature_version Version() override final { return { 0, 0, 1 }; }
 
@@ -40,7 +40,7 @@ class Reprojection_Vk : public virtual IFGFeature_Vk
     bool HasReprojection() override final { return true; }
     const Reproject* GetReproject() const override final { return _reproject.get(); }
 
-    // IFGFeature_Vk
+                    
     bool CreateSwapchain(VkDevice device, const VkSwapchainCreateInfoKHR* pCreateInfo,
                          const VkAllocationCallbacks* pAllocator, VkSwapchainKHR* pSwapchain) override final;
     bool DestroySwapchain(VkDevice device, VkSwapchainKHR swapchain,

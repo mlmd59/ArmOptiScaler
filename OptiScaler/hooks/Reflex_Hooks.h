@@ -10,7 +10,7 @@ class ReflexHooks
     inline static bool _inited = false;
     inline static uint32_t _minimumIntervalUs = 0;
     inline static NV_SET_SLEEP_MODE_PARAMS _lastSleepParams {};
-    inline static std::atomic<IUnknown*> _lastSleepDev { nullptr };
+    inline static IUnknown* _lastSleepDev = nullptr;
     inline static uint8_t _FgNumFramesToGenerate = 0;
     inline static uint64_t _lastAsyncMarkerFrameId = 0;
     inline static uint64_t _updatesWithoutMarker = 0;
@@ -18,11 +18,11 @@ class ReflexHooks
     inline static uint64_t _lastMarkerFrame = 0;
 
     inline static NV_VULKAN_SET_SLEEP_MODE_PARAMS _lastVkSleepParams {};
-    inline static std::atomic<HANDLE> _lastVkSleepDev { nullptr };
+    inline static HANDLE _lastVkSleepDev = nullptr;
 
     inline static std::thread::id _lastSetSleepThread {};
 
-    // D3D
+          
     inline static decltype(&NvAPI_D3D_SetSleepMode) o_NvAPI_D3D_SetSleepMode = nullptr;
     inline static decltype(&NvAPI_D3D_GetSleepStatus) o_NvAPI_D3D_GetSleepStatus = nullptr;
     inline static decltype(&NvAPI_D3D_Sleep) o_NvAPI_D3D_Sleep = nullptr;
@@ -41,7 +41,7 @@ class ReflexHooks
     static NvAPI_Status sendMarker(IUnknown* pDev, NV_LATENCY_MARKER_PARAMS* pSetLatencyMarkerParams,
                                    bool toStreamline);
 
-    // Vulkan
+             
     inline static decltype(&NvAPI_Vulkan_SetLatencyMarker) o_NvAPI_Vulkan_SetLatencyMarker = nullptr;
     inline static decltype(&NvAPI_Vulkan_SetSleepMode) o_NvAPI_Vulkan_SetSleepMode = nullptr;
     inline static decltype(&NvAPI_Vulkan_GetLatency) o_NvAPI_Vulkan_GetLatency = nullptr;
@@ -62,7 +62,7 @@ class ReflexHooks
     VALIDATE_MEMBER_HOOK(hkNvAPI_Vulkan_GetLatency, decltype(&NvAPI_Vulkan_GetLatency))
 
   public:
-    // Set while OptiScaler's own Streamline (DLSSG output) is called, its Reflex calls aren't a game input
+                                                                                                           
     inline static thread_local bool optiScalerCall = false;
 
     static void hookReflex(PFN_NvApi_QueryInterface& queryInterface);
@@ -73,33 +73,30 @@ class ReflexHooks
     static void* getHookedReflex(unsigned int InterfaceId);
     static bool gameIsSendingMarkers();
 
-    // Delivers a game's marker on, toStreamline when OptiScaler's Streamline (DLSSG output) took it instead
+                                                                                                            
     using MarkerSend = NvAPI_Status (*)(IUnknown* pDev, NV_LATENCY_MARKER_PARAMS* params, bool toStreamline);
 
-    // The game's Reflex markers: tracking, game quirks and passing them to OptiScaler's Streamline
+                                                                                                   
     static NvAPI_Status processGameMarker(IUnknown* pDev, NV_LATENCY_MARKER_PARAMS* pSetLatencyMarkerParams,
                                           MarkerSend send);
 
-    // OptiScaler's Streamline sleeping for the game, false when it doesn't
+                                                                           
     static bool streamlineSleep();
 
-    // The game's Reflex sleep mode thread, for game quirks
+                                                           
     static void gameSetSleepMode();
 
-    // Async markers that don't reach the driver hooks, a game stops sending them when DLSSG is disabled
+                                                                                                        
     static void trackAsyncMarker(uint64_t frameId) { _lastAsyncMarkerFrameId = frameId; }
 
-    // For updating information about Reflex hooks
+                                                  
     static void update(bool optiFg_FgState, bool isVulkan);
 
-    // 0 - disables the fps cap
+                               
     static void setFPSLimit(float fps);
-
-    // A D3D device or VkDevice is destroyed, the kept sleep device mustn't be used anymore
-    static void deviceDestroyed(void* device);
 };
 
-// Marks OptiScaler's own Reflex calls for the scope
+                                                    
 struct ScopedOptiScalerReflex
 {
     bool previous = ReflexHooks::optiScalerCall;

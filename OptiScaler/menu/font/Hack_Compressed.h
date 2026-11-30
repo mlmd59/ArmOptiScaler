@@ -1,5 +1,5 @@
-﻿// File: '.\Hack-Regular.ttf' (309408 bytes)
-// Exported using binary_to_compressed_c.cpp
+﻿                                            
+                                            
 static const char hack_compressed_compressed_data_base85[] =
     "7])#######+-[ZV'/###I),##bw9hLQXH##j$1S:t@rT.6g+/_+CWv5qDxF>:rS$K;m68[<@uu#l[n42;,G/"
     "0t.>>#N7Tj0s@>V9;#ovp@;NP]aPUV$aNV=B3Jn8E:g;A+*;jl&>2XGH"

@@ -17,7 +17,7 @@ cbuffer Params : register(b0)
     uint EdgeMode;
     uint ShowStaticElements;
     uint InvertedDepth;
-    uint FakeFrame; // need to provide fakePresent
+    uint FakeFrame;                               
 
     float TanHalfFovX;
     float TanHalfFovY;
@@ -40,9 +40,9 @@ RWTexture2D<float> DepthMaskTempOut : register(u1);
 #endif
 RWTexture2D<float> DepthMaskOut : register(u2);
 
-// Depth mask prepass, horizontal part
-// Thresholds depth and expands the cutout by CutoffExpandPx along X
-// With CutoffExpandPx == 0 the vertical pass is skipped and the result goes straight to the final mask
+                                      
+                                                                    
+                                                                                                       
 [numthreads(16, 16, 1)]
 void CSMain(uint3 dispatchThreadID : SV_DispatchThreadID)
 {
@@ -54,7 +54,7 @@ void CSMain(uint3 dispatchThreadID : SV_DispatchThreadID)
     int radius = int(CutoffExpandPx);
     int maxX = int(DepthWidth) - 1;
 
-    // Cutout if any depth in the window crosses the cutoff, so only min/max is needed
+                                                                                      
     float minDepth = 1.0f;
     float maxDepth = 0.0f;
 

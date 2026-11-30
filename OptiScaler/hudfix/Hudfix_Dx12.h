@@ -63,13 +63,13 @@ typedef struct HudlessInfo
 class Hudfix_Dx12
 {
   private:
-    // Last upscaled frame
+                          
     inline static std::atomic<UINT64> _upscaleCounter { 0 };
 
-    // Last presented frame
+                           
     inline static std::atomic<UINT64> _fgCounter { 0 };
 
-    // Limit until calling FG without hudless
+                                             
     inline static double _lastDiffTime = 0.0;
     inline static double _upscaleEndTime = 0.0;
     inline static double _targetTime = 0.0;
@@ -77,13 +77,13 @@ class Hudfix_Dx12
 
     inline static std::atomic<bool> _skipTracking { false };
 
-    // Buffer for Format Transfer
+                                 
     inline static ID3D12Resource* _captureBuffer[BUFFER_COUNT] = { nullptr, nullptr, nullptr, nullptr };
 
-    // used hudless list
+                        
     inline static ankerl::unordered_dense::map<ID3D12Resource*, HudlessInfo> _hudlessList;
 
-    // Capture List
+                   
     inline static std::set<ID3D12Resource*> _captureList;
 
     inline static std::mutex _checkMutex;
@@ -105,34 +105,34 @@ class Hudfix_Dx12
     static void ResourceBarrier(ID3D12GraphicsCommandList* InCommandList, ID3D12Resource* InResource,
                                 D3D12_RESOURCE_STATES InBeforeState, D3D12_RESOURCE_STATES InAfterState);
 
-    // Check _captureCounter for current frame
+                                              
     static bool CheckCapture(int fIndex);
 
     static void HudlessFound(UINT64 upscaleCounter);
 
   public:
-    // Trig for upscaling start
+                               
     static void UpscaleStart();
 
-    // Trig for upscaling end
+                             
     static void UpscaleEnd(UINT64 frameId, double lastFGFrameTime);
 
-    // Trig for present start
+                             
     static void PresentStart();
 
-    // Trig for present end
+                           
     static void PresentEnd();
 
     static UINT64 ActiveUpscaleFrame();
     static UINT64 ActivePresentFrame();
 
-    // Is Hudfix active
+                       
     static bool IsResourceCheckActive();
 
-    // For resource tracking in hooks
+                                     
     static bool SkipHudlessChecks();
 
-    // Check resource for hudless
+                                 
     static bool CheckForHudless(ID3D12GraphicsCommandList* cmdList, ResourceInfo* resource, D3D12_RESOURCE_STATES state,
                                 bool ignoreBlocked = false);
 
@@ -140,10 +140,10 @@ class Hudfix_Dx12
 
     static void RemoveResourceFromTracking(ID3D12Resource* resource);
 
-    // Reset frame counters
+                           
     static void ResetCounters();
 
-    // Frees the capture and format transfer buffers, recreated on the next capture
+                                                                                   
     static void ReleaseBuffers();
 
     static bool GetSkipStatus() { return _skipTracking.load(std::memory_order_acquire); }

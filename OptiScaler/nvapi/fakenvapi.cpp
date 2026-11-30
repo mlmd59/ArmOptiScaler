@@ -12,7 +12,7 @@
 
 std::unordered_map<NvU32, void*> fakenvapi::idToFuncMapping;
 
-// names from: https://github.com/SveSop/nvapi_standalone/blob/master/dlls/nvapi/nvapi.c
+                                                                                        
 static NVAPI_INTERFACE_TABLE additional_interface_table[] = { { "NvAPI_Diag_ReportCallStart", 0x33c7358c },
                                                               { "NvAPI_Diag_ReportCallReturn", 0x593e8644 },
                                                               { "NvAPI_Unknown_1", 0xe9b009b9 },
@@ -26,10 +26,6 @@ extern "C" __declspec(dllexport) void* nvapi_QueryInterface(NvU32 id) { return f
 
 void* __cdecl fakenvapi::queryInterface(NvU32 id)
 {
-    // Games and Streamline query from any thread
-    static std::mutex mappingMutex;
-    std::scoped_lock lock(mappingMutex);
-
     auto entry = idToFuncMapping.find(id);
     if (entry != idToFuncMapping.end())
         return entry->second;
@@ -41,7 +37,7 @@ void* __cdecl fakenvapi::queryInterface(NvU32 id)
 
     struct NVAPI_INTERFACE_TABLE extended_interface_table[total_size] {};
     memcpy(extended_interface_table, nvapi_interface_table_extern,
-           sizeof(nvapi_interface_table_extern)); // copy original table
+           sizeof(nvapi_interface_table_extern));                       
 
     for (unsigned int i = 0; i < additional_size; i++)
     {
@@ -120,18 +116,9 @@ void* __cdecl fakenvapi::queryInterface(NvU32 id)
     INSERT_AND_RETURN_WHEN_EQUALS(NvAPI_SK_5)
     INSERT_AND_RETURN_WHEN_EQUALS(NvAPI_Unload)
 
-    // ReflexHooks resolves these on every nvapi, the game's low latency calls are answered before reaching fakenvapi
-    const bool reflexHooksQuery = id == GET_ID(NvAPI_D3D_SetSleepMode) || id == GET_ID(NvAPI_D3D_Sleep) ||
-                                  id == GET_ID(NvAPI_D3D_GetLatency) || id == GET_ID(NvAPI_D3D_SetLatencyMarker) ||
-                                  id == GET_ID(NvAPI_D3D12_SetAsyncFrameMarker) ||
-                                  id == GET_ID(NvAPI_Vulkan_SetLatencyMarker) ||
-                                  id == GET_ID(NvAPI_Vulkan_SetSleepMode) || id == GET_ID(NvAPI_Vulkan_GetLatency);
-
-    if (!reflexHooksQuery)
-        LOG_DEBUG("{}: not implemented, placeholder given", it->func);
-
+    LOG_DEBUG("{}: not implemented, placeholder given", it->func);
     return idToFuncMapping.insert({ id, (void*) placeholder }).first->second;
-    // return registry.insert({ id, nullptr }).first->second;
+                                                             
 }
 
 bool fakenvapi::isUsingAsMainNvapi() { return _usingFakenvapiAsMainNvapi; }

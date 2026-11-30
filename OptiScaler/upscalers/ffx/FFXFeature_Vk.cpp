@@ -6,7 +6,6 @@
 #include "nvsdk_ngx_vk.h"
 #include "MathUtils.h"
 #include <fsr4/FSR4DriverProviderVk.h>
-#include <fsr4/FSR4Models.h>
 
 using namespace OptiMath;
 
@@ -83,8 +82,8 @@ static inline uint32_t ffxApiGetSurfaceFormatVKLocal(VkFormat fmt)
         return FFX_API_SURFACE_FORMAT_UNKNOWN;
 
     default:
-        // NOTE: we do not support typeless formats here
-        // FFX_ASSERT_MESSAGE(false, "Format not yet supported");
+                                                        
+                                                                 
         return FFX_API_SURFACE_FORMAT_UNKNOWN;
     }
 }
@@ -93,18 +92,18 @@ static inline FfxApiResourceDescription ffxApiGetImageResourceDescriptionVKLocal
 {
     FfxApiResourceDescription resourceDescription = {};
 
-    // This is valid
+                    
     if (vkResource->Resource.ImageViewInfo.Image == VK_NULL_HANDLE)
         return resourceDescription;
 
-    // Set flags properly for resource registration
+                                                   
     resourceDescription.usage = FFX_API_RESOURCE_USAGE_READ_ONLY;
 
-    // Unordered access use
+                           
     if (vkResource->ReadWrite)
         resourceDescription.usage |= FFX_API_RESOURCE_USAGE_UAV;
 
-    // Some games pass depth with a color aspect, FFX picks the view format from these flags
+                                                                                            
     const auto format = vkResource->Resource.ImageViewInfo.Format;
     const auto aspectMask = vkResource->Resource.ImageViewInfo.SubresourceRange.aspectMask;
     const bool stencilFormat = format == VK_FORMAT_D16_UNORM_S8_UINT || format == VK_FORMAT_D24_UNORM_S8_UINT ||
@@ -131,7 +130,7 @@ FFXFeatureVk::FFXFeatureVk(unsigned int InHandleId, NVSDK_NGX_Parameter* InParam
                            const std::string& customUpscaler)
     : FFXFeature(InHandleId, InParameters), IFeature_Vk(InHandleId, InParameters), IFeature(InHandleId, InParameters)
 {
-    // Regular dlls go first, so their name lookups don't find the custom dll
+                                                                             
     FfxApiProxy::InitFfxVk();
 
     if (!customUpscaler.empty())
@@ -155,48 +154,9 @@ FFXFeatureVk::FFXFeatureVk(unsigned int InHandleId, NVSDK_NGX_Parameter* InParam
     else
         LOG_ERROR("Can't load FFX Vulkan upscaler methods!");
 
-    // Driver provided FSR 4 works without the FFX SDK
+                                                      
     if (FSR4DriverProviderVk::Init())
         _moduleLoaded = true;
-}
-
-NVSDK_NGX_Resource_VK* FFXFeatureVk::ClampColorInput(VkCommandBuffer InCmdBuffer, NVSDK_NGX_Resource_VK* InColor)
-{
-    if (InColor == nullptr || Version().major < 4)
-        return InColor;
-
-    const auto& info = InColor->Resource.ImageViewInfo;
-
-    if (!ColorClamp_Vk::NeedsClamp(info.Format))
-        return InColor;
-
-    // Only FP8 is known to handle +Inf, an unknown model gets the clamp too
-    if (_ffx != nullptr && FSR4Models::ActiveModel(_ffx->dll) == FSR4Model::FP8)
-        return InColor;
-
-    if (_colorClamp == nullptr)
-        _colorClamp = std::make_unique<ColorClamp_Vk>("ColorClamp", Device, PhysicalDevice);
-
-    if (!_colorClamp->IsInit() || !_colorClamp->CreateImage(info.Width, info.Height))
-        return InColor;
-
-    _colorClamp->SetImageLayout(InCmdBuffer, VK_IMAGE_LAYOUT_UNDEFINED, VK_IMAGE_LAYOUT_GENERAL);
-
-    if (!_colorClamp->Dispatch(InCmdBuffer, info.ImageView))
-        return InColor;
-
-    _colorClamp->SetImageLayout(InCmdBuffer, VK_IMAGE_LAYOUT_GENERAL, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL);
-
-    _clampedColor = *InColor;
-    _clampedColor.ReadWrite = false;
-
-    auto& clampedInfo = _clampedColor.Resource.ImageViewInfo;
-    clampedInfo.ImageView = _colorClamp->GetImageView();
-    clampedInfo.Image = _colorClamp->GetImage();
-    clampedInfo.SubresourceRange = { VK_IMAGE_ASPECT_COLOR_BIT, 0, 1, 0, 1 };
-    clampedInfo.Format = VK_FORMAT_R16G16B16A16_SFLOAT;
-
-    return &_clampedColor;
 }
 
 bool FFXFeatureVk::InitFFX(const NVSDK_NGX_Parameter* InParameters)
@@ -227,8 +187,8 @@ bool FFXFeatureVk::InitFFX(const NVSDK_NGX_Parameter* InParameters)
         else
             backendDesc.vkDeviceProcAddr = GDPA;
 
-        // The device is used for filtering out unsupported upscalers (FSR4), the fields after the header are
-        // VkDeviceContext of FFX SDK 2.x
+                                                                                                             
+                                         
         auto& versions =
             _customUpscaler != nullptr ? _customUpscaler->versions : State::Instance().ffxUpscalerVersionsVk;
 
@@ -271,7 +231,7 @@ bool FFXFeatureVk::InitFFX(const NVSDK_NGX_Parameter* InParameters)
 
             LOG_INFO("Using driver provided FSR {}", FSR4DriverProviderVk::VersionName());
 
-            // Version override is not needed
+                                             
             backendDesc.header.pNext = &upscaleVersion.header;
             _ffx = FSR4DriverProviderVk::Module();
         }
@@ -338,14 +298,14 @@ bool FFXFeatureVk::EvaluateInternal(VkCommandBuffer InCmdBuffer, NVSDK_NGX_Param
         params.flags = FFX_UPSCALE_FLAG_DRAW_DEBUG_VIEW;
 
     if (Config::Instance()->FsrNonLinearPQ.value_or_default())
-        params.flags |= FFX_UPSCALE_FLAG_NON_LINEAR_COLOR_PQ;
+        params.flags = FFX_UPSCALE_FLAG_NON_LINEAR_COLOR_PQ;
     else if (Config::Instance()->FsrNonLinearSRGB.value_or_default())
-        params.flags |= FFX_UPSCALE_FLAG_NON_LINEAR_COLOR_SRGB;
+        params.flags = FFX_UPSCALE_FLAG_NON_LINEAR_COLOR_SRGB;
 
     InParameters->Get(NVSDK_NGX_Parameter_Jitter_Offset_X, &params.jitterOffset.x);
     InParameters->Get(NVSDK_NGX_Parameter_Jitter_Offset_Y, &params.jitterOffset.y);
 
-    unsigned int reset = 0;
+    unsigned int reset;
     InParameters->Get(NVSDK_NGX_Parameter_Reset, &reset);
     params.reset = (reset == 1);
 
@@ -355,10 +315,8 @@ bool FFXFeatureVk::EvaluateInternal(VkCommandBuffer InCmdBuffer, NVSDK_NGX_Param
 
     params.commandList = InCmdBuffer;
 
-    NVSDK_NGX_Resource_VK* paramColor = nullptr;
+    NVSDK_NGX_Resource_VK* paramColor;
     InParameters->Get(NVSDK_NGX_Parameter_Color, (void**) &paramColor);
-    paramColor = SubrectInput(InCmdBuffer, paramColor, SubrectSlot::Color);
-    paramColor = ClampColorInput(InCmdBuffer, paramColor);
 
     if (paramColor)
     {
@@ -374,9 +332,8 @@ bool FFXFeatureVk::EvaluateInternal(VkCommandBuffer InCmdBuffer, NVSDK_NGX_Param
         return false;
     }
 
-    NVSDK_NGX_Resource_VK* paramVelocity = nullptr;
+    NVSDK_NGX_Resource_VK* paramVelocity;
     InParameters->Get(NVSDK_NGX_Parameter_MotionVectors, (void**) &paramVelocity);
-    paramVelocity = SubrectInput(InCmdBuffer, paramVelocity, SubrectSlot::MV);
 
     if (paramVelocity)
     {
@@ -386,7 +343,7 @@ bool FFXFeatureVk::EvaluateInternal(VkCommandBuffer InCmdBuffer, NVSDK_NGX_Param
         auto mvDesc = ffxApiGetImageResourceDescriptionVKLocal(paramVelocity);
         VkImage mvImage = mvInfo.Image;
 
-        // Normalized 16-bit MV formats get copied into an R16G16_SFLOAT image
+                                                                              
         if (mvInfo.Format == VK_FORMAT_R16G16_SNORM || mvInfo.Format == VK_FORMAT_R16G16_UNORM)
         {
             if (!_velocityConvert)
@@ -408,7 +365,7 @@ bool FFXFeatureVk::EvaluateInternal(VkCommandBuffer InCmdBuffer, NVSDK_NGX_Param
         return false;
     }
 
-    NVSDK_NGX_Resource_VK* paramOutput = nullptr;
+    NVSDK_NGX_Resource_VK* paramOutput;
     InParameters->Get(NVSDK_NGX_Parameter_Output, (void**) &paramOutput);
 
     if (paramOutput)
@@ -425,9 +382,8 @@ bool FFXFeatureVk::EvaluateInternal(VkCommandBuffer InCmdBuffer, NVSDK_NGX_Param
         return false;
     }
 
-    NVSDK_NGX_Resource_VK* paramDepth = nullptr;
+    NVSDK_NGX_Resource_VK* paramDepth;
     InParameters->Get(NVSDK_NGX_Parameter_Depth, (void**) &paramDepth);
-    paramDepth = SubrectInput(InCmdBuffer, paramDepth, SubrectSlot::Depth);
 
     if (paramDepth)
     {
@@ -476,15 +432,9 @@ bool FFXFeatureVk::EvaluateInternal(VkCommandBuffer InCmdBuffer, NVSDK_NGX_Param
 
     NVSDK_NGX_Resource_VK* paramReactiveMask = nullptr;
     InParameters->Get("FSR.reactive", (void**) &paramReactiveMask);
-    // The DLSS subrect base is for the bias mask, not for the FSR mask
-    paramReactiveMask = MaskInput(paramReactiveMask);
 
     NVSDK_NGX_Resource_VK* paramReactiveMask2 = nullptr;
     InParameters->Get(NVSDK_NGX_Parameter_DLSS_Input_Bias_Current_Color_Mask, (void**) &paramReactiveMask2);
-
-    // Used only without the FSR mask
-    if (paramReactiveMask == nullptr)
-        paramReactiveMask2 = SubrectInput(InCmdBuffer, MaskInput(paramReactiveMask2), SubrectSlot::Mask);
 
     if (!Config::Instance()->DisableReactiveMask.value_or(paramReactiveMask == nullptr &&
                                                           paramReactiveMask2 == nullptr))
@@ -676,7 +626,7 @@ bool FFXFeatureVk::EvaluateInternal(VkCommandBuffer InCmdBuffer, NVSDK_NGX_Param
         params.upscaleSize.height = TargetHeight();
     }
 
-    // Log what the driver provided FSR 4 gets, only when it changes
+                                                                    
     if (_ffx == FSR4DriverProviderVk::Module())
     {
         auto describe = [](const char* name, NVSDK_NGX_Resource_VK* vkRes, const FfxApiResource& res)
@@ -691,7 +641,7 @@ bool FFXFeatureVk::EvaluateInternal(VkCommandBuffer InCmdBuffer, NVSDK_NGX_Param
 
         auto activeModel = FSR4Models::ActiveModel(FSR4DriverProviderVk::Module()->dll);
 
-        // preExposure is left out of the comparison as it can change every frame
+                                                                                 
         auto inputs = std::format(
             "model: {}, flags: {:X}, dispatch flags: {:X}\n  {}\n  {}\n  {}\n  {}\n  {}",
             activeModel ? FSR4Models::Name(*activeModel) : "None", _contextDesc.flags, params.flags,

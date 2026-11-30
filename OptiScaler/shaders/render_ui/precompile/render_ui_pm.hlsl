@@ -20,10 +20,10 @@ VSOut VSMain(uint vid : SV_VertexID)
 
 float4 PSMain(VSOut i) : SV_Target
 {
-    float4 dst = BackBuffer.Sample(Sampler, i.uv); // dst = current swapchain color
-    float4 src = UI.Sample(Sampler, i.uv); // src = UI color
+    float4 dst = BackBuffer.Sample(Sampler, i.uv);                                 
+    float4 src = UI.Sample(Sampler, i.uv);                  
 
-    // Straight-alpha "source over":
+                                    
     float a = saturate(src.a);
     float3 outRgb = src.rgb * a + dst.rgb * (1.0 - a);
     return float4(outRgb, 1.0);

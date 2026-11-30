@@ -5,7 +5,6 @@
 
 #include "Config.h"
 #include "menu_common.h"
-#include <misc/DeferredRelease.h>
 #include <imgui/imgui_impl_dx12.h>
 #include <imgui/imgui_impl_win32.h>
 
@@ -51,8 +50,8 @@ bool Menu_Dx12::Render(ID3D12GraphicsCommandList* pCmdList, ID3D12Resource* outT
 
     frameCounter++;
 
-    // if (!IsVisible())
-    //	return true;
+                        
+                   
 
     auto outDesc = outTexture->GetDesc();
 
@@ -75,7 +74,7 @@ bool Menu_Dx12::Render(ID3D12GraphicsCommandList* pCmdList, ID3D12Resource* outT
         IM_ASSERT(SUCCEEDED(hr));
 
         initInfo.NumFramesInFlight = 2;
-        initInfo.RTVFormat = TranslateTypelessFormats(outDesc.Format);
+        initInfo.RTVFormat = outDesc.Format;
         initInfo.DSVFormat = DXGI_FORMAT_UNKNOWN;
         initInfo.SrvDescriptorHeap = _srvDescHeap;
         initInfo.SrvDescriptorAllocFn = [](ImGui_ImplDX12_InitInfo*, D3D12_CPU_DESCRIPTOR_HANDLE* out_cpu_handle,
@@ -101,7 +100,7 @@ bool Menu_Dx12::Render(ID3D12GraphicsCommandList* pCmdList, ID3D12Resource* outT
     auto backbuf = frameCounter % 2;
 
     D3D12_RENDER_TARGET_VIEW_DESC rtDesc = {};
-    rtDesc.Format = TranslateTypelessFormats(outDesc.Format);
+    rtDesc.Format = outDesc.Format;
     rtDesc.ViewDimension = D3D12_RTV_DIMENSION_TEXTURE2D;
 
     if ((outDesc.Flags & D3D12_RESOURCE_FLAG_ALLOW_RENDER_TARGET) > 0)
@@ -115,16 +114,16 @@ bool Menu_Dx12::Render(ID3D12GraphicsCommandList* pCmdList, ID3D12Resource* outT
         outBarrier.Transition.StateAfter = D3D12_RESOURCE_STATE_RENDER_TARGET;
         pCmdList->ResourceBarrier(1, &outBarrier);
 
-        // Create RTV for out
+                             
         pCmdList->SetDescriptorHeaps(1, &_srvDescHeap);
 
         _device->CreateRenderTargetView(outTexture, &rtDesc, _renderTargetDescriptor[backbuf]);
         pCmdList->OMSetRenderTargets(1, &_renderTargetDescriptor[backbuf], FALSE, NULL);
 
         ImGui_ImplDX12_NewFrame();
-        // ImGui_ImplWin32_NewFrame();
+                                      
 
-        // Render
+                 
         if (MenuDxBase::RenderMenu())
             ImGui_ImplDX12_RenderDrawData(ImGui::GetDrawData(), pCmdList);
 
@@ -154,24 +153,24 @@ bool Menu_Dx12::Render(ID3D12GraphicsCommandList* pCmdList, ID3D12Resource* outT
     D3D12_RESOURCE_BARRIER barriers[] = { bufferBarrier, outBarrier };
     pCmdList->ResourceBarrier(2, barriers);
 
-    // Copy out to buffer
+                         
     pCmdList->CopyResource(_renderTargetResource[backbuf], outTexture);
 
-    // Set as render target
+                           
     bufferBarrier.Transition.StateBefore = D3D12_RESOURCE_STATE_COPY_DEST;
     bufferBarrier.Transition.StateAfter = D3D12_RESOURCE_STATE_RENDER_TARGET;
     pCmdList->ResourceBarrier(1, &bufferBarrier);
 
-    // Create RTV for buffer
+                            
     pCmdList->SetDescriptorHeaps(1, &_srvDescHeap);
 
     _device->CreateRenderTargetView(_renderTargetResource[backbuf], &rtDesc, _renderTargetDescriptor[backbuf]);
     pCmdList->OMSetRenderTargets(1, &_renderTargetDescriptor[backbuf], FALSE, nullptr);
 
     ImGui_ImplDX12_NewFrame();
-    // ImGui_ImplWin32_NewFrame();
+                                  
 
-    // Render to buffer
+                       
     if (MenuDxBase::RenderMenu())
     {
         ImGui_ImplDX12_RenderDrawData(ImGui::GetDrawData(), pCmdList);
@@ -183,10 +182,10 @@ bool Menu_Dx12::Render(ID3D12GraphicsCommandList* pCmdList, ID3D12Resource* outT
         bufferBarrier.Transition.StateAfter = D3D12_RESOURCE_STATE_COPY_SOURCE;
         pCmdList->ResourceBarrier(2, barriers);
 
-        // Copy back buffer to out
+                                  
         pCmdList->CopyResource(outTexture, _renderTargetResource[backbuf]);
 
-        // fix states
+                     
         bufferBarrier.Transition.StateBefore = D3D12_RESOURCE_STATE_COPY_SOURCE;
         bufferBarrier.Transition.StateAfter = D3D12_RESOURCE_STATE_RENDER_TARGET;
 
@@ -245,20 +244,19 @@ Menu_Dx12::Menu_Dx12(HWND handle, ID3D12Device* pDevice) : MenuDxBase(handle), _
 
 Menu_Dx12::~Menu_Dx12()
 {
-    // g_pd3dSrvDescHeapAlloc.Destroy(); // Can cause a crash on app close, unsure why
+                                                                                      
 
     if (!_dx12Init)
         return;
 
-    // On shutting down don't invalidate device objects
+                                                       
     ImGui_ImplDX12_Shutdown(true, !State::Instance().isShuttingDown);
     MenuCommon::Shutdown();
 
-    // Last menu render can still be running
-    DeferredRelease::Release(_rtvDescHeap);
-    DeferredRelease::Release(_srvDescHeap);
-    DeferredRelease::Release(_renderTargetResource[0]);
-    DeferredRelease::Release(_renderTargetResource[1]);
+    SAFE_RELEASE(_rtvDescHeap);
+    SAFE_RELEASE(_srvDescHeap);
+    SAFE_RELEASE(_renderTargetResource[0]);
+    SAFE_RELEASE(_renderTargetResource[1]);
 }
 
 void Menu_Dx12::CreateRenderTarget(const D3D12_RESOURCE_DESC& InDesc)
@@ -267,12 +265,10 @@ void Menu_Dx12::CreateRenderTarget(const D3D12_RESOURCE_DESC& InDesc)
     {
         auto rtDesc = _renderTargetResource[0]->GetDesc();
 
-        if (InDesc.Width != rtDesc.Width || InDesc.Height != rtDesc.Height ||
-            TranslateTypelessFormats(InDesc.Format) != rtDesc.Format)
+        if (InDesc.Width != rtDesc.Width || InDesc.Height != rtDesc.Height || InDesc.Format != rtDesc.Format)
         {
-            // Last frames' copies can still be running
-            DeferredRelease::Release(_renderTargetResource[0]);
-            DeferredRelease::Release(_renderTargetResource[1]);
+            SAFE_RELEASE(_renderTargetResource[0]);
+            SAFE_RELEASE(_renderTargetResource[1]);
         }
         else
             return;
@@ -304,7 +300,7 @@ void Menu_Dx12::CreateRenderTarget(const D3D12_RESOURCE_DESC& InDesc)
             renderTarget->SetName(L"Imgui_Dx12_renderTarget");
 
             D3D12_RENDER_TARGET_VIEW_DESC rtDesc = {};
-            rtDesc.Format = desc.Format;
+            rtDesc.Format = InDesc.Format;
             rtDesc.ViewDimension = D3D12_RTV_DIMENSION_TEXTURE2D;
 
             _device->CreateRenderTargetView(renderTarget, &rtDesc, _renderTargetDescriptor[i]);

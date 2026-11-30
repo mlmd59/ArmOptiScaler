@@ -3,7 +3,7 @@
 #include <proxies/D3D12_Proxy.h>
 #include <device_info/device_info.hpp>
 
-// vkd3d-proton
+               
 MIDL_INTERFACE("39da4e09-bd1c-4198-9fae-86bbe3be41fd")
 ID3D12DXVKInteropDevice : public IUnknown
 {
@@ -32,7 +32,7 @@ ID3D12DXVKInteropDevice : public IUnknown
     virtual HRESULT STDMETHODCALLTYPE UnlockCommandQueue(ID3D12CommandQueue * pCommandQueue) = 0;
 };
 
-// dxvk
+       
 MIDL_INTERFACE("3a6d8f2c-b0e8-4ab4-b4dc-4fd24891bfa5")
 IDXGIVkInteropAdapter : public IUnknown
 {
@@ -48,30 +48,30 @@ IDXGIVkInteropFactory : public IUnknown
 
 struct GpuInformation
 {
-    LUID luid {}; // Unique id to be able to reference the exact GPU
+    LUID luid {};                                                   
     std::string name {};
     VendorId::Value vendorId = VendorId::Invalid;
     uint32_t deviceId = 0x0;
     uint32_t subsystemId = 0x0;
     uint32_t revisionId = 0x0;
     size_t dedicatedVramInBytes = 0;
-    // Only says which implementation backs the API, not that the game renders through it
-    // Use IdentifyGpu::gameUsesDxvk/gameUsesVkd3dProton for that
-    bool dxgiIsDxvk = false;         // Adapter was enumerated through DXVK's DXGI
-    bool d3d12IsVkd3dProton = false; // D3D12 device creation goes through vkd3d-proton
+                                                                                         
+                                                                 
+    bool dxgiIsDxvk = false;                                                      
+    bool d3d12IsVkd3dProton = false;                                                   
     bool softwareAdapter = false;
     std::filesystem::path driverStore {};
 
-    // AMD
+          
     bool fsr4ForcedSupport = false;
     FSR4Support fsr4Support {};
     FSR4Support realFsr4Support {};
     device_info::HwGeneration amdHwGeneration = device_info::HwGeneration::kUndefinedGeneration;
-    uint32_t amdAsicFamily = 0; // amdgpu family from the kernel driver, 0 if unknown
+    uint32_t amdAsicFamily = 0;                                                      
     uint32_t amdAsicRevision = 0;
-    FSR4Support fsr4DriverModel {}; // FSR 4 model the driver would pick
+    FSR4Support fsr4DriverModel {};                                     
 
-    // Nvidia
+             
     bool dlssCapable = false;
     NV_GPU_ARCH_INFO nvidiaArchInfo {};
     bool noDisplayConnected = false;
@@ -87,38 +87,25 @@ class IdentifyGpu
     inline static bool hasD3d12Capabilities = false;
     inline static std::mutex mutex {};
     inline static std::vector<GpuInformation> cache {};
-    inline static thread_local bool isFetching = false;
-    inline static std::atomic<bool> nvidiaHint { false };
 
     static std::vector<GpuInformation> checkGpuInfo();
     static void queryNvapi(GpuInformation& gpuInfo);
 
   public:
-    // D3D12 returns the same device for an adapter, probing counts its references to undo amdxc64's leak.
-    // Device creations wait on it so the probe never releases references taken by the game or other mods
-    inline static std::recursive_mutex probeDeviceMutex {};
-
     static void getHardwareAdapter(IDXGIFactory* InFactory, IDXGIAdapter** InAdapter,
                                    D3D_FEATURE_LEVEL requiredFeatureLevel);
 
-    // Sorted by priority, the first one should be treated as the primary one
+                                                                             
     static std::vector<GpuInformation> getAllGpus();
-    // True on the thread that is detecting GPUs, devices created then aren't the game's
-    static bool isDetecting();
     static GpuInformation getPrimaryGpu();
 
-    // Startup nvapi check, getPrimaryGpu uses it while detection is running
-    static void setNvidiaHint(bool nvidia) { nvidiaHint = nvidia; }
-
-    // Game is rendering through the translation layer, based on the API it's currently using
+                                                                                             
     static bool gameUsesDxvk();
     static bool gameUsesVkd3dProton();
 
     static void updateD3d12Capabilities(D3d12Proxy::PFN_D3D12CreateDevice o_D3D12CreateDevice = nullptr);
     static void updateInt8Support(bool sdkSupportsInt8, bool driverSupportsInt8);
 
-    // D3DKMTQueryAdapterInfo on the adapter with that LUID, a failure status when it can't be opened
-    static NTSTATUS queryAdapterInfo(LUID luid, KMTQUERYADAPTERINFOTYPE type, void* data, UINT size);
     static bool queryAmdAsicInfo(LUID luid, uint32_t vendorId, uint32_t deviceId, uint32_t& family, uint32_t& revision);
     static FSR4Support getFsr4ModelForAsic(uint32_t family, uint32_t revision, uint32_t deviceId, bool asicInfoValid);
 };

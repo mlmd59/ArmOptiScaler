@@ -29,7 +29,7 @@
 namespace sl
 {
 
-//! Hot-key which should be used instead of custom message for PC latency marker
+                                                                                
 enum class PCLHotKey: int16_t
 {
     eUsePingMessage = 0,
@@ -38,23 +38,23 @@ enum class PCLHotKey: int16_t
     eVK_F15 = 0x7E,
 };
 
-// {cfa32f9b-023c-420e-9056-6832b74f89b4}
+                                         
 SL_STRUCT_BEGIN(PCLOptions, StructType({ 0xcfa32f9b, 0x023c, 0x420e, { 0x90, 0x56, 0x68, 0x32, 0xb7, 0x4f, 0x89, 0xb4 } }), kStructVersion1)
-    //! Specifies the hot-key which should be used instead of custom message for PC latency marker
-    //! Possible values: VK_F13, VK_F14, VK_F15
+                                                                                                  
+                                               
     PCLHotKey virtualKey = PCLHotKey::eUsePingMessage;
-    //! ThreadID for PCL messages
+                                 
     uint32_t idThread = 0;
 
-    //! IMPORTANT: New members go here or if optional can be chained in a new struct, see sl_struct.h for details
+                                                                                                                 
 SL_STRUCT_END()
 
-// {cfa32f9b-023c-420e-9056-6832b74f89b5}
+                                         
 SL_STRUCT_BEGIN(PCLState, StructType({ 0xcfa32f9b, 0x023c, 0x420e, { 0x90, 0x56, 0x68, 0x32, 0xb7, 0x4f, 0x89, 0xb5 } }), kStructVersion1)
-    //! Specifies PCL Windows message id (if PCLOptions::virtualKey is 0)
+                                                                         
     uint32_t statsWindowMessage;
 
-    //! IMPORTANT: New members go here or if optional can be chained in a new struct, see sl_struct.h for details
+                                                                                                                 
 SL_STRUCT_END()
 
 enum class PCLMarker: uint32_t
@@ -65,7 +65,7 @@ enum class PCLMarker: uint32_t
     eRenderSubmitEnd = 3,
     ePresentStart = 4,
     ePresentEnd = 5,
-    //eInputSample = 6, // Deprecated
+                                     
     eTriggerFlash = 7,
     ePCLatencyPing = 8,
     eOutOfBandRenderSubmitStart = 9,
@@ -86,13 +86,13 @@ enum class PCLMarker: uint32_t
     eMaximum
 };
 
-// c++23 has to_underlying implementation
+                                         
 #if __cplusplus == 202302L
 using to_underlying = std::to_underlying;
 #else
-// Return `enum class` member as value of underlying type (i.e. an int).  Basically same as:
-// static_cast<std::underlying_type_t<decltype(value)>>(value);
-// See c++23s std::to_underlying()
+                                                                                            
+                                                               
+                                  
 template<class T>
 constexpr auto to_underlying(T value)
 {
@@ -100,7 +100,7 @@ constexpr auto to_underlying(T value)
 }
 #endif
 
-// {cfa32f9b-023c-420e-9056-6832b74f89b6}
+                                         
 SL_STRUCT_BEGIN(PCLHelper, StructType({ 0xcfa32f9b, 0x023c, 0x420e, { 0x90, 0x56, 0x68, 0x32, 0xb7, 0x4f, 0x89, 0xb6 } }), kStructVersion1)
     PCLHelper(PCLMarker m) : BaseStructure(PCLHelper::s_structType, kStructVersion1), marker(m) {};
     PCLMarker get() const { return marker; };
@@ -111,39 +111,39 @@ SL_STRUCT_END()
 
 }
 
-//! Provides PCL settings
-//!
-//! Call this method to get stats etc.
-//!
-//! @param state Reference to a structure where states are returned
-//! @return sl::ResultCode::eOk if successful, error code otherwise (see sl_result.h for details)
-//!
-//! This method is NOT thread safe.
+                         
+   
+                                      
+   
+                                                                   
+                                                                                                 
+   
+                                   
 using PFun_slPCLGetState = sl::Result(sl::PCLState& state);
 
-//! Sets PCL marker
-//!
-//! Call this method to set specific PCL marker
-//!
-//! @param marker Specifies which marker to use
-//! @param frame Specifies current frame
-//! @return sl::ResultCode::eOk if successful, error code otherwise (see sl_result.h for details)
-//!
-//! This method is thread safe.
+                   
+   
+                                               
+   
+                                               
+                                        
+                                                                                                 
+   
+                               
 using PFun_slPCLSetMarker = sl::Result(sl::PCLMarker marker, const sl::FrameToken& frame);
 
-//! Sets PCL options
-//!
-//! Call this method to set PCL options.
-//!
-//! @param options Specifies options to use
-//! @return sl::ResultCode::eOk if successful, error code otherwise (see sl_result.h for details)
-//!
-//! This method is NOT thread safe.
+                    
+   
+                                        
+   
+                                           
+                                                                                                 
+   
+                                   
 using PFun_slPCLSetOptions = sl::Result(const sl::PCLOptions& options);
 
-//! HELPERS
-//! 
+           
+    
 inline sl::Result slPCLGetState(sl::PCLState& state)
 {
     SL_FEATURE_FUN_IMPORT_STATIC(sl::kFeaturePCL, slPCLGetState);

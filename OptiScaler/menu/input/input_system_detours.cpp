@@ -5,13 +5,11 @@
 
 #include <detours/detours.h>
 
-#include <array>
-#include <atomic>
 #include <tlhelp32.h>
 #include <vector>
 #include <string_view>
 
-// #define USE_HID_HOOKS
+                        
 
 static bool messageHooks = false;
 static bool keyStateHooks = false;
@@ -26,37 +24,14 @@ static bool positionIATHooks = false;
 
 namespace OptiInput
 {
-// The "pressed since the last call" bit Opti's own polling took from the game, handed back on its next call
-static std::array<std::atomic_bool, 256> asyncKeyPressTaken {};
-
 SHORT RealGetAsyncKeyStateSafe(int vk)
 {
     ScopedHookBypass bypass;
 
-    const SHORT state = o_GetAsyncKeyState != nullptr ? o_GetAsyncKeyState(vk) : ::GetAsyncKeyState(vk);
+    if (o_GetAsyncKeyState != nullptr)
+        return o_GetAsyncKeyState(vk);
 
-    if ((state & 1) != 0 && vk >= 0 && vk < static_cast<int>(asyncKeyPressTaken.size()))
-        asyncKeyPressTaken[vk] = true;
-
-    return state;
-}
-
-void ForgetTakenAsyncKeyPresses()
-{
-    for (auto& taken : asyncKeyPressTaken)
-        taken = false;
-}
-
-SHORT WithTakenAsyncKeyPress(int vk, SHORT state, bool blocked)
-{
-    if (vk < 0 || vk >= static_cast<int>(asyncKeyPressTaken.size()))
-        return state;
-
-    // A press while blocked belongs to the menu
-    if (asyncKeyPressTaken[vk].exchange(false) && !blocked)
-        state |= 1;
-
-    return state;
+    return ::GetAsyncKeyState(vk);
 }
 
 SHORT RealGetKeyStateSafe(int vk)
@@ -157,8 +132,8 @@ bool PatchIatEntry(HMODULE module, const char* importName, void* original, void*
 
             auto** entry = reinterpret_cast<void**>(&thunkIat[index].u1.Function);
 
-            // Only patch entries that still point to the real API.
-            // This avoids overwriting another hook chain.
+                                                                   
+                                                          
             if (*entry != original)
             {
                 LOG_DEBUG("OptiInput IAT skip {} module:{} entry:{} current:{} expected:{}", importName,
@@ -283,7 +258,7 @@ void ResolveOptionalUser32Exports()
             KernelBaseProxy::GetProcAddress_()(user32, "SetPhysicalCursorPos"));
     }
 }
-} // namespace
+}             
 
 bool InstallHooks()
 {
@@ -407,7 +382,7 @@ bool InstallHooks()
         else
             LOG_ERROR("Win32 HID hook installation failed result:{}", result);
     }
-#endif //  USE_HID_HOOKS
+#endif                  
 
     if (!rawHooks)
     {
@@ -468,8 +443,8 @@ bool InstallHooks()
             LOG_ERROR("Win32 position input installation failed result:{}", result);
     }
 
-    // If CursorPos hooks are not installed, try to install
-    // IAT (Import Address Table) hooks for CursorPos
+                                                           
+                                                     
     if (!positionHooks && !positionIATHooks)
         positionIATHooks = InstallCursorIatHooks();
 
@@ -480,7 +455,7 @@ bool InstallHooks()
 #else
     _state.HooksInstalled = messageHooks && keyStateHooks && getPosHooks && clipCursorHooks && message2Hooks &&
                             rawHooks && windowsHooks && (positionHooks || positionIATHooks);
-#endif // USE_HID_HOOKS
+#endif                 
 
     return _state.HooksInstalled;
 }
@@ -610,4 +585,4 @@ bool RemoveHooks()
     return result == NO_ERROR;
 }
 
-} // namespace OptiInput
+}                       

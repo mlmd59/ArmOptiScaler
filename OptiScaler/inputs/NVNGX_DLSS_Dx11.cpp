@@ -5,11 +5,10 @@
 
 #include <upscalers/IFeature_Dx11.h>
 #include <upscalers/FeatureProvider_Dx11.h>
-#include <upscalers/dlss/DLSSFeature_Dx11.h>
 
 #include "NVNGX_DLSS.h"
 #include "NVNGX_Parameter.h"
-#include "proxies/Nvngx_Proxy.h"
+#include "proxies/NVNGX_Proxy.h"
 
 #include <with_dx12/with_dx12.h>
 #include "FG/Upscaler_Inputs_Dx11wDx12.h"
@@ -20,12 +19,11 @@
 #include <misc/IdentifyGpu.h>
 
 static ID3D11Device* D3D11Device = nullptr;
-static std::atomic<bool> _d3d11DeviceDestroyed { false };
 static ankerl::unordered_dense::map<unsigned int, ContextData<IFeature_Dx11>> Dx11Contexts;
 static int evalCounter = 0;
 static bool shutdown = false;
-static thread_local bool _skipInit = false;
-static NVNGXClients _clients;
+static bool _skipInit = false;
+static wchar_t const** paths;
 
 class ScopedInitDx11
 {
@@ -42,9 +40,9 @@ class ScopedInitDx11
     ~ScopedInitDx11() { _skipInit = previousState; }
 };
 
-// Games can run more than one upscaler at the same time (e.g. a separate one for the minimap).
-// FG has to be fed by the one producing the actual game image, prefer the one matching the swapchain
-// and then the biggest output. Features that are no longer evaluated are ignored.
+                                                                                               
+                                                                                                     
+                                                                                  
 static bool IsFGSourceFeature(unsigned int handleId)
 {
     auto& state = State::Instance();
@@ -85,7 +83,98 @@ static bool IsFGSourceFeature(unsigned int handleId)
 
 static void UpdateInitPaths(NVSDK_NGX_FeatureCommonInfo* InFeatureInfo)
 {
-    NVNGXProxy::SetFeaturePaths(InFeatureInfo, &InFeatureInfo->PathListInfo);
+    State::Instance().NVNGX_FeatureInfo_Paths.clear();
+
+    if (InFeatureInfo != nullptr)
+    {
+        auto exePath = Util::ExePath().remove_filename();
+
+        std::optional<std::filesystem::path> nvngxDlssPath = std::nullopt;
+        std::optional<std::filesystem::path> nvngxDlssDPath = std::nullopt;
+        std::optional<std::filesystem::path> nvngxDlssGPath = std::nullopt;
+
+                          
+        if (State::Instance().NVNGX_DLSS_Path.has_value())
+        {
+            nvngxDlssPath = std::filesystem::path(State::Instance().NVNGX_DLSS_Path.value());
+        }
+        else
+        {
+            auto path = Util::FindFilePath(exePath, "nvngx_dlss.dll");
+
+            if (path.has_value())
+                nvngxDlssPath = path.value();
+        }
+
+                            
+        if (State::Instance().NVNGX_DLSSD_Path.has_value())
+        {
+            nvngxDlssDPath = std::filesystem::path(State::Instance().NVNGX_DLSSD_Path.value());
+        }
+        else
+        {
+            auto path = Util::FindFilePath(exePath, "nvngx_dlssd.dll");
+
+            if (path.has_value())
+                nvngxDlssDPath = path.value();
+        }
+
+                            
+        if (State::Instance().NVNGX_DLSSG_Path.has_value())
+        {
+            nvngxDlssGPath = std::filesystem::path(State::Instance().NVNGX_DLSSG_Path.value());
+        }
+        else
+        {
+            auto path = Util::FindFilePath(exePath, "nvngx_dlssg.dll");
+
+            if (path.has_value())
+                nvngxDlssGPath = path.value();
+        }
+
+                             
+        if (Config::Instance()->DLSSFeaturePath.has_value())
+            State::Instance().NVNGX_FeatureInfo_Paths.push_back(Config::Instance()->DLSSFeaturePath.value());
+
+                                    
+        if (Config::Instance()->NVNGX_DLSS_Library.has_value() && nvngxDlssPath.has_value())
+            State::Instance().NVNGX_FeatureInfo_Paths.push_back(nvngxDlssPath.value().parent_path().wstring());
+
+                       
+        State::Instance().NVNGX_FeatureInfo_Paths.push_back(Config::Instance()->MainDllPath.value());
+
+                                    
+        for (size_t i = 0; i < InFeatureInfo->PathListInfo.Length; i++)
+        {
+            const wchar_t* path = InFeatureInfo->PathListInfo.Path[i];
+            State::Instance().NVNGX_FeatureInfo_Paths.push_back(std::wstring(path));
+        }
+
+                   
+        State::Instance().NVNGX_FeatureInfo_Paths.push_back(exePath.wstring());
+
+                                        
+        if (!Config::Instance()->NVNGX_DLSS_Library.has_value() && nvngxDlssPath.has_value())
+            State::Instance().NVNGX_FeatureInfo_Paths.push_back(nvngxDlssPath.value().parent_path().wstring());
+
+                              
+        if (nvngxDlssDPath.has_value())
+            State::Instance().NVNGX_FeatureInfo_Paths.push_back(nvngxDlssDPath.value().parent_path().wstring());
+
+        if (nvngxDlssGPath.has_value())
+            State::Instance().NVNGX_FeatureInfo_Paths.push_back(nvngxDlssGPath.value().parent_path().wstring());
+
+                              
+        paths = new const wchar_t*[State::Instance().NVNGX_FeatureInfo_Paths.size()];
+        for (size_t i = 0; i < State::Instance().NVNGX_FeatureInfo_Paths.size(); ++i)
+        {
+            paths[i] = State::Instance().NVNGX_FeatureInfo_Paths[i].c_str();
+            LOG_DEBUG("Feature Path [{}]: {}", i, wstring_to_string(State::Instance().NVNGX_FeatureInfo_Paths[i]));
+        }
+
+        InFeatureInfo->PathListInfo.Path = paths;
+        InFeatureInfo->PathListInfo.Length = (int) State::Instance().NVNGX_FeatureInfo_Paths.size();
+    }
 }
 
 #pragma region NVSDK_NGX_D3D11_Init
@@ -95,8 +184,6 @@ NVSDK_NGX_API NVSDK_NGX_Result NVSDK_NGX_D3D11_Init_Ext(unsigned long long InApp
                                                         NVSDK_NGX_Version InSDKVersion,
                                                         const NVSDK_NGX_FeatureCommonInfo* InFeatureInfo)
 {
-    _clients.Add(_ReturnAddress());
-
     NVSDK_NGX_FeatureCommonInfo localFeatureInfo = {};
 
     if (InFeatureInfo != nullptr)
@@ -108,6 +195,7 @@ NVSDK_NGX_API NVSDK_NGX_Result NVSDK_NGX_D3D11_Init_Ext(unsigned long long InApp
     State::Instance().NVNGX_ApplicationId = InApplicationId;
     State::Instance().NVNGX_ApplicationDataPath = std::wstring(InApplicationDataPath);
     State::Instance().NVNGX_Version = InSDKVersion;
+    State::Instance().NVNGX_FeatureInfo = InFeatureInfo;
     State::Instance().NVNGX_Version = InSDKVersion;
 
     if (Config::Instance()->DLSSEnabled.value_or_default() && !_skipInit)
@@ -139,7 +227,7 @@ NVSDK_NGX_API NVSDK_NGX_Result NVSDK_NGX_D3D11_Init_Ext(unsigned long long InApp
     if (InFeatureInfo != nullptr && InSDKVersion > 0x0000013)
         State::Instance().NVNGX_Logger = InFeatureInfo->LoggingInfo;
 
-    if (State::Instance().nvngxDx11Inited && InDevice == D3D11Device && !_d3d11DeviceDestroyed)
+    if (State::Instance().nvngxDx11Inited && InDevice == D3D11Device)
     {
         LOG_WARN("NVNGX already inited");
         return NVSDK_NGX_Result_Success;
@@ -150,10 +238,7 @@ NVSDK_NGX_API NVSDK_NGX_Result NVSDK_NGX_D3D11_Init_Ext(unsigned long long InApp
     LOG_INFO(L"InApplicationDataPath {0}", std::wstring(InApplicationDataPath));
 
     if (InDevice)
-    {
         D3D11Device = InDevice;
-        _d3d11DeviceDestroyed = false;
-    }
 
     State::Instance().currentD3D11Device = InDevice;
     State::Instance().nvngxDx11Inited = true;
@@ -166,8 +251,6 @@ NVSDK_NGX_API NVSDK_NGX_Result NVSDK_NGX_D3D11_Init(unsigned long long InApplica
                                                     const NVSDK_NGX_FeatureCommonInfo* InFeatureInfo,
                                                     NVSDK_NGX_Version InSDKVersion)
 {
-    _clients.Add(_ReturnAddress());
-
     NVSDK_NGX_FeatureCommonInfo localFeatureInfo = {};
 
     if (InFeatureInfo != nullptr)
@@ -211,8 +294,6 @@ NVSDK_NGX_API NVSDK_NGX_Result NVSDK_NGX_D3D11_Init_ProjectID(const char* InProj
                                                               ID3D11Device* InDevice, NVSDK_NGX_Version InSDKVersion,
                                                               const NVSDK_NGX_FeatureCommonInfo* InFeatureInfo)
 {
-    _clients.Add(_ReturnAddress());
-
     NVSDK_NGX_FeatureCommonInfo localFeatureInfo = {};
 
     if (InFeatureInfo != nullptr)
@@ -258,14 +339,12 @@ NVSDK_NGX_API NVSDK_NGX_Result NVSDK_NGX_D3D11_Init_ProjectID(const char* InProj
     return result;
 }
 
-// Not sure about this one, original nvngx does not export this method
+                                                                      
 NVSDK_NGX_API NVSDK_NGX_Result NVSDK_NGX_D3D11_Init_with_ProjectID(
     const char* InProjectId, NVSDK_NGX_EngineType InEngineType, const char* InEngineVersion,
     const wchar_t* InApplicationDataPath, ID3D11Device* InDevice, const NVSDK_NGX_FeatureCommonInfo* InFeatureInfo,
     NVSDK_NGX_Version InSDKVersion)
 {
-    _clients.Add(_ReturnAddress());
-
     auto result = NVSDK_NGX_D3D11_Init_Ext(0x1337, InApplicationDataPath, InDevice, InSDKVersion, InFeatureInfo);
 
     LOG_INFO("InProjectId: {0}", InProjectId);
@@ -279,37 +358,21 @@ NVSDK_NGX_API NVSDK_NGX_Result NVSDK_NGX_D3D11_Init_with_ProjectID(
     return result;
 }
 
-NVSDK_NGX_Result NVNGXDx11InputInit(const char* InProjectId, NVSDK_NGX_EngineType InEngineType,
-                                    const char* InEngineVersion, const wchar_t* InApplicationDataPath,
-                                    ID3D11Device* InDevice, const NVSDK_NGX_FeatureCommonInfo* InFeatureInfo,
-                                    NVSDK_NGX_Version InSDKVersion)
-{
-    ScopedInitDx11 scopedInit {};
-    return NVSDK_NGX_D3D11_Init_with_ProjectID(InProjectId, InEngineType, InEngineVersion, InApplicationDataPath,
-                                               InDevice, InFeatureInfo, InSDKVersion);
-}
-
 #pragma endregion
 
 #pragma region NVSDK_NGX_D3D11_Shutdown
 
 NVSDK_NGX_API NVSDK_NGX_Result NVSDK_NGX_D3D11_Shutdown()
 {
-    if (!_clients.Remove(_ReturnAddress()))
-        return NVSDK_NGX_Result_Success;
-
     shutdown = true;
 
-    // for (auto const& [key, val] : Dx11Contexts)
-    //{
-    //     if (val.feature)
-    //         NVSDK_NGX_D3D11_ReleaseFeature(val.feature->Handle());
-    // }
+                                                  
+       
+                           
+                                                                     
+        
 
-    // Dx11Contexts.clear();
-
-    if (const auto dlssFeature = dynamic_cast<DLSSFeatureDx11*>(State::Instance().currentFeature))
-        dlssFeature->Shutdown(D3D11Device);
+                            
 
     D3D11Device = nullptr;
     State::Instance().currentFeature = nullptr;
@@ -321,9 +384,9 @@ NVSDK_NGX_API NVSDK_NGX_Result NVSDK_NGX_D3D11_Shutdown()
         NVNGXProxy::SetDx11Inited(false);
     }
 
-    // Unhooking and cleaning stuff causing issues during shutdown.
-    // Disabled for now to check if it cause any issues
-    // HooksDx::UnHook();
+                                                                   
+                                                       
+                         
 
     shutdown = false;
     State::Instance().nvngxDx11Inited = false;
@@ -335,16 +398,12 @@ NVSDK_NGX_API NVSDK_NGX_Result NVSDK_NGX_D3D11_Shutdown()
 
 NVSDK_NGX_API NVSDK_NGX_Result NVSDK_NGX_D3D11_Shutdown1(ID3D11Device* InDevice)
 {
-    if (!_clients.Remove(_ReturnAddress()))
-        return NVSDK_NGX_Result_Success;
-
     shutdown = true;
 
     if (Config::Instance()->DLSSEnabled.value_or_default() && NVNGXProxy::IsDx11Inited() &&
         NVNGXProxy::D3D11_Shutdown1() != nullptr)
     {
-        unsigned int remaining = 0;
-        auto result = NVNGXProxy::D3D11_Shutdown1()(InDevice, &remaining);
+        auto result = NVNGXProxy::D3D11_Shutdown1()(InDevice);
         NVNGXProxy::SetDx11Inited(false);
     }
 
@@ -355,12 +414,12 @@ NVSDK_NGX_API NVSDK_NGX_Result NVSDK_NGX_D3D11_Shutdown1(ID3D11Device* InDevice)
 
 #pragma region NVSDK_NGX_D3D11 Parameters
 
-/**
- * @brief [Deprecated NGX API] Superceeded by NVSDK_NGX_AllocateParameters and NVSDK_NGX_GetCapabilityParameters.
- *
- * Retrieves a common NVSDK parameter map for providing params to the SDK. The lifetime of this
- * map is NOT managed by the application. It is expected to be managed internally by the SDK.
- */
+   
+                                                                                                                 
+  
+                                                                                               
+                                                                                             
+   
 NVSDK_NGX_API NVSDK_NGX_Result NVSDK_NGX_D3D11_GetParameters(NVSDK_NGX_Parameter** OutParameters)
 {
     LOG_FUNC();
@@ -369,7 +428,7 @@ NVSDK_NGX_API NVSDK_NGX_Result NVSDK_NGX_D3D11_GetParameters(NVSDK_NGX_Parameter
         return NVSDK_NGX_Result_FAIL_InvalidParameter;
 
     if (Config::Instance()->DLSSEnabled.value_or_default() && NVNGXProxy::NVNGXModule() != nullptr &&
-        NVNGXProxy::IsDx11Inited() && NVNGXProxy::D3D11_GetParameters() != nullptr)
+        NVNGXProxy::D3D11_GetParameters() != nullptr)
     {
         LOG_INFO("calling NVNGXProxy::D3D11_GetParameters");
 
@@ -385,7 +444,7 @@ NVSDK_NGX_API NVSDK_NGX_Result NVSDK_NGX_D3D11_GetParameters(NVSDK_NGX_Parameter
         }
     }
 
-    // Get custom parameters if using custom backend
+                                                    
     static NVNGX_Parameters oldParams = NVNGX_Parameters(API::DX11, true);
     *OutParameters = &oldParams;
     InitNGXParameters(*OutParameters, API::DX11);
@@ -395,11 +454,11 @@ NVSDK_NGX_API NVSDK_NGX_Result NVSDK_NGX_D3D11_GetParameters(NVSDK_NGX_Parameter
     return NVSDK_NGX_Result_Success;
 }
 
-/**
- * @brief Allocates a new NVSDK parameter map pre-populated with NGX capabilities and information about available
- * features. The output parameter map may also be used in the same ways as a parameter map allocated with
- * AllocateParameters(). The lifetime of this map is managed by the calling application with DestroyParameters().
- */
+   
+                                                                                                                 
+                                                                                                         
+                                                                                                                 
+   
 NVSDK_NGX_API NVSDK_NGX_Result NVSDK_NGX_D3D11_GetCapabilityParameters(NVSDK_NGX_Parameter** OutParameters)
 {
     LOG_FUNC();
@@ -432,19 +491,16 @@ NVSDK_NGX_API NVSDK_NGX_Result NVSDK_NGX_D3D11_GetCapabilityParameters(NVSDK_NGX
     return NVSDK_NGX_Result_Success;
 }
 
-/**
- * @brief Allocates a new parameter map used to provide parameters needed by the DLSS API. The lifetime of this map
- * is managed by the calling application with DestroyParameters().
- */
+   
+                                                                                                                   
+                                                                  
+   
 NVSDK_NGX_API NVSDK_NGX_Result NVSDK_NGX_D3D11_AllocateParameters(NVSDK_NGX_Parameter** OutParameters)
 {
     LOG_FUNC();
 
-    if (OutParameters == nullptr)
-        return NVSDK_NGX_Result_FAIL_InvalidParameter;
-
     if (Config::Instance()->DLSSEnabled.value_or_default() && NVNGXProxy::NVNGXModule() != nullptr &&
-        NVNGXProxy::IsDx11Inited() && NVNGXProxy::D3D11_AllocateParameters() != nullptr)
+        NVNGXProxy::D3D11_AllocateParameters() != nullptr)
     {
         LOG_INFO("calling NVNGXProxy::D3D11_AllocateParameters");
 
@@ -510,7 +566,7 @@ NVSDK_NGX_API NVSDK_NGX_Result NVSDK_NGX_D3D11_CreateFeature(ID3D11DeviceContext
                                                              NVSDK_NGX_Parameter* InParameters,
                                                              NVSDK_NGX_Handle** OutHandle)
 {
-    // FeatureId check
+                      
     if (InFeatureID != NVSDK_NGX_Feature_SuperSampling && InFeatureID != NVSDK_NGX_Feature_RayReconstruction)
     {
         if (Config::Instance()->DLSSEnabled.value_or_default() && NVNGXProxy::InitDx11(D3D11Device) &&
@@ -527,20 +583,20 @@ NVSDK_NGX_API NVSDK_NGX_Result NVSDK_NGX_D3D11_CreateFeature(ID3D11DeviceContext
         }
     }
 
-    // CreateFeature
+                    
     auto handleId = IFeature::GetNextHandleId();
     LOG_INFO("HandleId: {0}", handleId);
 
     if (InFeatureID == NVSDK_NGX_Feature_SuperSampling)
     {
-        Upscaler upscalerChoice = Upscaler::FSR22; // Default FSR 2.2.1
+        Upscaler upscalerChoice = Upscaler::FSR22;                     
 
-        // If original NVNGX starts use DLSS as base upscaler, Opti's own inputs don't start it
+                                                                
+        if (IdentifyGpu::getPrimaryGpu().dlssCapable && NVNGXProxy::IsDx11Inited())
+            upscalerChoice = Upscaler::DLSS;
+
         if (Config::Instance()->Dx11Upscaler.has_value())
             upscalerChoice = Config::Instance()->Dx11Upscaler.value();
-        else if (IdentifyGpu::getPrimaryGpu().dlssCapable && Config::Instance()->DLSSEnabled.value_or_default() &&
-                 D3D11Device != nullptr && NVNGXProxy::InitDx11(D3D11Device))
-            upscalerChoice = Upscaler::DLSS;
 
         LOG_INFO("Creating new {} feature", UpscalerDisplayName(upscalerChoice));
 
@@ -569,7 +625,7 @@ NVSDK_NGX_API NVSDK_NGX_Result NVSDK_NGX_D3D11_CreateFeature(ID3D11DeviceContext
     auto deviceContext = Dx11Contexts[handleId].feature.get();
     *OutHandle = deviceContext->Handle();
 
-    // Always get device from context to avoid issues with Dx11 w/Dx12
+                                                                      
     LOG_DEBUG("Get Dx11Device from InDevCtx!");
     InDevCtx->GetDevice(&D3D11Device);
     evalCounter = 0;
@@ -666,15 +722,15 @@ NVSDK_NGX_API NVSDK_NGX_Result NVSDK_NGX_D3D11_GetFeatureRequirements(
 {
     LOG_FUNC();
 
-    if (FeatureDiscoveryInfo == nullptr || OutSupported == nullptr)
-        return NVSDK_NGX_Result_FAIL_InvalidParameter;
-
     if (FeatureDiscoveryInfo->FeatureID == NVSDK_NGX_Feature_SuperSampling)
     {
+        if (OutSupported == nullptr)
+            OutSupported = new NVSDK_NGX_FeatureRequirement();
+
         OutSupported->FeatureSupported = NVSDK_NGX_FeatureSupportResult_Supported;
         OutSupported->MinHWArchitecture = 0;
 
-        // Some windows 10 os version
+                                     
         strcpy_s(OutSupported->MinOSVersion, "10.0.10240.16384");
         return NVSDK_NGX_Result_Success;
     }
@@ -758,7 +814,7 @@ NVSDK_NGX_API NVSDK_NGX_Result NVSDK_NGX_D3D11_EvaluateFeature(ID3D11DeviceConte
         }
     }
 
-    if (activeContext->feature == nullptr) // prevent source api name flicker when dlssg is active
+    if (activeContext->feature == nullptr)                                                        
     {
         state.setInputApiName = state.currentInputApiName;
     }
@@ -766,7 +822,7 @@ NVSDK_NGX_API NVSDK_NGX_Result NVSDK_NGX_D3D11_EvaluateFeature(ID3D11DeviceConte
     {
         deviceContext = activeContext->feature.get();
 
-        // FG reads render size etc. from currentFeature, so it has to stay on the game image upscaler
+                                                                                                      
         if (state.currentFeature == nullptr || IsFGSourceFeature(handleId))
             state.currentFeature = deviceContext;
     }
@@ -825,9 +881,3 @@ NVSDK_NGX_API NVSDK_NGX_Result NVSDK_NGX_D3D11_EvaluateFeature(ID3D11DeviceConte
 }
 
 #pragma endregion
-
-void NVNGXDx11DeviceDestroyed(IUnknown* device)
-{
-    if (D3D11Device == device)
-        _d3d11DeviceDestroyed = true;
-}

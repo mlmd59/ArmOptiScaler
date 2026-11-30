@@ -11,7 +11,7 @@ class VelocityConvert_Vk : public Shader_Vk
     VelocityConvert_Vk(std::string InName, VkDevice InDevice, VkPhysicalDevice InPhysicalDevice);
     ~VelocityConvert_Vk() = default;
 
-    // Copies InResourceView into the R16G16_SFLOAT intermediate image (GetImage()),
-    // left in VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL
+                                                                                    
+                                                       
     bool Dispatch(VkCommandBuffer InCmdList, VkImageView InResourceView, VkExtent2D InExtent);
 };

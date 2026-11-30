@@ -71,7 +71,7 @@ inline float4x4 transpose(const float4x4& m)
 
 #define SL_CASE_STR(a) case a : return #a;
 
-// Check for c++17 features
+                           
 #if __cplusplus >= 201703L
     #define SL_FALLTHROUGH [[fallthrough]];
 #else
@@ -315,14 +315,14 @@ inline const char* getFeatureAsStr(Feature f)
         SL_CASE_STR(kFeatureDeepDVC);
         SL_CASE_STR(kFeatureDirectSR);
         SL_CASE_STR(kFeatureLatewarp);
-        // Removed features
+                           
         case kFeatureNRD_INVALID: break;
     }
     return "Unknown";
 }
 
-// Get the feature file name as a string. For a given feature kFeatureDLSS with
-// a plugin name sl.dlss.dll the value "dlss" will be returned
+                                                                               
+                                                              
 inline const char* getFeatureFilenameAsStrNoSL(Feature f)
 {
     switch (f)
@@ -406,12 +406,12 @@ inline DLSSDPreset resolveDLSSDPreset(DLSSDPreset preset)
 
 
 
-// Advanced/internal functions that are not useful or necessary in the vast majority of integrations
-// and would just pollute the namespace and/or cause distractions.
-// But, may be useful in e.g. intermediary game engine integrations, etc.
+                                                                                                    
+                                                                  
+                                                                         
 #ifndef __INTELLISENSE__
 
-//! Find a struct of type T
+                           
 template<typename T>
 T* findStruct(const void* ptr)
 {
@@ -423,7 +423,7 @@ T* findStruct(const void* ptr)
     return (T*)base;
 }
 
-//! Find a struct of type T, but stop the search if we find a struct of type S
+                                                                              
 template<typename T, typename S>
 T* findStruct(const void* ptr)
 {
@@ -432,7 +432,7 @@ T* findStruct(const void* ptr)
     {
         base = base->next;
 
-        // If we find a struct of type S, we know should stop the search
+                                                                        
         if (base->structType == S::s_structType)
         {
             return nullptr;
@@ -474,6 +474,6 @@ bool findStructs(const void** ptr, uint32_t count, std::vector<T*>& structs)
     return structs.size() > 0;
 }
 
-#endif // __INTELLISENSE__
+#endif                    
 
-} // namespace sl
+}                

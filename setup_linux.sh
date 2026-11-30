@@ -48,15 +48,15 @@ echo ""
 echo "Coping is strong with this one..."
 echo ""
 
-# Get the script directory
+                          
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 OPTISCALER_FILE="$SCRIPT_DIR/OptiScaler.dll"
 
-# Remove junk files
+                   
 rm -f "$SCRIPT_DIR/!! EXTRACT ALL FILES TO GAME FOLDER !!" 2>/dev/null
 rm -f "$SCRIPT_DIR/setup_windows.bat" 2>/dev/null
 
-# Check if OptiScaler.dll exists
+                                
 if [ ! -f "OptiScaler.dll" ]; then
     echo "OptiScaler \"OptiScaler.dll\" file is not found!"
     echo "Please make sure you extracted all OptiScaler files to the game folder."
@@ -69,7 +69,7 @@ if [ ! -f "OptiScaler.dll" ]; then
     exit 1
 fi
 
-# Unreal Engine detection (skip for headless)
+                                             
 if [ -d "$SCRIPT_DIR/Engine" ] && [ -z "$selected_filename" ]; then
     echo "Found Engine folder, if this is an Unreal Engine game then please extract OptiScaler to #CODENAME#/Binaries/Win64"
     echo ""
@@ -89,7 +89,7 @@ if [ -d "$SCRIPT_DIR/Engine" ] && [ -z "$selected_filename" ]; then
 fi
 
 select_filename() {
-    # Skip if filename already set and valid
+                                            
     if [ -n "$selected_filename" ]; then
         case "$selected_filename" in
             dxgi.dll|winmm.dll|version.dll|dbghelp.dll|d3d12.dll|wininet.dll|winhttp.dll|OptiScaler.asi)
@@ -149,7 +149,7 @@ select_filename() {
                 ;;
         esac
 
-        # Check if file already exists
+                                      
         if [ -f "$selected_filename" ]; then
             echo ""
             echo "WARNING: $selected_filename already exists in the current folder."
@@ -169,24 +169,24 @@ select_filename() {
                 overwrite_choice=${overwrite_choice,,} 
 
                 if [[ "$overwrite_choice" =~ ^(yes|y)$ ]]; then
-                    break 2  # Break out of both loops
+                    break 2                           
                 elif [[ "$overwrite_choice" =~ ^(no|n)$ ]]; then
                     clear
-                    break  # Break out of the inner loop, continue filename selection
+                    break                                                            
                 else
                     clear
                     echo "Invalid choice. Please enter 'y' or 'n'."
                 fi
             done
 	    else
-            break  # File doesn't exist, proceed
+            break                               
         fi
     done
 }
 
 select_filename
 
-# Try to detect Nvidia
+                      
 NVIDIA_DETECTED=false
 if command -v nvidia-smi >/dev/null 2>&1; then
     if nvidia-smi >/dev/null 2>&1; then
@@ -217,13 +217,13 @@ while [ -z "$using_nvidia" ]; do
             using_dlss=${using_dlss:-y}
 
             if [[ "$using_dlss" =~ ^(no|n)$ ]]; then
-                # Disable spoofing
+                                  
                 config_file="OptiScaler.ini"
                 if [ ! -f "$config_file" ]; then
                     echo "Config file not found: $config_file"
                     read -p "Press Enter to continue..."
                 else
-                    # Use sed to replace Dxgi=auto with Dxgi=false
+                                                                  
                     sed -i 's/Dxgi=auto/Dxgi=false/g' "$config_file"
                     echo "Spoofing disabled in configuration."
                 fi
@@ -244,7 +244,7 @@ while [ -z "$using_nvidia" ]; do
     fi
 done
 
-# Rename OptiScaler file
+                        
 echo ""
 if [ "$overwrite_choice" = "y" ] || [ "$overwrite_choice" = "Y" ]; then
     echo "Removing previous $selected_filename..."
@@ -260,7 +260,7 @@ if ! mv "$OPTISCALER_FILE" "$selected_filename"; then
     exit 1
 fi
 
-# Create uninstaller
+                    
 create_uninstaller() {
     cat > "remove_optiscaler.sh" << 'EOF'
 #!/usr/bin/env bash
@@ -335,10 +335,10 @@ if [ $# -eq 0 ]; then
 fi
 EOF
 
-    # Replace the placeholder with the actual selected filename
+                                                               
     sed -i "s/SELECTED_FILENAME_PLACEHOLDER/$selected_filename/g" "remove_optiscaler.sh"
     
-    # Make the uninstaller executable
+                                     
     chmod +x "remove_optiscaler.sh"
     
     echo ""
@@ -346,10 +346,10 @@ EOF
     echo ""
 }
 
-# Create the uninstaller
+                        
 create_uninstaller
 
-# Success message
+                 
 clear
 echo " OptiScaler setup completed successfully..."
 echo ""
@@ -359,7 +359,7 @@ echo " /__  /)   /  () (/  "
 echo "         _/      /    "
 echo ""
 
-# Display Wine DLL override information
+                                       
 echo "IMPORTANT FOR LINUX/WINE USERS:"
 echo "You might need to add the renamed DLL to Wine overrides"
 echo "Example, if using Steam, add this to launch options:"
@@ -369,7 +369,7 @@ echo ""
 echo "Remember: Insert key opens OptiScaler overlay, Page Up/Down for performance stats"
 echo ""
 
-# Cleanup - remove setup script
+                               
 if [ $# -eq 0 ]; then
     read -p "Press Enter to exit..."
 fi

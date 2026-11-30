@@ -10,9 +10,9 @@
 
 namespace
 {
-// Struct version 1 requests need a signed amd_fidelityfx_dx12.dll, newer ones the upscaler or frame generation dll of
-// the effect and a signed or missing loader. Every driver with FSR 4 answers version 1, so it's the only one that gets
-// a stand-in
+                                                                                                                      
+                                                                                                                       
+             
 FSR4DriverDll amdxcffx64 { L"amdxcffx64.dll", { L"amd_fidelityfx_dx12.dll" } };
 
 DriverProvider upscaler {};
@@ -24,8 +24,8 @@ std::mutex contextsMutex;
 
 bool QueryUpscaler()
 {
-    // FFX SDK 2.0+ sends version 2, the first drivers with FSR 4 only fill in version 1.
-    // Version 2 also fails when Opti's FFX dlls aren't loaded, version 1 then goes through the stand-in
+                                                                                         
+                                                                                                        
     auto provider = amdxcffx64.QueryProvider(FFX_API_CREATE_CONTEXT_DESC_TYPE_UPSCALE, { 2u, 1u });
 
     if (!provider.has_value())
@@ -52,7 +52,7 @@ bool InitUpscaler()
     auto sdkModule = FfxApiProxy::Dx12Module_SR() ? FfxApiProxy::Dx12Module_SR() : FfxApiProxy::Dx12Module();
     FSR4DriverProviderDx12::UpdateInt8Support(sdkModule);
 
-    // The driver silently falls back to FSR 3 when the GPU can't run its FSR 4 models
+                                                                                      
     auto canRunAnyModel = [module]
     {
         for (size_t i = 0; i < (size_t) FSR4Model::Count; i++)
@@ -74,7 +74,7 @@ bool InitUpscaler()
     return QueryUpscaler();
 }
 
-} // namespace
+}             
 
 FSR4DriverDll& FSR4DriverProviderDx12::Dll() { return amdxcffx64; }
 
@@ -100,7 +100,7 @@ void FSR4DriverProviderDx12::AddToVersionList(std::vector<uint64_t>& ids, std::v
     if (!Init())
         return;
 
-    // FFX modules that Opti doesn't own still get the driver upscaler from IAmdExtFfxApi
+                                                                                         
     AddDriverToVersionList(ids, names, upscaler.functions.versionId, upscaler.versionName.c_str(), listing);
 }
 
@@ -173,20 +173,13 @@ HRESULT STDMETHODCALLTYPE AmdExtFfxApi::UpdateFfxApiProvider(void* pData, uint32
         return E_NOINTERFACE;
     }
 
-    // amd_fidelityfx_vk.dll asks too, but would get DX12 providers that never find their backend
-    if (FfxApiProxy::IsVkModule(callerModule))
-    {
-        LOG_DEBUG("Not giving the DX12 driver providers to a Vulkan FFX module");
-        return E_NOINTERFACE;
-    }
-
     auto effectType = FfxApiProxy::GetType(static_cast<ExternalProviderData*>(pData)->descType);
 
     auto effect = magic_enum::enum_name(effectType);
     if (effectType >= FFXStructType::Unknown)
         effect = "???";
 
-    // Opti calls the driver upscaler itself and lists it next to the upscalers of its FFX modules
+                                                                                                  
     if (effectType == FFXStructType::Upscaling && FfxApiProxy::IsUpscalerModule(callerModule))
     {
         LOG_DEBUG("Not giving the driver upscaler to Opti's FFX module");
@@ -201,11 +194,11 @@ HRESULT STDMETHODCALLTYPE AmdExtFfxApi::UpdateFfxApiProvider(void* pData, uint32
     if (driverModule == nullptr)
         return E_NOINTERFACE;
 
-    // Prevents the use of FP8 FG on unsupported cards
+                                                      
     if (effectType == FFXStructType::FG && realFsr4Support != FSR4Support::FP8)
         return E_NOINTERFACE;
 
-    // Frame generation and its swapchain are only given out when enabled through the options
+                                                                                             
     ProviderOption swapchain { .effect = ProviderEffect::FrameGenerationSwapchain };
     ProviderOption frameGeneration { .effect = ProviderEffect::FrameGeneration, .next = &swapchain };
     auto useOptions = effectType == FFXStructType::FG || effectType == FFXStructType::Upscaling ||
@@ -213,7 +206,7 @@ HRESULT STDMETHODCALLTYPE AmdExtFfxApi::UpdateFfxApiProvider(void* pData, uint32
 
     auto result = amdxcffx64.UpdateFfxApiProvider(pData, dataSizeInBytes, useOptions ? &frameGeneration : nullptr);
 
-    // Result 0x80004002 (E_NOINTERFACE) basically means that amdxcffx64 doesn't have a provider for that effect
+                                                                                                                
     auto level = SUCCEEDED(result) ? spdlog::level::info : spdlog::level::err;
     spdlog::log(level, "UpdateFfxApiProvider for: {}, result: 0x{:X}", effect, (UINT) result);
 
@@ -254,7 +247,7 @@ HRESULT STDMETHODCALLTYPE AmdExtD3DDevice8::GetWaveMatrixProperties(uint64_t* co
     waveMatrixProperties->nSize = 16;
     waveMatrixProperties->kSize = 16;
 
-    // Emulated FP8 is for FG and an explicitly selected FP8 upscaler, otherwise the detected INT8 model is used
+                                                                                                                
     if (fsr4Support == FSR4Support::FP8 ||
         (realFsr4Support == FSR4Support::FP8 &&
          (Config::Instance()->Fsr4Model.value_or(FSR4Model::Count) == FSR4Model::FP8 ||
@@ -264,7 +257,7 @@ HRESULT STDMETHODCALLTYPE AmdExtD3DDevice8::GetWaveMatrixProperties(uint64_t* co
     }
     else
     {
-        waveMatrixProperties->aType = float16; // Just anything to fail the checks
+        waveMatrixProperties->aType = float16;                                    
     }
 
     waveMatrixProperties->bType = fp8;
@@ -274,7 +267,7 @@ HRESULT STDMETHODCALLTYPE AmdExtD3DDevice8::GetWaveMatrixProperties(uint64_t* co
 
     waveMatrixProperties->saturatingAccumulation = false;
 
-    // TODO: fill out the rest when improving AmdExtD3DDevice8 support
+                                                                      
     *count = 1;
 
     return S_OK;

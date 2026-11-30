@@ -4,17 +4,17 @@
 #include <proxies/Kernel32_Proxy.h>
 #include <proxies/KernelBase_Proxy.h>
 
-// Enables hooking of GetModuleHandle
-// which might create issues, not tested very well
-// #define HOOK_GET_MODULE
+                                     
+                                                  
+                          
 
-// #define HOOK_OUTPUT_DEBUG
+                            
 
 #ifdef HOOK_GET_MODULE
-// Handle nvngx.dll calls on GetModule handle
-// #define GET_MODULE_NVNGX
+                                             
+                           
 
-// Handle Opti dll calls on GetModule handle
+                                            
 #define GET_MODULE_DLL
 #endif
 

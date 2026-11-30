@@ -18,10 +18,10 @@ void VKAPI_CALL InputAntiLagVk::AntiLagUpdate(VkDevice device, const VkAntiLagDa
     auto& context = presentationInfo != nullptr ? inputContext : noFrameIdContext;
     auto pDevice = (IUnknown*) device;
 
-    // Every update carries the mode, once a frame is enough
+                                                            
     if (presentationInfo == nullptr || presentationInfo->stage == VK_ANTI_LAG_STAGE_INPUT_AMD)
     {
-        // Driver control follows AMD's driver settings, which OptiScaler can't see
+                                                                                   
         SleepMode sleepMode {};
         sleepMode.low_latency_enabled = pData->mode == VK_ANTI_LAG_MODE_ON_AMD;
         sleepMode.minimum_interval_us =
@@ -34,7 +34,7 @@ void VKAPI_CALL InputAntiLagVk::AntiLagUpdate(VkDevice device, const VkAntiLagDa
 
     if (presentationInfo == nullptr)
     {
-        // The delay before processing the input, as AntiLag 2 for D3D
+                                                                      
         LogResult(InputCommon::sleep(context, pDevice), "sleep");
 
         markerParams.frame_id = 0;
@@ -49,7 +49,7 @@ void VKAPI_CALL InputAntiLagVk::AntiLagUpdate(VkDevice device, const VkAntiLagDa
     }
     else
     {
-        // Before vkQueuePresentKHR
+                                   
         markerParams.frame_id = presentationInfo->frameIndex;
         markerParams.marker_type = MarkerType::PRESENT_START;
     }

@@ -11,7 +11,7 @@
 #include <misc/IdentifyGpu.h>
 #include <low_latency/input/input_reflex.h>
 
-// #define LOG_ALL_DRS_GET_CALLS
+                                
 
 #ifdef LOG_ALL_DRS_GET_CALLS
 #include <magic_enum.hpp>
@@ -32,9 +32,9 @@ NvAPI_Status __stdcall NvApiHooks::hkNvAPI_GPU_GetArchInfo(NvPhysicalGpuHandle h
     {
         if (pGpuArchInfo->architecture_id <= NV_GPU_ARCHITECTURE_GP100)
         {
-            // Check if values were volatile, override them if so
-            // if (!Config::Instance()->StreamlineSpoofing.value_for_config().has_value())
-            //    Config::Instance()->StreamlineSpoofing.set_volatile_value(true);
+                                                                 
+                                                                                          
+                                                                                  
 
             if (!Config::Instance()->DisableFlipMetering.value_for_config().has_value())
                 Config::Instance()->DisableFlipMetering.set_volatile_value(true);
@@ -43,8 +43,8 @@ NvAPI_Status __stdcall NvApiHooks::hkNvAPI_GPU_GetArchInfo(NvPhysicalGpuHandle h
         LOG_DEBUG("Original arch: {0:X} impl: {1:X} rev: {2:X}!", pGpuArchInfo->architecture,
                   pGpuArchInfo->implementation, pGpuArchInfo->revision);
 
-        // for DLSS on 16xx cards
-        // Can't spoof ada for DLSSG here as that breaks DLSS/DLSSD
+                                 
+                                                                   
         if (pGpuArchInfo->architecture == NV_GPU_ARCHITECTURE_TU100 &&
             pGpuArchInfo->implementation > NV_GPU_ARCH_IMPLEMENTATION_TU106)
         {
@@ -94,46 +94,46 @@ NvAPI_Status __stdcall NvApiHooks::hkNvAPI_DRS_GetSetting(NvDRSSessionHandle hSe
         }
 #endif
 
-        // TODO: maybe check those values and inform if they are being overridden externally
+                                                                                            
 
-        // const auto dmfgFpsTarget = Config::Instance()->FGDLSSGFramerateTargetDMFG.value_or_default();
-        // if (settingId == NGX_DLSSG_MODE_ID && dmfgFpsTarget != 0)
-        //{
-        //     pSetting->settingId = settingId;
-        //     // constexpr auto name = L"NGX_DLSSG_MODE_ID";
-        //     // memcpy_s(pSetting->settingName, sizeof(pSetting->settingName), name, sizeof(*name) * wcslen(name));
-        //     pSetting->settingType = NVDRS_DWORD_TYPE;
-        //     pSetting->isCurrentPredefined = 0;
-        //     pSetting->u32CurrentValue = NGX_DLSSG_MODE_DEFAULT;
+                                                                                                        
+                                                                    
+           
+                                               
+                                                             
+                                                                                                                     
+                                                        
+                                                 
+                                                                  
 
-        //    LOG_DEBUG("Set NGX_DLSSG_MODE_ID to {}", pSetting->u32CurrentValue);
-        //}
+                                                                                  
+           
 
-        // if (settingId == NGX_DLSSG_DYNAMIC_TARGET_FRAME_RATE_ID && dmfgFpsTarget != 0)
-        //{
-        //     pSetting->settingId = settingId;
-        //     // constexpr auto name = L"NGX_DLSSG_DYNAMIC_TARGET_FRAME_RATE_ID";
-        //     // memcpy_s(pSetting->settingName, sizeof(pSetting->settingName), name, sizeof(*name) * wcslen(name));
-        //     pSetting->settingType = NVDRS_DWORD_TYPE;
-        //     pSetting->isCurrentPredefined = 0;
-        //     pSetting->u32CurrentValue = dmfgFpsTarget;
+                                                                                         
+           
+                                               
+                                                                                  
+                                                                                                                     
+                                                        
+                                                 
+                                                         
 
-        //    LOG_DEBUG("Set NGX_DLSSG_DYNAMIC_TARGET_FRAME_RATE_ID to {}", pSetting->u32CurrentValue);
-        //}
+                                                                                                       
+           
 
-        // if (settingId == NGX_DLSSG_DYNAMIC_MULTI_FRAME_COUNT_MAX_ID && dmfgFpsTarget != 0)
-        //{
-        //     pSetting->settingId = settingId;
-        //     // constexpr auto name = L"NGX_DLSSG_DYNAMIC_MULTI_FRAME_COUNT_MAX_ID";
-        //     // memcpy_s(pSetting->settingName, sizeof(pSetting->settingName), name, sizeof(*name) * wcslen(name));
-        //     pSetting->settingType = NVDRS_DWORD_TYPE;
-        //     pSetting->isCurrentPredefined = 0;
-        //     pSetting->u32CurrentValue = NGX_DLSSG_DYNAMIC_MULTI_FRAME_COUNT_MAX_DEFAULT;
+                                                                                             
+           
+                                               
+                                                                                      
+                                                                                                                     
+                                                        
+                                                 
+                                                                                           
 
-        //    LOG_DEBUG("Set NGX_DLSSG_DYNAMIC_MULTI_FRAME_COUNT_MAX_ID to {}", pSetting->u32CurrentValue);
-        //}
+                                                                                                           
+           
 
-        // Making sure DLSSG is not set to force off
+                                                    
         if (settingId == NGX_DLSSG_MODE_ID)
         {
             if (State::Instance().activeFgOutput == FGOutput::DLSSG)
@@ -142,9 +142,9 @@ NvAPI_Status __stdcall NvApiHooks::hkNvAPI_DRS_GetSetting(NvDRSSessionHandle hSe
             }
         }
 
-        // We just crash when OTA is applied to our DLSSG output
-        // We set that we don't want OTA in slInit
-        // But nvidia just has a config to override us
+                                                                
+                                                  
+                                                      
         if (settingId == 0x10e41e06)
         {
             if (State::Instance().activeFgOutput == FGOutput::DLSSG)
@@ -160,7 +160,7 @@ NvAPI_Status __stdcall NvApiHooks::hkNvAPI_DRS_GetSetting(NvDRSSessionHandle hSe
             State::Instance().dlssPresetsOverriddenExternally =
                 pSetting->u32CurrentValue != NGX_DLSS_SR_OVERRIDE_RENDER_PRESET_SELECTION_OFF;
 
-            // Report no override, we will handle presets from now on
+                                                                     
             pSetting->u32CurrentValue = NGX_DLSS_SR_OVERRIDE_RENDER_PRESET_SELECTION_OFF;
 
             LOG_DEBUG("DLSS External override: {}", State::Instance().dlssRenderPresetExternal);
@@ -173,7 +173,7 @@ NvAPI_Status __stdcall NvApiHooks::hkNvAPI_DRS_GetSetting(NvDRSSessionHandle hSe
             State::Instance().dlssdPresetsOverriddenExternally =
                 pSetting->u32CurrentValue != NGX_DLSS_RR_OVERRIDE_RENDER_PRESET_SELECTION_OFF;
 
-            // Report no override, we will handle presets from now on
+                                                                     
             pSetting->u32CurrentValue = NGX_DLSS_RR_OVERRIDE_RENDER_PRESET_SELECTION_OFF;
 
             LOG_DEBUG("DLSSD External override: {}", State::Instance().dlssdRenderPresetExternal);
@@ -186,7 +186,7 @@ NvAPI_Status __stdcall NvApiHooks::hkNvAPI_DRS_GetSetting(NvDRSSessionHandle hSe
                 auto ratio = Config::Instance()->UpscaleRatioOverrideValue.value_or_default();
                 auto ratioPercentage = (uint32_t) std::round(100.f / ratio);
 
-                // Uses the clamp from SR for RR but it should be fine
+                                                                      
                 ratioPercentage = std::clamp(ratioPercentage, (uint32_t) NGX_DLSS_SR_OVERRIDE_SCALING_RATIO_MIN,
                                              (uint32_t) NGX_DLSS_SR_OVERRIDE_SCALING_RATIO_MAX);
 
@@ -200,7 +200,7 @@ NvAPI_Status __stdcall NvApiHooks::hkNvAPI_DRS_GetSetting(NvDRSSessionHandle hSe
 
 void* __stdcall NvApiHooks::hkNvAPI_QueryInterface(unsigned int InterfaceId)
 {
-    // Frame generation reports its multiplier through Reflex Sync, OptiScaler's own FG output reports its own
+                                                                                                              
     if (InterfaceId == GET_ID(NvAPI_D3D_SetReflexSync))
     {
         if (auto hooked = ReflexHooks::getHookedReflexSync(o_NvAPI_QueryInterface))
@@ -215,7 +215,7 @@ void* __stdcall NvApiHooks::hkNvAPI_QueryInterface(unsigned int InterfaceId)
 
     auto primaryGpu = IdentifyGpu::getPrimaryGpu();
 
-    // Disable flip metering
+                            
     if (InterfaceId == GET_ID(NvAPI_D3D12_SetFlipConfig) &&
         Config::Instance()->DisableFlipMetering.value_or(primaryGpu.vendorId != VendorId::Nvidia))
     {
@@ -232,7 +232,7 @@ void* __stdcall NvApiHooks::hkNvAPI_QueryInterface(unsigned int InterfaceId)
         InterfaceId == GET_ID(NvAPI_Vulkan_GetSleepStatus) || InterfaceId == GET_ID(NvAPI_Vulkan_Sleep) ||
         InterfaceId == GET_ID(NvAPI_Vulkan_NotifyOutOfBandVkQueue))
     {
-        // The Reflex output and OptiScaler's own Reflex calls use the Reflex hooks
+                                                                                   
         ReflexHooks::hookReflex(o_NvAPI_QueryInterface);
 
         if (InterfaceId == GET_ID(NvAPI_D3D_SetSleepMode))
@@ -283,12 +283,12 @@ void* __stdcall NvApiHooks::hkNvAPI_QueryInterface(unsigned int InterfaceId)
         }
     }
 
-    // LOG_DEBUG("counter: {} functionPointer: {:X}", qiCounter, (size_t)functionPointer);
+                                                                                          
 
     return functionPointer;
 }
 
-// Requires HMODULE to make sure nvapi is loaded before calling this function
+                                                                             
 void NvApiHooks::Hook(HMODULE nvapiModule)
 {
     if (o_NvAPI_QueryInterface != nullptr)

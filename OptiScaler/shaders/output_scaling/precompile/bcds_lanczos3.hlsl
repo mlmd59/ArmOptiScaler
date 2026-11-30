@@ -50,7 +50,7 @@ static float Lanczos(float x, float a)
     return Sinc(x) * Sinc(x / a);
 }
 
-// Lanczos3: a = 3, radius 3 => 6 taps per axis
+                                               
 static const float A_LANCZOS = 3.0f;
 static const int TAP_COUNT = 6;
 static const int RADIUS = 3;
@@ -74,8 +74,8 @@ void CSMain(uint3 id : SV_DispatchThreadID)
     float2 ip = floor(srcPos);
     float2 f = srcPos - ip;
 
-    // For radius 3, use taps at {-2,-1,0,1,2,3} around ip
-    int2 base = (int2) ip - int2(RADIUS - 1, RADIUS - 1); // ip - 2
+                                                          
+    int2 base = (int2) ip - int2(RADIUS - 1, RADIUS - 1);          
 
     float wx[TAP_COUNT];
     float wy[TAP_COUNT];
@@ -85,11 +85,11 @@ void CSMain(uint3 id : SV_DispatchThreadID)
     [unroll]
     for (int i = 0; i < TAP_COUNT; ++i)
     {
-        float dx = (float) i - (float) (RADIUS - 1) - f.x; // i - 2 - f.x
+        float dx = (float) i - (float) (RADIUS - 1) - f.x;               
         wx[i] = Lanczos(dx, A_LANCZOS);
         sumWx += wx[i];
 
-        float dy = (float) i - (float) (RADIUS - 1) - f.y; // i - 2 - f.y
+        float dy = (float) i - (float) (RADIUS - 1) - f.y;               
         wy[i] = Lanczos(dy, A_LANCZOS);
         sumWy += wy[i];
     }
@@ -108,7 +108,7 @@ void CSMain(uint3 id : SV_DispatchThreadID)
 
     float3 acc = 0.0f;
 
-    // Min/max clamp (Lanczos rings more than bicubic)
+                                                      
     float3 mn = 1e30;
     float3 mx = -1e30;
 
@@ -124,7 +124,7 @@ void CSMain(uint3 id : SV_DispatchThreadID)
             int x = ClampInt(base.x + i, 0, _SrcWidth - 1);
             float w = wx[i] * wyj;
 
-            // Sample at exact texel centers via UV
+                                                   
             float2 uv = (float2((float) x + 0.5f, (float) y + 0.5f)) * invSrc;
             float3 s = InputTexture.SampleLevel(LinearClampSampler, uv, 0.0f).rgb;
 

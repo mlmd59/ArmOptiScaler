@@ -2,8 +2,8 @@
 
 #include "low_latency_tech.h"
 
-// Only limits the FPS in the sleep call (or on the simulation start without sleep calls),
-// doesn't try to lower the latency otherwise
+                                                                                          
+                                             
 class FpsLimiter : public LowLatencyTech
 {
   private:
@@ -19,7 +19,7 @@ class FpsLimiter : public LowLatencyTech
   public:
     FpsLimiter() : LowLatencyTech() {}
 
-    // From LowLatencyTech
+                          
     bool init(IUnknown* pDevice) override { return true; };
     void deinit() override {};
 
@@ -38,7 +38,7 @@ class FpsLimiter : public LowLatencyTech
                                                            : low_latency_enabled;
     };
 
-    // Limits regardless of the game's low latency state, unless force disabled
+                                                                               
     bool is_limiting() { return low_latency_override != ForceReflex::ForceDisable; }
 
     void get_sleep_status(SleepParams* sleep_params) override;

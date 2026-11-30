@@ -19,8 +19,8 @@ struct SleepParams
 {
     bool low_latency_enabled;
     bool low_latency_boost;
-    uint32_t minimum_interval_us; // 0 -> no fps limit
-    uint32_t sleep_interval_us;   // length of the last sleep
+    uint32_t minimum_interval_us;                     
+    uint32_t sleep_interval_us;                              
     bool fullscreen_vrr;
     bool control_panel_vsync_override;
     bool use_game_sleep;
@@ -32,8 +32,8 @@ struct SleepMode
 {
     bool low_latency_enabled;
     bool low_latency_boost;
-    uint32_t minimum_interval_us; // 0 -> no fps limit
-    bool use_markers_to_optimize; // TODO: log this if false
+    uint32_t minimum_interval_us;                     
+    bool use_markers_to_optimize;                           
     bool use_min_queue_time;
 
     bool operator==(const SleepMode&) const = default;
@@ -60,7 +60,7 @@ struct MarkerParams
 {
     uint64_t frame_id;
     MarkerType marker_type;
-    std::optional<bool> interpolated {}; // Frame type of OUT_OF_BAND_PRESENT_START when the input knows it (AntiLag 2)
+    std::optional<bool> interpolated {};                                                                               
 };
 
 class LowLatencyTech

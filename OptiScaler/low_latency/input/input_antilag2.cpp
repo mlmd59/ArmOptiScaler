@@ -5,11 +5,11 @@
 
 HRESULT STDMETHODCALLTYPE AmdExtAntiLagApi::UpdateAntiLagState(VOID* pData)
 {
-    // AntiLag 2 never passes its device, without one the output can't start
+                                                                            
     if (device == nullptr)
         device = State::Instance().currentD3D12Device;
 
-    // That's the mark to insert a delay...
+                                           
     if (!pData)
     {
         auto result = InputCommon::sleep(inputContext, device);
@@ -57,13 +57,13 @@ HRESULT STDMETHODCALLTYPE AmdExtAntiLagApi::UpdateAntiLagState(VOID* pData)
             return E_INVALIDARG;
         }
 
-        // No validation
+                        
         AntiLag2eMode eMode = (AntiLag2eMode) ver1Struct->eMode;
 
-        // sControlStr = ver1Struct->sControlStr;
-        // uiControlStrLength = ver1Struct->uiControlStrLength;
+                                                 
+                                                               
 
-        // TODO: not fully filled out
+                                     
         SleepMode sleepMode {};
         sleepMode.low_latency_enabled = eMode == AntiLag2eMode::AntiLag2Mode_On;
 
@@ -92,17 +92,17 @@ HRESULT STDMETHODCALLTYPE AmdExtAntiLagApi::UpdateAntiLagState(VOID* pData)
             return E_INVALIDARG;
         }
 
-        // TODO: This doesn't get unset if the game stops sending FG markers
+                                                                            
         inputContext.markerMode = InputMarkerMode::SimStartAndPresentStart;
-        const uint64_t frameId = ver2Struct->iiFrameIdx; // Usually not used
+        const uint64_t frameId = ver2Struct->iiFrameIdx;                    
 
         if (ver2Struct->flags.signalEndOfFrameIdx == 1)
         {
-            // MarkEndOfFrameRendering
-            // TODO: fakenvapi calls it on PRESENT_START
+                                      
+                                                        
 
             MarkerParams markerParams {};
-            markerParams.frame_id = pseudoFrameId + 1; // This is wrong, could also just send 0
+            markerParams.frame_id = pseudoFrameId + 1;                                         
             markerParams.marker_type = MarkerType::PRESENT_START;
 
             auto result = InputCommon::set_marker(inputContext, device, markerParams);
@@ -116,21 +116,21 @@ HRESULT STDMETHODCALLTYPE AmdExtAntiLagApi::UpdateAntiLagState(VOID* pData)
         }
         else if (ver2Struct->flags.signalFgFrameType == 1)
         {
-            // SetFrameGenFrameType
-            // TODO: fakenvapi calls it on OUT_OF_BAND_PRESENT_START
+                                   
+                                                                    
 
             MarkerParams markerParams {};
             markerParams.marker_type = MarkerType::OUT_OF_BAND_PRESENT_START;
             markerParams.frame_id = pseudoFrameId;
 
-            // The frame type is known, the pseudo frame ids are only for the other outputs
+                                                                                           
             const bool fakeFrame = ver2Struct->flags.isInterpolatedFrame == 1;
             markerParams.interpolated = fakeFrame;
 
             if (!fakeFrame)
                 pseudoFrameId++;
 
-            ID3D12CommandQueue* d3d12AppQueue = nullptr; // AntiLag 2 doesn't provide that
+            ID3D12CommandQueue* d3d12AppQueue = nullptr;                                  
 
             auto result = InputCommon::set_async_marker(inputContext, d3d12AppQueue, markerParams);
 
@@ -148,7 +148,7 @@ HRESULT STDMETHODCALLTYPE AmdExtAntiLagApi::UpdateAntiLagState(VOID* pData)
     return E_INVALIDARG;
 }
 
-// Inform AntiLag 2 when present of interpolated frames starts
+                                                              
 void InputAntiLag2::injectAl2Context(IDXGISwapChain* pSwapChain, bool fg_state)
 {
     if (State::Instance().activeFgOutput != FGOutput::FSRFG)
@@ -156,8 +156,8 @@ void InputAntiLag2::injectAl2Context(IDXGISwapChain* pSwapChain, bool fg_state)
 
     if (fg_state)
     {
-        // Starting with FSR 3.1.1 we can provide an AntiLag 2 context to FSR FG
-        // and it will call SetFrameGenFrameType for us
+                                                                                
+                                                       
         auto static ffxApiVersion = FfxApiProxy::VersionDx12();
         constexpr feature_version requiredVersion = { 3, 1, 1 };
         if (ffxApiVersion >= requiredVersion)
@@ -171,16 +171,16 @@ void InputAntiLag2::injectAl2Context(IDXGISwapChain* pSwapChain, bool fg_state)
                 context->inputContext.localContext = true;
 
                 antiLag2DataForFG.context->m_pAntiLagAPI = context;
-                antiLag2DataForFG.enabled = true; // Should be fine?
+                antiLag2DataForFG.enabled = true;                   
             }
 
             pSwapChain->SetPrivateData(IID_IFfxAntiLag2Data, sizeof(antiLag2DataForFG), &antiLag2DataForFG);
         }
-        // No fallbacks for older versions
+                                          
     }
     else
     {
-        // Remove it or other FG mods won't work with AL2
+                                                         
         pSwapChain->SetPrivateData(IID_IFfxAntiLag2Data, 0, nullptr);
     }
 }

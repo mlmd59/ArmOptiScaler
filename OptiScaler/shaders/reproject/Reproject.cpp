@@ -9,8 +9,8 @@ using namespace DirectX;
 
 void Reproject::FilloutStruct(FilloutData data, ReprojectionParams& params)
 {
-    // Written StatsLatency stats dispatches ago, the next one reuses the slot
-    // Before the camera is used, the stats can turn it around
+                                                                              
+                                                              
     if (_statsWritten[_statsSlot])
     {
         ProcessStats(_statsMapped[_statsSlot], _statsOrbit[_statsSlot], _statsFlip[_statsSlot]);
@@ -35,7 +35,7 @@ void Reproject::FilloutStruct(FilloutData data, ReprojectionParams& params)
         negate(data.cameraPrevUp);
     }
 
-    // Every movement is a difference of two positions, turning them around turns it around too
+                                                                                               
     if (_cameraFlip.move)
     {
         negate(data.cameraPosition);
@@ -52,7 +52,7 @@ void Reproject::FilloutStruct(FilloutData data, ReprojectionParams& params)
 
     params.UiDiffThreshold = data.diffThreshold;
     params.DepthCutoff = Config::Instance()->ReprojectionDepthCutoff.value_or_default();
-    params.DitherWidthPx = data.screenHeight / 16.0f; // TODO: configurable
+    params.DitherWidthPx = data.screenHeight / 16.0f;                      
     params.CutoffExpandPx = Config::Instance()->ReprojectionCutoffExpand.value_or_default();
 
     params.InvertedDepth = data.invertedDepth;
@@ -79,7 +79,7 @@ void Reproject::FilloutStruct(FilloutData data, ReprojectionParams& params)
     params.InvTanHalfFovY = 1.0f / tanHalfFovY;
     params.InvTanHalfFovX = 1.0f / params.TanHalfFovX;
 
-    // Compute actual camera rotation deltas between frames
+                                                           
     if (!_isFirstFrame && !data.fakeFrame)
     {
         XMVECTOR prevFwd = XMVector3Normalize(XMLoadFloat3(reinterpret_cast<const XMFLOAT3*>(data.cameraPrevForward)));
@@ -89,7 +89,7 @@ void Reproject::FilloutStruct(FilloutData data, ReprojectionParams& params)
         XMStoreFloat3(&p, prevFwd);
         XMStoreFloat3(&c, currFwd);
 
-        // Yaw delta (wrapped to [-pi, pi])
+                                           
         float camYawDelta = std::atan2(c.y, c.x) - std::atan2(p.y, p.x);
 
         if (camYawDelta > std::numbers::pi_v<float>)
@@ -98,7 +98,7 @@ void Reproject::FilloutStruct(FilloutData data, ReprojectionParams& params)
         if (camYawDelta < -std::numbers::pi_v<float>)
             camYawDelta += 2.0f * std::numbers::pi_v<float>;
 
-        // Pitch delta
+                      
         const float camPitchDelta = std::asin(std::clamp(c.z, -1.0f, 1.0f)) - std::asin(std::clamp(p.z, -1.0f, 1.0f));
 
         if (data.frameId != _calibrationFrameId)
@@ -114,7 +114,7 @@ void Reproject::FilloutStruct(FilloutData data, ReprojectionParams& params)
                                          camPitchDelta);
             }
 
-            // Only to a clearly better one, the neighbouring lags fit about as well during steady movement
+                                                                                                           
             uint32_t bestLag = _inputLag;
 
             for (uint32_t lag = 0; lag < InputLags; lag++)
@@ -135,14 +135,14 @@ void Reproject::FilloutStruct(FilloutData data, ReprojectionParams& params)
         _isFirstFrame = false;
     }
 
-    // Compute camera basis
+                           
     XMVECTOR camRight = XMVector3Normalize(XMLoadFloat3(reinterpret_cast<const XMFLOAT3*>(data.cameraRight)));
     XMVECTOR camUp = XMVector3Normalize(XMLoadFloat3(reinterpret_cast<const XMFLOAT3*>(data.cameraUp)));
     XMVECTOR camForward = XMVector3Normalize(XMLoadFloat3(reinterpret_cast<const XMFLOAT3*>(data.cameraForward)));
 
     constexpr float TEST_ANGLE = 0.001f;
 
-    // Find which matrix rotation direction corresponds to positive camera motion.
+                                                                                  
     XMVECTOR testPitchForward =
         XMVector3Normalize(XMVector3TransformNormal(camForward, XMMatrixRotationAxis(camRight, TEST_ANGLE)));
 
@@ -165,7 +165,7 @@ void Reproject::FilloutStruct(FilloutData data, ReprojectionParams& params)
 
     int yawSign = (std::abs(yawTest) >= 1e-8f && yawTest >= 0.0f) ? 1 : -1;
 
-    // The rotation itself is built by the latch pass on the GPU, see reproject_latch.hlsl
+                                                                                          
     XMStoreFloat4(&params.CameraRight, camRight);
     XMStoreFloat4(&params.CameraUp, camUp);
     XMStoreFloat4(&params.CameraForward, camForward);
@@ -178,10 +178,10 @@ void Reproject::FilloutStruct(FilloutData data, ReprojectionParams& params)
 
     FilloutStats(data, params);
 
-    // Without any mouse delta the latch pass builds an identity rotation, so the frame is passed through as it is
+                                                                                                                  
     _bypass = _thirdPerson && Config::Instance()->ReprojectionThirdPersonDetection.value_or_default();
 
-    // The camera has the input up to the simulation start _inputLag frames before the frame's own
+                                                                                                  
     XMINT2 mouseDeltaSinceSim = data.mouseDeltaSinceSim;
     XMINT2 simStartMouse = data.simStartMouse;
 
@@ -197,16 +197,16 @@ void Reproject::FilloutStruct(FilloutData data, ReprojectionParams& params)
     params.MouseDelta = _bypass ? XMINT2 { 0, 0 } : mouseDeltaSinceSim;
     params.SimStartMouse = simStartMouse;
 
-    // Direction cache, starts over after a bypass as it would only hold the 3rd person character
+                                                                                                 
     params.CacheEnabled = (Config::Instance()->ReprojectionDirectionCache.value_or_default() && !_bypass) ? 1 : 0;
 
-    // About half of the screen pixel density at usual FOVs, not tied to the FOV so that zooming doesn't reset it
+                                                                                                                 
     params.CacheSize = std::clamp((static_cast<uint32_t>(data.screenHeight * 0.7f) + 15u) & ~15u, 256u, 1024u);
     params.InvCacheSize = 1.0f / params.CacheSize;
-    params.CacheDecay = 1.0f / 60.0f; // TODO: configurable
+    params.CacheDecay = 1.0f / 60.0f;                      
     params.CacheMaxDistance = 60000.0f;
 
-    // Some games swap near and far with inverted depth
+                                                       
     const float camNear = std::min(data.cameraNear, data.cameraFar);
     const float camFar = std::max(data.cameraNear, data.cameraFar);
     const bool parallaxValid = std::isfinite(camNear) && camNear > 0.0f;
@@ -228,8 +228,8 @@ void Reproject::FilloutStruct(FilloutData data, ReprojectionParams& params)
                           _pendingCacheOrigin.z - _cacheOrigin.z };
         const float moveLength = XMVectorGetX(XMVector3Length(XMLoadFloat3(&move)));
 
-        // Camera cut or teleport, much further than the camera usually moves in a frame
-        // Only frames with movement count, so walking after standing still doesn't trigger it
+                                                                                        
+                                                                                              
         bool teleport = _cacheValid && _cacheMoveAverage > 0.0f && moveLength > 500.0f * _cacheMoveAverage;
 
         if (teleport)
@@ -237,9 +237,9 @@ void Reproject::FilloutStruct(FilloutData data, ReprojectionParams& params)
         else if (moveLength > 0.0f)
             _cacheMoveAverage = _cacheMoveAverage > 0.0f ? std::lerp(_cacheMoveAverage, moveLength, 0.1f) : moveLength;
 
-        // Depth gives distances in units of the near plane, which don't always match the camera position units
-        // (UE reports near as 0.01 with positions in cm), dividing the delta is the same as scaling every distance
-        // Without a usable depth or scale the cache still works, just without moving the old data with the camera
+                                                                                                               
+                                                                                                                   
+                                                                                                                  
         const float parallaxScale = ParallaxScale();
 
         if (parallaxValid && parallaxScale > 0.0f)
@@ -264,7 +264,7 @@ void Reproject::FilloutStats(const FilloutData& data, ReprojectionParams& params
 
     if (!data.hasMotionVectors || data.mvWidth == 0 || data.mvHeight == 0)
     {
-        // Don't keep acting on old results when the motion vectors are gone
+                                                                            
         if (++_framesWithoutMvs > 60)
         {
             _hasStats = false;
@@ -326,7 +326,7 @@ void Reproject::UpdateOrbitFit(const FilloutData& data, float parallaxScale)
     auto load = [](const float* v) { return XMLoadFloat3(reinterpret_cast<const XMFLOAT3*>(v)); };
     auto axis = [&](const float* v) { return XMVector3Normalize(load(v)); };
 
-    // How the camera axes changed, the camera offset from the pivot is in (right, up, forward)
+                                                                                               
     const XMVECTOR columns[3] = { XMVectorSubtract(axis(data.cameraRight), axis(data.cameraPrevRight)),
                                   XMVectorSubtract(axis(data.cameraUp), axis(data.cameraPrevUp)),
                                   XMVectorSubtract(axis(data.cameraForward), axis(data.cameraPrevForward)) };
@@ -335,14 +335,14 @@ void Reproject::UpdateOrbitFit(const FilloutData& data, float parallaxScale)
 
     auto dot = [](XMVECTOR a, XMVECTOR b) { return XMVectorGetX(XMVector3Dot(a, b)); };
 
-    // About the last 20 rendered frames
+                                        
     constexpr float decay = 0.95f;
     constexpr float window = 1.0f / (1.0f - decay);
 
     _pendingOrbit = {};
     _pendingOrbitPivotDepth = 0.0f;
 
-    // A jump far beyond the recent movement (respawn, cutscene) would dominate the fit long after, start over
+                                                                                                              
     const float moveSq = dot(move, move);
     if (_orbitBtb > 0.0f && moveSq > 100.0f * _orbitBtb / window)
     {
@@ -362,7 +362,7 @@ void Reproject::UpdateOrbitFit(const FilloutData& data, float parallaxScale)
 
     _orbitBtb = _orbitBtb * decay + moveSq;
 
-    // Missing camera data would spoil the fit for the whole window
+                                                                   
     bool finite = std::isfinite(_orbitBtb);
     for (int i = 0; i < 3; i++)
         finite = finite && std::isfinite(_orbitAtb[i]) && std::isfinite(_orbitAtA[i][i]);
@@ -375,14 +375,14 @@ void Reproject::UpdateOrbitFit(const FilloutData& data, float parallaxScale)
         return;
     }
 
-    // Squared change of the axes, a couple of degrees of rotation over the window
+                                                                                  
     const float rotation = _orbitAtA[0][0] + _orbitAtA[1][1] + _orbitAtA[2][2];
     if (!(rotation > 1e-3f) || parallaxScale <= 0.0f)
         return;
 
     _pendingOrbit.rotating = true;
 
-    // Rotating around one axis leaves it unchanged, which makes the system singular, the ridge keeps it solvable
+                                                                                                                 
     const float ridge = 1e-3f * rotation;
     const XMMATRIX ata(_orbitAtA[0][0] + ridge, _orbitAtA[0][1], _orbitAtA[0][2], 0.0f, _orbitAtA[1][0],
                        _orbitAtA[1][1] + ridge, _orbitAtA[1][2], 0.0f, _orbitAtA[2][0], _orbitAtA[2][1],
@@ -391,7 +391,7 @@ void Reproject::UpdateOrbitFit(const FilloutData& data, float parallaxScale)
     XMVECTOR determinant;
     const XMMATRIX inverse = XMMatrixInverse(&determinant, ata);
 
-    // Symmetric, so the row vector transform is the same as the column one
+                                                                           
     const XMVECTOR atb = XMVectorSet(_orbitAtb[0], _orbitAtb[1], _orbitAtb[2], 0.0f);
     const XMVECTOR offset = XMVector3TransformNormal(atb, inverse);
 
@@ -400,8 +400,8 @@ void Reproject::UpdateOrbitFit(const FilloutData& data, float parallaxScale)
     _pendingOrbit.fit = fit;
     XMStoreFloat3(&_pendingOrbit.offset, offset);
 
-    // Barely moving compared to the near plane distance, a 1st person camera turning in place
-    // Some games swap near and far with inverted depth
+                                                                                              
+                                                       
     float cameraNear = std::min(data.cameraNear, data.cameraFar);
     if (!std::isfinite(cameraNear) || cameraNear <= 0.0f)
         cameraNear = 1e-4f;
@@ -412,9 +412,9 @@ void Reproject::UpdateOrbitFit(const FilloutData& data, float parallaxScale)
         return;
     }
 
-    // Movement driven by the player instead of the rotation doesn't follow it frame by frame
-    // Walking forward while turning steadily is a rigid circle too, but around a point to the side,
-    // while a 3rd person camera sits behind what it orbits
+                                                                                             
+                                                                                                    
+                                                           
     const bool behind = _pendingOrbit.offset.z < -0.7f * offsetLength;
 
     if (fit >= 0.9f && behind && std::isfinite(offsetLength))
@@ -434,7 +434,7 @@ float Reproject::ParallaxScale() const
 
 void Reproject::ProcessStats(const uint32_t* stats, const OrbitSample& orbit, const CameraFlip& flip)
 {
-    // Same order as the counters in reproject_stats.hlsl
+                                                         
     const uint32_t* counters = stats + StatsBins;
     const uint32_t centerSamples = counters[0];
     const uint32_t centerValid = counters[1];
@@ -449,11 +449,11 @@ void Reproject::ProcessStats(const uint32_t* stats, const OrbitSample& orbit, co
     const uint32_t moveAlong = counters[10];
     const uint32_t moveAgainst = counters[11];
 
-    // Taken with the camera turned around differently, they say nothing about the current one
+                                                                                              
     if (flip != _cameraFlip)
         return;
 
-    // Only frames with enough camera motion say anything
+                                                         
     if (outerValid >= 64)
         _mvTrust = std::lerp(_mvTrust, (float) outerConsistent / outerValid, 0.1f);
 
@@ -463,12 +463,12 @@ void Reproject::ProcessStats(const uint32_t* stats, const OrbitSample& orbit, co
     if (outerYValid >= 64)
         _mvOppositeY = std::lerp(_mvOppositeY, (float) outerYOpposite / outerYValid, 0.1f);
 
-    // Only means something once the rotation matches, idle frames have just a few votes from animated objects
+                                                                                                              
     if (_mvTrust >= 0.35f && moveAlong + moveAgainst >= 100)
         _moveOpposite = std::lerp(_moveOpposite, (float) moveAgainst / (moveAlong + moveAgainst), 0.1f);
 
-    // Motion vectors keep going the other way than the camera rotation along an axis, so does the reprojection
-    // Each axis keeps its own progress, one often has far fewer samples than the other (little pitching)
+                                                                                                               
+                                                                                                         
     const bool flipRight = _mvOppositeX > 0.6f;
     const bool flipUp = _mvOppositeY > 0.6f;
     const bool flipMove = _moveOpposite > 0.6f;
@@ -490,9 +490,9 @@ void Reproject::ProcessStats(const uint32_t* stats, const OrbitSample& orbit, co
         if (flipMove)
             _cameraFlip.move = !_cameraFlip.move;
 
-        // Everything measured so far was against the old axes
-        // The estimate stays in use until enough new frames agree on one, the parallax keeps its size with the axes
-        // turned around and dropping it would leave whatever the next frame says
+                                                              
+                                                                                                                    
+                                                                                 
         _mvTrust = 0.0f;
         _moveOpposite = 0.0f;
         std::fill(std::begin(_parallaxHistogram), std::end(_parallaxHistogram), 0.0f);
@@ -509,8 +509,8 @@ void Reproject::ProcessStats(const uint32_t* stats, const OrbitSample& orbit, co
         return;
     }
 
-    // Motion vectors that don't follow the camera (wrong scale, no camera motion in them) would make
-    // the whole screen look like it follows the camera and give random parallax scales
+                                                                                                     
+                                                                                       
     if (_mvTrust < 0.35f)
     {
         _hasStats = false;
@@ -546,10 +546,10 @@ void Reproject::ProcessStats(const uint32_t* stats, const OrbitSample& orbit, co
         return peak;
     };
 
-    // Parallax scale, the most common one over the last frames with enough camera movement
-    // With the camera nearly still (idle sway) only a few samples vote, mostly animated objects, and any stray
-    // motion against such a tiny movement looks like a huge parallax. Those frames would slowly take over the
-    // histogram, so only frames where a good part of the scene agrees on one value count, and only those age it
+                                                                                           
+                                                                                                               
+                                                                                                              
+                                                                                                                
     float frameVotes = 0.0f;
     for (uint32_t i = 0; i < StatsBins; i++)
         frameVotes += stats[i];
@@ -572,8 +572,8 @@ void Reproject::ProcessStats(const uint32_t* stats, const OrbitSample& orbit, co
     float peakMass = 0.0f;
     const int peak = findPeak(_parallaxHistogram, peakMass);
 
-    // Moving objects spread their votes all over, the static scene agrees on one value
-    // A single frame has thousands of votes, a few of them make sure it wasn't a moment of something else
+                                                                                       
+                                                                                                          
     if (peak >= 0 && _parallaxFrames >= 10 && peakMass >= 0.3f * total)
     {
         float weighted = 0.0f;
@@ -590,11 +590,11 @@ void Reproject::ProcessStats(const uint32_t* stats, const OrbitSample& orbit, co
         _parallaxEstimate = estimate;
     }
 
-    // 3rd person, two ways, each with hysteresis so that a moment of something following the camera doesn't toggle it
+                                                                                                                      
 
-    // Something in the middle stays in place while the camera moves the scene past it, mostly when walking around
-    // Samples the camera barely moves say nothing, so the score only goes down when nearly the whole middle
-    // of the screen has been checked
+                                                                                                                  
+                                                                                                            
+                                     
     if (centerValid >= 32)
     {
         const float locked = (float) centerLocked / centerValid;
@@ -605,14 +605,14 @@ void Reproject::ProcessStats(const uint32_t* stats, const OrbitSample& orbit, co
             score = std::lerp(score, locked, 0.08f);
 
         _thirdPersonScore = score;
-        // With the camera movement accounted for, a 1st person view has next to nothing locked,
-        // while a car seen from behind covers only part of the middle and not on every frame
+                                                                                                
+                                                                                             
         _lockedDetected = _lockedDetected ? score > 0.015f : score > 0.04f;
     }
 
-    // The camera orbits a pivot with something there in the middle of the screen, mostly when looking around
-    // The motion vectors can't tell this apart from strafing around an object while aiming at it,
-    // but that movement comes from the player and doesn't follow the rotation frame by frame
+                                                                                                             
+                                                                                                  
+                                                                                             
     if (orbit.rotating && centerSamples >= 32)
     {
         float target = 0.0f;
@@ -621,7 +621,7 @@ void Reproject::ProcessStats(const uint32_t* stats, const OrbitSample& orbit, co
         if (orbit.orbiting)
             target = centerAtPivot >= 0.15f * centerSamples ? 1.0f : 0.0f;
         else if (!orbit.still)
-            rate = 0.002f; // moving and rotating at the same time (driving through a turn), says little either way
+            rate = 0.002f;                                                                                         
 
         const float score = std::lerp(_orbitScore.load(), target, rate);
 
@@ -655,13 +655,13 @@ Reproject::DispatchPlan Reproject::PlanDispatch(ReprojectionParams& params, bool
     DispatchPlan plan {};
     plan.cacheUpdate = cacheReady && _cacheUpdatePending;
 
-    // Can't sample a cache that was never written
+                                                  
     params.CacheEnabled = (cacheReady && (_cacheValid || plan.cacheUpdate)) ? 1 : 0;
 
     if (plan.cacheUpdate && !_cacheValid)
         params.CacheReset = 1;
 
-    // Update reads prevCache and writes into the other one, the reprojection reads the newest
+                                                                                              
     plan.prevCache = _cacheIndex;
     plan.newestCache = plan.cacheUpdate ? 1 - _cacheIndex : _cacheIndex;
 

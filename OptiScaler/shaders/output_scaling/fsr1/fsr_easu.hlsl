@@ -1,6 +1,6 @@
 #define A_GPU 1
 #define A_HLSL 1
-//#define A_HALF
+                
 #define FSR_EASU_F 1
 
 #include "ffx_a.h"
@@ -67,13 +67,13 @@ void Bilinear(int2 pos)
 [numthreads(64, 1, 1)]
 void CSMain(uint3 LocalThreadId : SV_GroupThreadID, uint3 WorkGroupId : SV_GroupID, uint3 Dtid : SV_DispatchThreadID)
 {
-	// Do remapping of local xy in workgroup for a more PS-like swizzle pattern.
+	                                                                            
 	AU2 gxy = ARmp8x8(LocalThreadId.x) + AU2(WorkGroupId.x << 4u, WorkGroupId.y << 4u);
 	AU2 groupCentre = AU2((WorkGroupId.x << 4u) + 8u, (WorkGroupId.y << 4u) + 8u);
 	AU2 dc = Centre.xy - groupCentre;
     if (dot(dc, dc) <= SquaredRadius)
     {
-		// only do the expensive EASU for workgroups inside the given radius
+		                                                                    
         Upscale(gxy);
         gxy.x += 8u;
         Upscale(gxy);
@@ -84,7 +84,7 @@ void CSMain(uint3 LocalThreadId : SV_GroupThreadID, uint3 WorkGroupId : SV_Group
     }
     else
     {
-		// resort to cheaper bilinear sampling
+		                                      
         Bilinear(gxy);
         gxy.x += 8u;
         Bilinear(gxy);

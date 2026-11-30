@@ -11,15 +11,15 @@
 
 #include "mouseInputs/RawInputHook.h"
 
-// Bindings of the precompiled shaders, their HLSL registers shifted by type, see precompile/build_vk.bat
+                                                                                                         
 namespace Binding
 {
 enum : uint32_t
 {
-    Params = 0, // b0
+    Params = 0,      
     LiveInput,
 
-    Hudless = 10, // t0
+    Hudless = 10,      
     PresentCopy,
     Depth,
     FakePresent,
@@ -31,7 +31,7 @@ enum : uint32_t
     CacheGeo,
     Velocity,
 
-    Present = 30, // u0
+    Present = 30,      
     DepthMaskTempOut,
     DepthMaskOut,
     Latched,
@@ -39,17 +39,17 @@ enum : uint32_t
     CacheGeoOut,
     StatsOut,
 
-    PointSampler = 50, // s0
+    PointSampler = 50,      
     BilinearSampler,
 };
 }
 
-// Formats of the storage images, fixed by the vk::image_format of the shaders
+                                                                              
 constexpr VkFormat MaskFormat = VK_FORMAT_R8_UNORM;
 constexpr VkFormat CacheColorFormat = VK_FORMAT_R16G16B16A16_SFLOAT;
 constexpr VkFormat CacheGeoFormat = VK_FORMAT_R16G16_SFLOAT;
 
-// Everything after waits for everything before, the passes read what the ones before them wrote
+                                                                                                
 static void Barrier(VkCommandBuffer cmdBuffer)
 {
     VkMemoryBarrier barrier { VK_STRUCTURE_TYPE_MEMORY_BARRIER };
@@ -101,7 +101,7 @@ void Reproject_Vk::DestroyBuffer(Buffer& buffer)
     if (buffer.buffer != VK_NULL_HANDLE)
         vkDestroyBuffer(_device, buffer.buffer, nullptr);
 
-    // Unmaps it too
+                    
     if (buffer.memory != VK_NULL_HANDLE)
         vkFreeMemory(_device, buffer.memory, nullptr);
 
@@ -215,7 +215,7 @@ bool Reproject_Vk::CreateCacheImages(uint32_t size)
         LOG_WARN("[{0}] Release cache {1}, new one: {2}", _name, _cacheColor[0].width, size);
     }
 
-    // Contents are undefined until the first update
+                                                    
     _cacheValid = false;
 
     auto release = [&]()
@@ -262,7 +262,7 @@ Reproject_Vk::Reproject_Vk(std::string InName, VkDevice InDevice, VkPhysicalDevi
 
     LOG_DEBUG("{0} start!", _name);
 
-    // Not every GPU can write these as storage images
+                                                      
     for (auto format : { MaskFormat, CacheGeoFormat })
     {
         VkFormatProperties properties {};
@@ -275,10 +275,10 @@ Reproject_Vk::Reproject_Vk(std::string InName, VkDevice InDevice, VkPhysicalDevi
         }
     }
 
-    // One for each command buffer of the FG output, so a set is only rewritten once the GPU is done with it
+                                                                                                            
     _maxFramesInFlight = BUFFER_COUNT;
 
-    // Immutable samplers of the set layout, CreateSampler always creates _textureSampler which stays the bilinear one
+                                                                                                                      
     CreateSampler(VK_FILTER_NEAREST);
     _pointSampler = std::exchange(_textureSampler, VK_NULL_HANDLE);
     CreateSampler(VK_FILTER_LINEAR);
@@ -383,7 +383,7 @@ bool Reproject_Vk::Dispatch(VkCommandBuffer cmdBuffer, ReprojectionParams& param
 
     ScopedGpuTime_Vk scopedGpuTime(GpuTime.get(), cmdBuffer);
 
-    // Earlier dispatches might still use what gets recreated
+                                                             
     const bool outputResized =
         _intermediateImage != VK_NULL_HANDLE && (_width != presentExtent.width || _height != presentExtent.height);
     const bool maskResized = _depthMask.image != VK_NULL_HANDLE &&
@@ -462,10 +462,10 @@ bool Reproject_Vk::Dispatch(VkCommandBuffer cmdBuffer, ReprojectionParams& param
     image(Binding::DepthMaskTempOut, storage, _depthMaskTemp.view, general);
     image(Binding::DepthMaskOut, storage, _depthMask.view, general);
 
-    // Only read for generated frames, the Vulkan outputs don't reproject those
+                                                                               
     image(Binding::FakePresent, sampled, present, readOnly);
 
-    // Passes that don't get recorded don't need theirs
+                                                       
     if (cacheReady)
     {
         image(Binding::PrevCacheColor, sampled, _cacheColor[plan.prevCache].view, general);
@@ -503,10 +503,10 @@ bool Reproject_Vk::Dispatch(VkCommandBuffer cmdBuffer, ReprojectionParams& param
         }
     }
 
-    // What the previous dispatch left there isn't needed
+                                                         
     ImageBarrier(cmdBuffer, GetImage(), VK_IMAGE_LAYOUT_UNDEFINED, VK_IMAGE_LAYOUT_GENERAL);
 
-    // The buffers are reused from the previous dispatch
+                                                        
     Barrier(cmdBuffer);
 
     vkCmdBindDescriptorSets(cmdBuffer, VK_PIPELINE_BIND_POINT_COMPUTE, _pipelineLayout, 0, 1, &set, 0, nullptr);
@@ -518,7 +518,7 @@ bool Reproject_Vk::Dispatch(VkCommandBuffer cmdBuffer, ReprojectionParams& param
         Barrier(cmdBuffer);
     };
 
-    // Depth mask prepass, writes straight to _depthMask when CutoffExpandPx == 0
+                                                                                 
     uint32_t maskDispatchWidth = (params.DepthWidth + InNumThreadsX - 1) / InNumThreadsX;
     uint32_t maskDispatchHeight = (params.DepthHeight + InNumThreadsY - 1) / InNumThreadsY;
 
@@ -527,7 +527,7 @@ bool Reproject_Vk::Dispatch(VkCommandBuffer cmdBuffer, ReprojectionParams& param
     if (params.CutoffExpandPx > 0)
         dispatch(_maskPipelineV, maskDispatchWidth, maskDispatchHeight, 1);
 
-    // Motion vector statistics, a single group
+                                               
     if (plan.statsUpdate)
     {
         dispatch(_statsPipeline, 1, 1, 1);
@@ -540,14 +540,14 @@ bool Reproject_Vk::Dispatch(VkCommandBuffer cmdBuffer, ReprojectionParams& param
                        VK_PIPELINE_STAGE_TRANSFER_BIT, VK_PIPELINE_STAGE_HOST_BIT);
     }
 
-    // Direction cache update, once per rendered frame
+                                                      
     if (plan.cacheUpdate)
     {
         uint32_t cacheDispatchSize = (params.CacheSize + 7) / 8;
         dispatch(_cachePipeline, cacheDispatchSize, cacheDispatchSize, 6);
     }
 
-    // Late latch, as close as possible to the reprojection itself
+                                                                  
     dispatch(_latchPipeline, 1, 1, 1);
 
     uint32_t dispatchWidth = (presentExtent.width + InNumThreadsX - 1) / InNumThreadsX;
@@ -563,7 +563,7 @@ bool Reproject_Vk::Dispatch(VkCommandBuffer cmdBuffer, ReprojectionParams& param
 
 Reproject_Vk::~Reproject_Vk()
 {
-    // Always stop the input thread from writing into the mapped memory
+                                                                       
     InputCollection::getInstance().unregisterLiveSink(_liveInput.mapped);
     RawInputHook::getInstance().stop();
 

@@ -26,7 +26,7 @@ static void SetResource(IFGFeature_Vk* fg, NVSDK_NGX_Parameter* parameters, cons
     resource.type = type;
     resource.image = info.Image;
     resource.format = info.Format;
-    // Upscalers read their inputs as shader resources
+                                                      
     resource.layout = VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL;
     resource.imageWidth = info.Width;
     resource.imageHeight = info.Height;
@@ -49,7 +49,7 @@ void UpscalerInputsVk::UpscaleStart(VkCommandBuffer cmdBuffer, NVSDK_NGX_Paramet
     auto constants = UpscalerInputs::GetFGConstants(feature);
     fg->EvaluateState(constants);
 
-    // Present dispatches the previous frame's data
+                                                   
     if (fg->Mutex.getOwner() == 2)
     {
         LOG_TRACE("Waiting for present!");
@@ -104,10 +104,10 @@ void UpscalerInputsVk::UpscaleEnd(VkCommandBuffer cmdBuffer, const NVSDK_NGX_Res
 
     Hudfix_Vk::UpscaleEnd(cmdBuffer);
 
-    // The upscaled image is the first hudless candidate, NGX outputs are storage images
+                                                                                        
     if (output != nullptr)
     {
-        // Upscaling through DX12 continues the game's recording in a command buffer submitted after the upscale
+                                                                                                                
         if (auto virtualCmdBuffer = Vulkan_wDx12::GetVirtualCommandBuffer(cmdBuffer);
             virtualCmdBuffer != VK_NULL_HANDLE)
             cmdBuffer = virtualCmdBuffer;

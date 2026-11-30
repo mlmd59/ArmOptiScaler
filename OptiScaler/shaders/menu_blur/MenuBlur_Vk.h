@@ -4,7 +4,7 @@
 #include <shaders/Shader_Vk.h>
 #include <imgui/imgui.h>
 
-// Blurs the swapchain image for the background of the overlay menu
+                                                                   
 class MenuBlur_Vk : public Shader_Vk, public MenuBlur_Common
 {
   private:
@@ -15,30 +15,30 @@ class MenuBlur_Vk : public Shader_Vk, public MenuBlur_Common
         VkDeviceMemory Memory = VK_NULL_HANDLE;
     };
 
-    // Descriptor sets of the passes, every set is a sampled input + storage output
+                                                                                   
     enum PassSet : uint32_t
     {
-        DownsampleSet = 0, // copy -> blur A
-        HorizontalSet,     // blur A -> blur B
-        VerticalSet,       // blur B -> blur A
+        DownsampleSet = 0,                  
+        HorizontalSet,                        
+        VerticalSet,                          
         PassSetCount
     };
 
     VkDescriptorSet _passSets[PassSetCount] = {};
 
-    // Swapchain images usually can't be sampled, blur reads from a copy
+                                                                        
     BlurImage _copy;
-    // Final result is always in A
+                                  
     BlurImage _blurA;
     BlurImage _blurB;
 
     VkExtent2D _extent {};
     VkFormat _swapchainFormat = VK_FORMAT_UNDEFINED;
 
-    // Blur A registered as ImGui texture
+                                         
     VkDescriptorSet _imguiTexture = VK_NULL_HANDLE;
 
-    // Part of the blurred texture covered by the swapchain image
+                                                                 
     ImVec2 _uvScale { 1.0f, 1.0f };
 
     bool CreateImage(BlurImage& OutImage, uint32_t InWidth, uint32_t InHeight, VkFormat InFormat,
@@ -50,10 +50,10 @@ class MenuBlur_Vk : public Shader_Vk, public MenuBlur_Common
     static void ComputeBarrier(VkCommandBuffer InCmdBuffer, VkPipelineStageFlags InDstStage, VkAccessFlags InDstAccess);
 
   public:
-    // Makes sure blur images match the swapchain, false if the swapchain image can't be blurred
+                                                                                                
     bool Prepare(VkFormat InFormat, VkExtent2D InExtent, VkImageUsageFlags InUsage);
 
-    // Records the blur before the menu render pass, swapchain image is in PRESENT_SRC layout before and after
+                                                                                                              
     bool Dispatch(VkCommandBuffer InCmdBuffer, VkImage InSwapchainImage);
 
     ImTextureID TextureId() const { return (ImTextureID) _imguiTexture; }

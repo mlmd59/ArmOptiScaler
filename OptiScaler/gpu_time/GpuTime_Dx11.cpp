@@ -44,7 +44,7 @@ void GpuTime_Dx11::Start(ID3D11DeviceContext* context)
 {
     if (_init && context)
     {
-        // Record the queries in the current frame
+                                                  
         context->Begin(_disjointQueries[_currentFrameIndex]);
         context->End(_startQueries[_currentFrameIndex]);
     }
@@ -68,7 +68,7 @@ std::optional<double> GpuTime_Dx11::ReadGpuTime(ID3D11DeviceContext* context)
     if (!_init || !context)
         return elapsedTimeMs;
 
-    // Read the oldest query in the ring buffer to ensure the GPU is finished with it
+                                                                                     
     int readIndex = (_currentFrameIndex + 1) % QUERY_BUFFER_COUNT;
 
     if (_trigger[readIndex])

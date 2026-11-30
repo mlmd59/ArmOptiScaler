@@ -1,5 +1,5 @@
-// Based on this Reshade shader
-// https://github.com/RdenBlaauwen/RCAS-for-ReShade
+                               
+                                                   
 
 #ifdef VK_MODE
 cbuffer Params : register(b0, space0)
@@ -10,7 +10,7 @@ cbuffer Params : register(b0)
     float Sharpness;
     float Contrast;
 
-    // Motion Vector Stuff
+                          
     int DynamicSharpenEnabled;
     int DisplaySizeMV;
     int Debug;
@@ -18,6 +18,7 @@ cbuffer Params : register(b0)
     int MotionHeight;
     
     float MotionSharpness;
+    float MotionTextureScale;
     float MvScaleX;
     float MvScaleY;
     float Threshold;
@@ -44,7 +45,7 @@ RWTexture2D<float3> Dest : register(u0);
 [numthreads(16, 16, 1)]
 void CSMain(uint3 DTid : SV_DispatchThreadID)
 {
-    // Guard against oversized dispatch
+                                       
     if ((int) DTid.x >= DisplayWidth || (int) DTid.y >= DisplayHeight)
         return;
 
@@ -66,10 +67,10 @@ void CSMain(uint3 DTid : SV_DispatchThreadID)
         }
         else
         {
-            mvCoord = int2(float2(pixel) * (float2(MotionWidth, MotionHeight) / float2(DisplayWidth, DisplayHeight)));
+            mvCoord = int2(pixel * MotionTextureScale);
         }
 
-        // Clamp motion texture reads to valid range
+                                                    
         mvCoord.x = clamp(mvCoord.x, 0, maxPixel.x);
         mvCoord.y = clamp(mvCoord.y, 0, maxPixel.y);
 
@@ -94,7 +95,7 @@ void CSMain(uint3 DTid : SV_DispatchThreadID)
 
     float3 e = Source.Load(int3(pixel, 0)).rgb;
 
-    // Skip sharpening if set value == 0
+                                        
     if (setSharpness == 0.0)
     {
         if (Debug > 0 && DynamicSharpenEnabled > 0 && Sharpness > 0.0)
@@ -104,7 +105,7 @@ void CSMain(uint3 DTid : SV_DispatchThreadID)
         return;
     }
 
-    // Clamp neighbor accesses at image borders
+                                               
     int2 coordB = int2(pixel.x, max(pixel.y - 1, 0));
     int2 coordD = int2(max(pixel.x - 1, 0), pixel.y);
     int2 coordF = int2(min(pixel.x + 1, maxPixel.x), pixel.y);
@@ -115,7 +116,7 @@ void CSMain(uint3 DTid : SV_DispatchThreadID)
     float3 f = Source.Load(int3(coordF, 0)).rgb;
     float3 h = Source.Load(int3(coordH, 0)).rgb;
 
-    // Only normalize HDR neighborhoods down; do not scale dark/LDR pixels up.
+                                                                              
     float localScale = max(
         max(e.r, max(e.g, e.b)),
         max(
@@ -138,20 +139,20 @@ void CSMain(uint3 DTid : SV_DispatchThreadID)
     float3 fn = max(f / localScale, 0.0);
     float3 hn = max(h / localScale, 0.0);
 
-    // Min and max of normalized ring
+                                     
     float3 minRGB = min(min(bn, dn), min(fn, hn));
     float3 maxRGB = max(max(bn, dn), max(fn, hn));    
 
     float2 peakC = float2(1.0, -4.0);
 
-    // More numerically stable RCAS limiters
+                                            
     float3 hitMin = minRGB / max(4.0 * maxRGB, 1e-5);
     float3 hitMax = (peakC.xxx - maxRGB) / max(4.0 * minRGB + peakC.yyy, -1e-5);
 
     float3 lobeRGB = max(-hitMin, hitMax);
     float lobe = max(-0.1875, min(max(lobeRGB.r, max(lobeRGB.g, lobeRGB.b)), 0.0)) * setSharpness;
 
-    // Apply contrast adaptation only if Contrast != 0
+                                                      
     if (Contrast != 0.0)
     {
         float3 amp = saturate(min(minRGB, 2.0 - maxRGB) / max(maxRGB, 1e-5));

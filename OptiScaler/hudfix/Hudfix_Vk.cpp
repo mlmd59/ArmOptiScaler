@@ -30,7 +30,7 @@ struct AttachmentOps
     VkImageLayout finalLayout = VK_IMAGE_LAYOUT_UNDEFINED;
 };
 
-// A color attachment of a render pass instance with its layouts before and after the instance
+                                                                                              
 struct Attachment
 {
     VkImage image = VK_NULL_HANDLE;
@@ -46,8 +46,8 @@ struct StoredImage
     VkImageLayout layout = VK_IMAGE_LAYOUT_UNDEFINED;
 };
 
-// Image of a descriptor set slot, image is null when the slot got an untracked view.
-// Storage images are hudless candidates, sampled ones are only traced as inputs of the swapchain's final write.
+                                                                                     
+                                                                                                                
 struct DescriptorImage
 {
     uint32_t binding = 0;
@@ -73,32 +73,32 @@ struct TemplateEntry
     bool storage = true;
 };
 
-// Image entries of a descriptor update template
+                                                
 struct TemplateInfo
 {
     std::vector<TemplateEntry> entries;
     bool computePush = false;
 };
 
-// Only the first sets are tracked, games rarely bind more for compute
+                                                                      
 constexpr uint32_t MaxComputeSets = 8;
 
-// Compute descriptor sets of a command buffer being recorded
+                                                             
 struct ComputeBindings
 {
     std::array<VkDescriptorSet, MaxComputeSets> sets {};
     std::array<std::vector<DescriptorImage>, MaxComputeSets> pushed;
 };
 
-// Bindless tables are large arrays, like DX12's descriptor table budget only their first elements are candidates
+                                                                                                                 
 constexpr uint32_t MaxArrayElements = 16;
-} // namespace
+}             
 
-// The search for a frame's hudless runs from its upscale until the hudless is found or the frame is presented
+                                                                                                              
 static std::atomic<uint64_t> _upscaleFrame { 0 };
 static std::atomic<uint64_t> _searchDoneFrame { 0 };
 
-// Last frame the hudless was rebuilt from the game's UI texture
+                                                                
 static std::atomic<uint64_t> _hudlessFromUiFrame { 0 };
 
 static std::mutex _captureMutex;
@@ -110,16 +110,15 @@ static ankerl::unordered_dense::map<VkImageView, VkImage> _views;
 static ankerl::unordered_dense::map<VkFramebuffer, std::vector<VkImage>> _framebuffers;
 static ankerl::unordered_dense::map<VkRenderPass, std::vector<AttachmentOps>> _renderPasses;
 
-// Attachments to check when the command buffer's current render pass instance ends
+                                                                                   
 static std::mutex _pendingMutex;
 static ankerl::unordered_dense::map<VkCommandBuffer, std::vector<StoredImage>> _pendingEnds;
-static std::atomic<bool> _hasPendingEnds { false }; // Render passes skip the lock while nothing is pending
 
 static std::shared_mutex _descriptorMutex;
 static ankerl::unordered_dense::map<VkDescriptorSet, std::vector<DescriptorImage>> _setImages;
 static ankerl::unordered_dense::map<VkDescriptorUpdateTemplate, TemplateInfo> _templates;
 
-// Command buffers are recorded by one thread at a time, the map only guards the lookup
+                                                                                       
 static std::shared_mutex _computeBindingsMutex;
 static ankerl::unordered_dense::map<VkCommandBuffer, std::unique_ptr<ComputeBindings>> _computeBindings;
 
@@ -193,7 +192,7 @@ static bool IsSearching()
     if (upscaleFrame <= _searchDoneFrame.load(std::memory_order_acquire))
         return false;
 
-    // The UI texture the hudless got rebuilt from last frame will be there again
+                                                                                 
     if (auto uiFrame = _hudlessFromUiFrame.load(std::memory_order_acquire); uiFrame != 0 && upscaleFrame <= uiFrame + 1)
     {
         return false;
@@ -206,8 +205,8 @@ static ComputeBindings* FindComputeBindings(VkCommandBuffer cmdBuffer, bool crea
 
 void Hudfix_Vk::UpscaleEnd(VkCommandBuffer cmdBuffer)
 {
-    // Sets bound by the upscaler's dispatches would make its internal images candidates of the game's next dispatch.
-    // Games rebind their sets after the upscale.
+                                                                                                                     
+                                                 
     if (auto bindings = FindComputeBindings(cmdBuffer, false))
         *bindings = {};
 
@@ -218,7 +217,7 @@ void Hudfix_Vk::UpscaleEnd(VkCommandBuffer cmdBuffer)
 
 void Hudfix_Vk::PresentStart() { _searchDoneFrame.store(_upscaleFrame.load(std::memory_order_acquire)); }
 
-// The image as it is now, FG copies it into the command buffer
+                                                               
 static VkFGResource CopiedResource(FG_ResourceType type, VkCommandBuffer cmdBuffer, VkImage image, VkFormat format,
                                    VkExtent2D extent, VkImageLayout layout)
 {
@@ -251,7 +250,7 @@ void Hudfix_Vk::CheckImage(VkCommandBuffer cmdBuffer, VkImage image, VkFormat fo
     if (extent.width != swapchainExtent.width || extent.height != swapchainExtent.height)
         return;
 
-    // The FG copy blits other formats to the swapchain's
+                                                         
     if (!Config::Instance()->FGHUDFixExtended.value_or_default() &&
         IFGFeature_Vk::WithoutSrgb(format) != IFGFeature_Vk::WithoutSrgb(fg->SwapchainFormat()))
     {
@@ -307,7 +306,7 @@ static void CheckTrackedImage(VkCommandBuffer cmdBuffer, VkImage image, VkImageL
     Hudfix_Vk::CheckImage(cmdBuffer, image, info.format, info.extent, layout);
 }
 
-// Copies can't be recorded inside a render pass instance, so attachments are checked right before and after one
+                                                                                                                
 static void BeginPass(VkCommandBuffer cmdBuffer, const std::vector<Attachment>& attachments)
 {
     std::vector<StoredImage> stored;
@@ -321,25 +320,16 @@ static void BeginPass(VkCommandBuffer cmdBuffer, const std::vector<Attachment>& 
             stored.push_back({ attachment.image, attachment.endLayout });
     }
 
-    // A command buffer's own entry is only changed by its recording thread
-    if (stored.empty() && !_hasPendingEnds.load(std::memory_order_acquire))
-        return;
-
     std::scoped_lock lock(_pendingMutex);
 
     if (stored.empty())
         _pendingEnds.erase(cmdBuffer);
     else
         _pendingEnds[cmdBuffer] = std::move(stored);
-
-    _hasPendingEnds.store(!_pendingEnds.empty(), std::memory_order_release);
 }
 
 static void EndPass(VkCommandBuffer cmdBuffer)
 {
-    if (!_hasPendingEnds.load(std::memory_order_acquire))
-        return;
-
     std::vector<StoredImage> stored;
     {
         std::scoped_lock lock(_pendingMutex);
@@ -350,7 +340,6 @@ static void EndPass(VkCommandBuffer cmdBuffer)
 
         stored = std::move(it->second);
         _pendingEnds.erase(it);
-        _hasPendingEnds.store(!_pendingEnds.empty(), std::memory_order_release);
     }
 
     for (auto& image : stored)
@@ -366,7 +355,7 @@ static std::vector<Attachment> RenderPassAttachments(const VkRenderPassBeginInfo
     if (pass == _renderPasses.end())
         return attachments;
 
-    // Imageless framebuffers get their views at begin
+                                                      
     std::vector<VkImage> images;
     if (auto viewsInfo = FindInChain<VkRenderPassAttachmentBeginInfo>(
             beginInfo->pNext, VK_STRUCTURE_TYPE_RENDER_PASS_ATTACHMENT_BEGIN_INFO))
@@ -398,7 +387,7 @@ static std::vector<Attachment> RenderingAttachments(const VkRenderingInfo* rende
     std::vector<Attachment> attachments;
     std::shared_lock lock(_trackMutex);
 
-    // Nothing can be recorded between a suspended render pass instance and the one resuming it
+                                                                                               
     const bool resuming = renderingInfo->flags & VK_RENDERING_RESUMING_BIT;
     const bool suspending = renderingInfo->flags & VK_RENDERING_SUSPENDING_BIT;
 
@@ -437,7 +426,7 @@ static bool IsImageDescriptor(VkDescriptorType type)
            type == VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER;
 }
 
-// Caller holds _trackMutex
+                           
 static VkImage ViewImageLocked(VkImageView view)
 {
     auto it = _views.find(view);
@@ -552,7 +541,7 @@ static ComputeBindings* FindComputeBindings(VkCommandBuffer cmdBuffer, bool crea
     return bindings.get();
 }
 
-// Binding state is only needed while HUDFix can search
+                                                       
 static bool TracksBindings(VkPipelineBindPoint bindPoint)
 {
     return bindPoint == VK_PIPELINE_BIND_POINT_COMPUTE && HudfixEnabled();
@@ -576,7 +565,7 @@ static bool IsUiFormat(VkFormat format)
            format == VK_FORMAT_B8G8R8A8_UNORM || format == VK_FORMAT_B8G8R8A8_SRGB;
 }
 
-// The dispatch just blended the UI texture on the frame. FG gets the UI and, by removing it again, the hudless.
+                                                                                                                
 static void UseUiTexture(VkCommandBuffer cmdBuffer, const DescriptorImage& ui, const ImageInfo& uiInfo,
                          const DescriptorImage& frame, const ImageInfo& frameInfo)
 {
@@ -584,12 +573,8 @@ static void UseUiTexture(VkCommandBuffer cmdBuffer, const DescriptorImage& ui, c
     auto config = Config::Instance();
     auto fg = state.currentVkFG;
 
-    // The render thread can start the next frame meanwhile, all three go to this frame
-    const auto fIndex = fg->GetIndex();
-
     auto uiResource =
         CopiedResource(FG_ResourceType::UIColor, cmdBuffer, ui.image, uiInfo.format, uiInfo.extent, ui.layout);
-    uiResource.frameIndex = fIndex;
 
     if (!fg->SetResource(&uiResource))
         return;
@@ -597,24 +582,22 @@ static void UseUiTexture(VkCommandBuffer cmdBuffer, const DescriptorImage& ui, c
     const auto upscaleFrame = _upscaleFrame.load(std::memory_order_acquire);
     LOG_DEBUG("UI: {:X}, frame: {}", (size_t) ui.image, upscaleFrame);
 
-    // FSR-FG has no UI input, the rebuilt hudless is its only way to know about the UI.
-    // DLSSG takes the UI directly and has no command buffer of its own to unblend in.
-    if (state.activeFgOutput == FGOutput::DLSSG || !config->FGHUDFixUIUnblend.value_or(true))
+                                                                                       
+    if (!config->FGHUDFixUIUnblend.value_or(state.activeFgOutput != FGOutput::DLSSG))
         return;
 
     auto hudless = CopiedResource(FG_ResourceType::HudlessColor, cmdBuffer, frame.image, frameInfo.format,
                                   frameInfo.extent, frame.layout);
-    hudless.frameIndex = fIndex;
 
     if (fg->SetResource(&hudless))
     {
-        fg->RequestUiUnblend(fIndex, config->FGUIPremultipliedAlpha.value_or_default());
+        fg->RemoveUiFromHudless(cmdBuffer, config->FGUIPremultipliedAlpha.value_or_default());
         _hudlessFromUiFrame.store(upscaleFrame, std::memory_order_release);
     }
 }
 
-// Games compositing their UI from a separate texture read it in the dispatch writing the swapchain.
-// Its inputs are traced to find such textures.
+                                                                                                    
+                                               
 static void CheckSwapchainWrite(VkCommandBuffer cmdBuffer, const std::vector<DescriptorImage>& images)
 {
     const bool useUi = Config::Instance()->FGHUDFixUITexture.value_or_default();
@@ -659,10 +642,10 @@ static void CheckSwapchainWrite(VkCommandBuffer cmdBuffer, const std::vector<Des
         UseUiTexture(cmdBuffer, ui->first, ui->second, frame.first, frame.second);
 }
 
-// Compute shaders write their outputs to storage images, copies after the dispatch see what it wrote
+                                                                                                     
 static void CheckDispatch(VkCommandBuffer cmdBuffer)
 {
-    // Bindings are only tracked with HUDFix enabled
+                                                    
     auto bindings = FindComputeBindings(cmdBuffer, false);
     if (bindings == nullptr || !IsFGRunning())
         return;
@@ -710,7 +693,7 @@ static VkResult hkCreateImage(VkDevice device, const VkImageCreateInfo* pCreateI
 {
     auto result = o_CreateImage(device, pCreateInfo, pAllocator, pImage);
 
-    // Hudless candidates are rendered to or written by compute shaders
+                                                                       
     const VkImageUsageFlags candidateUsage = VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT | VK_IMAGE_USAGE_STORAGE_BIT;
 
     if (result == VK_SUCCESS && pCreateInfo->imageType == VK_IMAGE_TYPE_2D &&
@@ -740,7 +723,7 @@ static VkResult hkCreateImageView(VkDevice device, const VkImageViewCreateInfo* 
 {
     auto result = o_CreateImageView(device, pCreateInfo, pAllocator, pView);
 
-    // Other mips are smaller than the image
+                                            
     if (result == VK_SUCCESS && pCreateInfo->subresourceRange.baseMipLevel == 0)
     {
         std::unique_lock lock(_trackMutex);
@@ -812,7 +795,7 @@ static VkResult hkCreateRenderPass(VkDevice device, const VkRenderPassCreateInfo
     return result;
 }
 
-// Drivers can return different functions for the core and KHR names, these hooks take the original to call
+                                                                                                           
 template <PFN_vkCreateRenderPass2& Original>
 static VkResult hkCreateRenderPass2(VkDevice device, const VkRenderPassCreateInfo2* pCreateInfo,
                                     const VkAllocationCallbacks* pAllocator, VkRenderPass* pRenderPass)
@@ -894,7 +877,7 @@ static VkResult hkAllocateDescriptorSets(VkDevice device, const VkDescriptorSetA
 {
     auto result = o_AllocateDescriptorSets(device, pAllocateInfo, pDescriptorSets);
 
-    // Freed sets aren't tracked, their handles can come back here with a new set
+                                                                                 
     if (result == VK_SUCCESS)
     {
         std::scoped_lock lock(_descriptorMutex);
@@ -913,7 +896,7 @@ static void hkUpdateDescriptorSets(VkDevice device, uint32_t descriptorWriteCoun
 {
     o_UpdateDescriptorSets(device, descriptorWriteCount, pDescriptorWrites, descriptorCopyCount, pDescriptorCopies);
 
-    // ponytail: descriptor copies aren't followed, track them if a game builds its compute sets by copying
+                                                                                                           
     std::vector<SetUpdate> updates;
     CollectWrites(descriptorWriteCount, pDescriptorWrites, updates);
     ApplySetUpdates(updates);
@@ -983,7 +966,7 @@ static void hkUpdateDescriptorSetWithTemplate(VkDevice device, VkDescriptorSet d
 VALIDATE_HOOK(hkBeginCommandBuffer, PFN_vkBeginCommandBuffer)
 static VkResult hkBeginCommandBuffer(VkCommandBuffer commandBuffer, const VkCommandBufferBeginInfo* pBeginInfo)
 {
-    // Bindings don't carry over to a new recording
+                                                   
     if (auto bindings = FindComputeBindings(commandBuffer, false))
         *bindings = {};
 
@@ -1085,15 +1068,11 @@ void Hudfix_Vk::HookDevice(VkDevice device)
     if (o_CreateImage != nullptr || Config::Instance()->FGDisableHUDFix.value_or_default())
         return;
 
-    // Only the upscaler input searches, the input doesn't change to it later
-    if (State::Instance().activeFgInput != FGInput::Upscaler)
-        return;
-
     LOG_FUNC();
 
-    // Games can load device functions from the instance. On Wine those are separate stubs for each name,
-    // including KHR aliases the device itself doesn't hand out. Elsewhere the instance gives loader trampolines
-    // that end in the already hooked driver functions.
+                                                                                                         
+                                                                                                                
+                                                       
     auto get = [device](const char* name)
     {
         auto& state = State::Instance();
@@ -1105,7 +1084,7 @@ void Hudfix_Vk::HookDevice(VkDevice device)
         return func;
     };
 
-    // A KHR alias only needs its own hook when it isn't the core function
+                                                                          
     auto getAlias = [&get](const char* name, auto core)
     {
         auto alias = (decltype(core)) get(name);

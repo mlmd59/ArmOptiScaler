@@ -13,7 +13,7 @@
 using namespace OptiMath;
 static DS_Dx12* DepthScaleDx11wDx12 = nullptr;
 
-// Used when the upscaler is native DX11 and doesn't have its own D3D12 shared resources
+                                                                                        
 static Dx11WithDx12::D3D11_UPSCALER_RESOURCE_CACHE_C FgResourceCache = {};
 
 static bool PrepareFgResourceCache(NVSDK_NGX_Parameter* parameters, UINT64 frameKey)
@@ -24,7 +24,7 @@ static bool PrepareFgResourceCache(NVSDK_NGX_Parameter* parameters, UINT64 frame
     const auto mask = Dx11WithDx12::ResourceMask::Mv | Dx11WithDx12::ResourceMask::Depth;
     const auto dontUseNtShared = Config::Instance()->DontUseNTShared.value_or_default();
 
-    // Next slot, the previous ones can still be in use by FG
+                                                             
     const auto result = Dx11WithDx12::PrepareUpscalerResources(
         FgResourceCache, parameters, mask, FgResourceCache.FrameIndex + 1, frameKey, dontUseNtShared, false, true);
 
@@ -98,7 +98,7 @@ void UpscalerInputsDx11wDx12::UpscaleStart(NVSDK_NGX_Parameter* InParameters, IF
     float jitterX = 0.0f;
     float jitterY = 0.0f;
 
-    // FSR Camera values
+                        
     auto camera = UpscalerInputs::GetCameraValues(*InParameters, feature);
 
     if (State::Instance().activeFgInput != FGInput::Upscaler || _dx12Device == nullptr)
@@ -128,7 +128,7 @@ void UpscalerInputsDx11wDx12::UpscaleStart(NVSDK_NGX_Parameter* InParameters, IF
 
     fg->EvaluateState(_dx12Device, fgConstants);
 
-    // Not needed while FG or the option is off, its destructor defers the buffer release
+                                                                                         
     if (DepthScaleDx11wDx12 != nullptr &&
         (!Config::Instance()->IsFGEnabled() || !Config::Instance()->FGEnableDepthScale.value_or_default()))
     {
@@ -267,21 +267,6 @@ void UpscalerInputsDx11wDx12::UpscaleEnd(NVSDK_NGX_Parameter* InParameters, IFea
 
     if (fg->IsActive() && Config::Instance()->IsFGEnabled() && State::Instance().currentSwapchain != nullptr)
     {
-        ID3D11Resource* gameHudless = nullptr;
-        if (InParameters->Get("Opti.Hudless", &gameHudless) != NVSDK_NGX_Result_Success)
-            InParameters->Get("Opti.Hudless", (void**) &gameHudless);
-
-        // Used instead of the HUD fix for this frame, copied at present
-        ID3D11Texture2D* hudlessTexture = nullptr;
-        if (gameHudless != nullptr && SUCCEEDED(gameHudless->QueryInterface(IID_PPV_ARGS(&hudlessTexture))))
-        {
-            unsigned int flip = 0;
-            InParameters->Get("Opti.Hudless.Flip", &flip);
-
-            Hudfix_Dx11::SetGameHudless(hudlessTexture, flip != 0);
-            return;
-        }
-
         if (Config::Instance()->FGHUDFix.value_or_default())
         {
             Hudfix_Dx11::UpscaleEnd(feature->FrameCount(), State::Instance().lastFGFrameTime);

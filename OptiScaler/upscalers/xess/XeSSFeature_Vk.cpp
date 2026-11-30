@@ -81,7 +81,7 @@ bool XeSSFeature_Vk::InitInternal(VkCommandBuffer InCmdList, NVSDK_NGX_Parameter
     {
 #ifndef DONT_USE_XMX
         ScopedSkipSpoofingGlobal skipSpoofingGlobal {};
-#endif // !DONT_USE_XMX
+#endif                 
 
         auto ret = XeSSProxy::VKCreateContext()(Instance, PhysicalDevice, Device, &_xessContext);
 
@@ -119,9 +119,7 @@ bool XeSSFeature_Vk::InitInternal(VkCommandBuffer InCmdList, NVSDK_NGX_Parameter
             xessParams.initFlags |= XESS_INIT_FLAG_HIGH_RES_MV;
 
         int responsiveMask = 0;
-        // Evaluate disables the mask when none comes, the flag must stay off after its recreate
-        if (!Config::Instance()->DisableReactiveMask.value_or(false) &&
-            InParameters->Get("XeSS.ResponsivePixelMask", &responsiveMask) == NVSDK_NGX_Result_Success &&
+        if (InParameters->Get("XeSS.ResponsivePixelMask", &responsiveMask) == NVSDK_NGX_Result_Success &&
             responsiveMask > 0)
             xessParams.initFlags |= XESS_INIT_FLAG_RESPONSIVE_PIXEL_MASK;
 
@@ -137,7 +135,7 @@ bool XeSSFeature_Vk::InitInternal(VkCommandBuffer InCmdList, NVSDK_NGX_Parameter
         switch (PerfQualityValue())
         {
         case NVSDK_NGX_PerfQuality_Value_UltraPerformance:
-            if (Version() >= feature_version { 1, 3, 0 })
+            if (Version().major >= 1 && Version().minor >= 3)
                 xessParams.qualitySetting = XESS_QUALITY_SETTING_ULTRA_PERFORMANCE;
             else
                 xessParams.qualitySetting = XESS_QUALITY_SETTING_PERFORMANCE;
@@ -145,7 +143,7 @@ bool XeSSFeature_Vk::InitInternal(VkCommandBuffer InCmdList, NVSDK_NGX_Parameter
             break;
 
         case NVSDK_NGX_PerfQuality_Value_MaxPerf:
-            if (Version() >= feature_version { 1, 3, 0 })
+            if (Version().major >= 1 && Version().minor >= 3)
                 xessParams.qualitySetting = XESS_QUALITY_SETTING_BALANCED;
             else
                 xessParams.qualitySetting = XESS_QUALITY_SETTING_PERFORMANCE;
@@ -153,7 +151,7 @@ bool XeSSFeature_Vk::InitInternal(VkCommandBuffer InCmdList, NVSDK_NGX_Parameter
             break;
 
         case NVSDK_NGX_PerfQuality_Value_Balanced:
-            if (Version() >= feature_version { 1, 3, 0 })
+            if (Version().major >= 1 && Version().minor >= 3)
                 xessParams.qualitySetting = XESS_QUALITY_SETTING_QUALITY;
             else
                 xessParams.qualitySetting = XESS_QUALITY_SETTING_BALANCED;
@@ -161,7 +159,7 @@ bool XeSSFeature_Vk::InitInternal(VkCommandBuffer InCmdList, NVSDK_NGX_Parameter
             break;
 
         case NVSDK_NGX_PerfQuality_Value_MaxQuality:
-            if (Version() >= feature_version { 1, 3, 0 })
+            if (Version().major >= 1 && Version().minor >= 3)
                 xessParams.qualitySetting = XESS_QUALITY_SETTING_ULTRA_QUALITY;
             else
                 xessParams.qualitySetting = XESS_QUALITY_SETTING_QUALITY;
@@ -169,7 +167,7 @@ bool XeSSFeature_Vk::InitInternal(VkCommandBuffer InCmdList, NVSDK_NGX_Parameter
             break;
 
         case NVSDK_NGX_PerfQuality_Value_UltraQuality:
-            if (Version() >= feature_version { 1, 3, 0 })
+            if (Version().major >= 1 && Version().minor >= 3)
                 xessParams.qualitySetting = XESS_QUALITY_SETTING_ULTRA_QUALITY_PLUS;
             else
                 xessParams.qualitySetting = XESS_QUALITY_SETTING_ULTRA_QUALITY;
@@ -177,7 +175,7 @@ bool XeSSFeature_Vk::InitInternal(VkCommandBuffer InCmdList, NVSDK_NGX_Parameter
             break;
 
         case NVSDK_NGX_PerfQuality_Value_DLAA:
-            if (Version() >= feature_version { 1, 3, 0 })
+            if (Version().major >= 1 && Version().minor >= 3)
                 xessParams.qualitySetting = XESS_QUALITY_SETTING_AA;
             else
                 xessParams.qualitySetting = XESS_QUALITY_SETTING_ULTRA_QUALITY;
@@ -185,8 +183,8 @@ bool XeSSFeature_Vk::InitInternal(VkCommandBuffer InCmdList, NVSDK_NGX_Parameter
             break;
 
         default:
-            xessParams.qualitySetting = XESS_QUALITY_SETTING_BALANCED; // Set out-of-range value for non-existing
-                                                                       // XESS_QUALITY_SETTING_BALANCED mode
+            xessParams.qualitySetting = XESS_QUALITY_SETTING_BALANCED;                                           
+                                                                                                            
             break;
         }
 
@@ -220,7 +218,7 @@ bool XeSSFeature_Vk::InitInternal(VkCommandBuffer InCmdList, NVSDK_NGX_Parameter
             _targetWidth = RenderWidth();
             _targetHeight = RenderHeight();
 
-            // enable output scaling to restore image
+                                                     
             if (LowResMV())
             {
                 Config::Instance()->OutputScalingMultiplier.set_volatile_value(1.0f);
@@ -367,54 +365,54 @@ bool XeSSFeature_Vk::EvaluateInternal(VkCommandBuffer InCmdBuffer, NVSDK_NGX_Par
     else
         LOG_DEBUG("AutoExposure enabled!");
 
-    // Disabled reactive mask for preventing WWZ crash
-    // bool supportsFloatResponsivePixelMask = Version() >= feature_version { 2, 0, 1 };
-    // NVSDK_NGX_Resource_VK* paramReactiveMask = nullptr;
+                                                      
+                                                                                        
+                                                          
 
-    // if (InParameters->Get("FSR.reactive", (void**) &paramReactiveMask) == NVSDK_NGX_Result_Success)
-    //{
-    //     if (!Config::Instance()->DisableReactiveMask.value_or(!supportsFloatResponsivePixelMask))
-    //     {
-    //         if ((_xessInitFlags & XESS_INIT_FLAG_RESPONSIVE_PIXEL_MASK) == 0)
-    //         {
-    //             Config::Instance()->DisableReactiveMask = false;
-    //             LOG_WARN("Reactive mask exist but not enabled, enabling it!");
-    //             State::Instance().changeBackend[_handle->Id] = true;
-    //             return true;
-    //         }
+                                                                                                      
+       
+                                                                                                    
+            
+                                                                                
+                
+                                                                   
+                                                                                 
+                                                                       
+                               
+                
 
-    //        params.responsivePixelMaskTexture = NV_to_XeSS(paramReactiveMask);
-    //    }
-    //}
-    // else
-    //{
-    //    if (InParameters->Get(NVSDK_NGX_Parameter_DLSS_Input_Bias_Current_Color_Mask, (void**) &paramReactiveMask) ==
-    //            NVSDK_NGX_Result_Success &&
-    //        paramReactiveMask != nullptr)
-    //    {
-    //        LOG_DEBUG("Input Bias mask exist..");
+                                                                                
+           
+       
+           
+       
+                                                                                                                       
+                                             
+                                           
+           
+                                                   
 
-    //        if (!Config::Instance()->DisableReactiveMask.value_or(true))
-    //        {
-    //            if ((_xessInitFlags & XESS_INIT_FLAG_RESPONSIVE_PIXEL_MASK) == 0)
-    //            {
-    //                Config::Instance()->DisableReactiveMask = false;
-    //                LOG_WARN("Reactive mask exist but not enabled, enabling it!");
-    //                State::Instance().changeBackend[_handle->Id] = true;
-    //                return true;
-    //            }
+                                                                          
+               
+                                                                                   
+                   
+                                                                      
+                                                                                    
+                                                                          
+                                  
+                   
 
-    //            params.responsivePixelMaskTexture = NV_to_XeSS(paramReactiveMask);
-    //        }
-    //    }
-    //    else if ((_xessInitFlags & XESS_INIT_FLAG_RESPONSIVE_PIXEL_MASK) > 0)
-    //    {
-    //        LOG_WARN("Bias mask not exist and its enabled in config, it may cause problems!!");
-    //        Config::Instance()->DisableReactiveMask = true;
-    //        State::Instance().changeBackend[_handle->Id] = true;
-    //        return true;
-    //    }
-    //}
+                                                                                    
+               
+           
+                                                                               
+           
+                                                                                                 
+                                                             
+                                                                  
+                          
+           
+       
 
     _hasColor = params.colorTexture.image != VK_NULL_HANDLE;
     _hasMV = params.velocityTexture.image != VK_NULL_HANDLE;
@@ -487,14 +485,4 @@ XeSSFeature_Vk::XeSSFeature_Vk(unsigned int handleId, NVSDK_NGX_Parameter* InPar
     _moduleLoaded = XeSSProxy::Module() != nullptr && XeSSProxy::VKCreateContext() != nullptr;
 }
 
-XeSSFeature_Vk::~XeSSFeature_Vk()
-{
-    if (State::Instance().isShuttingDown)
-        return;
-
-    if (_xessContext)
-    {
-        XeSSProxy::DestroyContext()(_xessContext);
-        _xessContext = nullptr;
-    }
-}
+XeSSFeature_Vk::~XeSSFeature_Vk() {}

@@ -25,7 +25,7 @@ class DxgiFactoryWrappedCalls
                                               DXGI_GPU_PREFERENCE GpuPreference, REFIID riid, void** ppvAdapter);
 
   private:
-    // To prevent recursive FG swapchain creation
+                                                 
     inline static bool _skipFGSwapChainCreation = false;
 
     class ScopedSkipFGSCCreation

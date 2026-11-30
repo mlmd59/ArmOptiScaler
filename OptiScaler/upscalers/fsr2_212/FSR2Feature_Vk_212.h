@@ -12,7 +12,7 @@ class FSR2FeatureVk212 : public FSR2Feature212, public IFeature_Vk
   protected:
     bool InitFSR2(const NVSDK_NGX_Parameter* InParameters);
 
-    // From IFeature_Vk
+                       
     bool InitInternal(VkCommandBuffer InCmdList, NVSDK_NGX_Parameter* InParameters) override;
     bool EvaluateInternal(VkCommandBuffer InCmdBuffer, NVSDK_NGX_Parameter* InParameters) override;
 

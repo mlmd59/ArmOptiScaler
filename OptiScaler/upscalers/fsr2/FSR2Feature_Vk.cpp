@@ -62,7 +62,7 @@ bool FSR2FeatureVk::InitFSR2(const NVSDK_NGX_Parameter* InParameters)
             _targetHeight = DisplayHeight();
         }
 
-        // extended limits changes how resolution
+                                                 
         if (Config::Instance()->ExtendedLimits.value_or_default() && RenderWidth() > DisplayWidth())
         {
             _contextDesc.maxRenderSize.width = RenderWidth();
@@ -70,7 +70,7 @@ bool FSR2FeatureVk::InitFSR2(const NVSDK_NGX_Parameter* InParameters)
 
             Config::Instance()->OutputScalingMultiplier.set_volatile_value(1.0f);
 
-            // if output scaling active let it to handle downsampling
+                                                                     
             if (Config::Instance()->OutputScalingEnabled.value_or_default() &&
                 (LowResMV() || RenderWidth() == DisplayWidth()))
             {
@@ -78,7 +78,7 @@ bool FSR2FeatureVk::InitFSR2(const NVSDK_NGX_Parameter* InParameters)
                 _contextDesc.displaySize.width = _contextDesc.maxRenderSize.width;
                 _contextDesc.displaySize.height = _contextDesc.maxRenderSize.height;
 
-                // update target res
+                                    
                 _targetWidth = _contextDesc.maxRenderSize.width;
                 _targetHeight = _contextDesc.maxRenderSize.height;
             }
@@ -125,11 +125,6 @@ bool FSR2FeatureVk::InitFSR2(const NVSDK_NGX_Parameter* InParameters)
         if (ret != FFX_OK)
         {
             LOG_ERROR("ffxFsr2ContextCreate error: {0}", ResultToString(ret));
-
-            // The destructor frees it only for inited features
-            free(_contextDesc.callbacks.scratchBuffer);
-            _contextDesc.callbacks.scratchBuffer = nullptr;
-
             return false;
         }
     }
@@ -164,7 +159,7 @@ bool FSR2FeatureVk::EvaluateInternal(VkCommandBuffer InCmdBuffer, NVSDK_NGX_Para
     InParameters->Get(NVSDK_NGX_Parameter_Jitter_Offset_X, &params.jitterOffset.x);
     InParameters->Get(NVSDK_NGX_Parameter_Jitter_Offset_Y, &params.jitterOffset.y);
 
-    unsigned int reset = 0;
+    unsigned int reset;
     InParameters->Get(NVSDK_NGX_Parameter_Reset, &reset);
     params.reset = (reset == 1);
 
@@ -174,9 +169,8 @@ bool FSR2FeatureVk::EvaluateInternal(VkCommandBuffer InCmdBuffer, NVSDK_NGX_Para
 
     params.commandList = ffxGetCommandListVK(InCmdBuffer);
 
-    NVSDK_NGX_Resource_VK* paramColor = nullptr;
+    NVSDK_NGX_Resource_VK* paramColor;
     InParameters->Get(NVSDK_NGX_Parameter_Color, (void**) &paramColor);
-    paramColor = SubrectInput(InCmdBuffer, paramColor, SubrectSlot::Color);
 
     if (paramColor)
     {
@@ -193,9 +187,8 @@ bool FSR2FeatureVk::EvaluateInternal(VkCommandBuffer InCmdBuffer, NVSDK_NGX_Para
         return false;
     }
 
-    NVSDK_NGX_Resource_VK* paramVelocity = nullptr;
+    NVSDK_NGX_Resource_VK* paramVelocity;
     InParameters->Get(NVSDK_NGX_Parameter_MotionVectors, (void**) &paramVelocity);
-    paramVelocity = SubrectInput(InCmdBuffer, paramVelocity, SubrectSlot::MV);
 
     if (paramVelocity)
     {
@@ -213,7 +206,7 @@ bool FSR2FeatureVk::EvaluateInternal(VkCommandBuffer InCmdBuffer, NVSDK_NGX_Para
         return false;
     }
 
-    NVSDK_NGX_Resource_VK* paramOutput = nullptr;
+    NVSDK_NGX_Resource_VK* paramOutput;
     InParameters->Get(NVSDK_NGX_Parameter_Output, (void**) &paramOutput);
 
     if (paramOutput)
@@ -231,9 +224,8 @@ bool FSR2FeatureVk::EvaluateInternal(VkCommandBuffer InCmdBuffer, NVSDK_NGX_Para
         return false;
     }
 
-    NVSDK_NGX_Resource_VK* paramDepth = nullptr;
+    NVSDK_NGX_Resource_VK* paramDepth;
     InParameters->Get(NVSDK_NGX_Parameter_Depth, (void**) &paramDepth);
-    paramDepth = SubrectInput(InCmdBuffer, paramDepth, SubrectSlot::Depth);
 
     if (paramDepth)
     {
@@ -282,15 +274,9 @@ bool FSR2FeatureVk::EvaluateInternal(VkCommandBuffer InCmdBuffer, NVSDK_NGX_Para
 
     NVSDK_NGX_Resource_VK* paramReactiveMask = nullptr;
     InParameters->Get("FSR.reactive", (void**) &paramReactiveMask);
-    // The DLSS subrect base is for the bias mask, not for the FSR mask
-    paramReactiveMask = MaskInput(paramReactiveMask);
 
     NVSDK_NGX_Resource_VK* paramReactiveMask2 = nullptr;
     InParameters->Get(NVSDK_NGX_Parameter_DLSS_Input_Bias_Current_Color_Mask, (void**) &paramReactiveMask2);
-
-    // Used only without the FSR mask
-    if (paramReactiveMask == nullptr)
-        paramReactiveMask2 = SubrectInput(InCmdBuffer, MaskInput(paramReactiveMask2), SubrectSlot::Mask);
 
     if (!Config::Instance()->DisableReactiveMask.value_or(paramReactiveMask == nullptr &&
                                                           paramReactiveMask2 == nullptr))

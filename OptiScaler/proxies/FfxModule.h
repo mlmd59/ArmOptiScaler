@@ -18,8 +18,8 @@ struct FfxModule
     bool isLoader = false;
     bool hooked = false;
 
-    // Vulkan modules of FFX SDK 2.x and the driver take FFX_API_CREATE_CONTEXT_DESC_TYPE_BACKEND_VK_V2,
-    // the legacy amd_fidelityfx_vk.dll takes FFX_API_CREATE_CONTEXT_DESC_TYPE_BACKEND_VK
+                                                                                                        
+                                                                                         
     bool vkBackendV2 = false;
 
     PfnFfxCreateContext CreateContext = nullptr;

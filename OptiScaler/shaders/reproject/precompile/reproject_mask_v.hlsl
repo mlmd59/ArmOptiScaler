@@ -17,7 +17,7 @@ cbuffer Params : register(b0)
     uint EdgeMode;
     uint ShowStaticElements;
     uint InvertedDepth;
-    uint FakeFrame; // need to provide fakePresent
+    uint FakeFrame;                               
 
     float TanHalfFovX;
     float TanHalfFovY;
@@ -36,8 +36,8 @@ Texture2D<float> DepthMaskTemp : register(t5);
 #endif
 RWTexture2D<float> DepthMaskOut : register(u2);
 
-// Depth mask prepass, vertical part
-// Expands the horizontally expanded mask by CutoffExpandPx along Y
+                                    
+                                                                   
 [numthreads(16, 16, 1)]
 void CSMain(uint3 dispatchThreadID : SV_DispatchThreadID)
 {

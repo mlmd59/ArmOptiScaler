@@ -1,12 +1,10 @@
 #include "pch.h"
 #include "FfxApi_Vk.h"
-#include "NVNGX_DLSS.h"
 
 #include <Util.h>
 #include <Config.h>
 #include <resource.h>
 #include <NVNGX_Parameter.h>
-#include <proxies/Nvngx_Proxy.h>
 
 #include <proxies/FfxApi_Proxy.h>
 
@@ -15,17 +13,14 @@
 
 #include <nvsdk_ngx_vk.h>
 #include <nvsdk_ngx_helpers_vk.h>
-#include <misc/DeferredRelease.h>
 
 static std::unordered_map<ffxContext, ffxCreateContextDescUpscale> _initParams;
 static std::unordered_map<ffxContext, NVSDK_NGX_Parameter*> _nvParams;
 static std::unordered_map<ffxContext, NVSDK_NGX_Handle*> _contexts;
-static std::atomic<VkDevice> _vkDevice { nullptr };
+static VkDevice _vkDevice = nullptr;
 static VkPhysicalDevice _vkPhysicalDevice = nullptr;
 static PFN_vkGetDeviceProcAddr _vkDeviceProcAddress = nullptr;
-// Device this input initialised NGX with
-static std::atomic<VkDevice> _nvngxDevice { nullptr };
-static bool _nvngxInited = false;
+static bool _nvnxgInited = false;
 static float qualityRatios[] = { 1.0f, 1.5f, 1.7f, 2.0f, 3.0f };
 static size_t _contextCounter = 0x00001ee7;
 
@@ -85,7 +80,7 @@ static VkFormat ffxApiGetVkFormat(uint32_t fmt)
 {
     switch (fmt)
     {
-    // 32-bit float formats
+                           
     case FFX_API_SURFACE_FORMAT_R32G32B32A32_FLOAT:
         return VK_FORMAT_R32G32B32A32_SFLOAT;
     case FFX_API_SURFACE_FORMAT_R32G32B32_FLOAT:
@@ -95,13 +90,13 @@ static VkFormat ffxApiGetVkFormat(uint32_t fmt)
     case FFX_API_SURFACE_FORMAT_R32_FLOAT:
         return VK_FORMAT_R32_SFLOAT;
 
-    // 32-bit integer formats
+                             
     case FFX_API_SURFACE_FORMAT_R32G32B32A32_UINT:
         return VK_FORMAT_R32G32B32A32_UINT;
     case FFX_API_SURFACE_FORMAT_R32_UINT:
         return VK_FORMAT_R32_UINT;
 
-    // 16-bit float formats
+                           
     case FFX_API_SURFACE_FORMAT_R16G16B16A16_FLOAT:
         return VK_FORMAT_R16G16B16A16_SFLOAT;
     case FFX_API_SURFACE_FORMAT_R16G16_FLOAT:
@@ -109,7 +104,7 @@ static VkFormat ffxApiGetVkFormat(uint32_t fmt)
     case FFX_API_SURFACE_FORMAT_R16_FLOAT:
         return VK_FORMAT_R16_SFLOAT;
 
-    // 16-bit integer formats
+                             
     case FFX_API_SURFACE_FORMAT_R16G16_UINT:
         return VK_FORMAT_R16G16_UINT;
     case FFX_API_SURFACE_FORMAT_R16_UINT:
@@ -117,13 +112,13 @@ static VkFormat ffxApiGetVkFormat(uint32_t fmt)
     case FFX_API_SURFACE_FORMAT_R16G16_SINT:
         return VK_FORMAT_R16G16_SINT;
 
-    // 16-bit normalized formats
+                                
     case FFX_API_SURFACE_FORMAT_R16_UNORM:
         return VK_FORMAT_R16_UNORM;
     case FFX_API_SURFACE_FORMAT_R16_SNORM:
         return VK_FORMAT_R16_SNORM;
 
-    // 8-bit formats
+                    
     case FFX_API_SURFACE_FORMAT_R8G8B8A8_UNORM:
         return VK_FORMAT_R8G8B8A8_UNORM;
     case FFX_API_SURFACE_FORMAT_R8G8B8A8_SNORM:
@@ -143,7 +138,7 @@ static VkFormat ffxApiGetVkFormat(uint32_t fmt)
     case FFX_API_SURFACE_FORMAT_R8_UINT:
         return VK_FORMAT_R8_UINT;
 
-    // Packed formats
+                     
     case FFX_API_SURFACE_FORMAT_R11G11B10_FLOAT:
         return VK_FORMAT_B10G11R11_UFLOAT_PACK32;
     case FFX_API_SURFACE_FORMAT_R10G10B10A2_UNORM:
@@ -151,7 +146,7 @@ static VkFormat ffxApiGetVkFormat(uint32_t fmt)
     case FFX_API_SURFACE_FORMAT_R9G9B9E5_SHAREDEXP:
         return VK_FORMAT_E5B9G9R9_UFLOAT_PACK32;
 
-    // Special/typeless formats - map to their typed equivalents
+                                                                
     case FFX_API_SURFACE_FORMAT_R32G32B32A32_TYPELESS:
         return VK_FORMAT_R32G32B32A32_SFLOAT;
     case FFX_API_SURFACE_FORMAT_R16G16B16A16_TYPELESS:
@@ -272,7 +267,7 @@ static bool CreateDLSSContext(ffxContext handle, const ffxDispatchDescUpscale* p
 
     LOG_INFO("renderWidth: {}, maxWidth: {}, ratio: {}", pExecParams->renderSize.width, width, ratio);
 
-    if (ratio > 2.0)
+    if (ratio <= 3.0 && ratio > 2.0)
         params->Set(NVSDK_NGX_Parameter_PerfQualityValue, NVSDK_NGX_PerfQuality_Value_UltraPerformance);
     else if (ratio <= 2.0 && ratio > 1.7)
         params->Set(NVSDK_NGX_Parameter_PerfQualityValue, NVSDK_NGX_PerfQuality_Value_MaxPerf);
@@ -313,7 +308,7 @@ static std::optional<float> GetQualityOverrideRatioFfx(const uint32_t input)
     }
 
     if (!Config::Instance()->QualityRatioOverrideEnabled.value_or(false))
-        return output; // override not enabled
+        return output;                        
 
     switch (input)
     {
@@ -382,7 +377,7 @@ ffxReturnCode_t ffxCreateContext_Vk(ffxContext* context, ffxCreateContextDescHea
         else if (header->type == FFX_API_CREATE_CONTEXT_DESC_TYPE_BACKEND_VK ||
                  header->type == FFX_API_CREATE_CONTEXT_DESC_TYPE_BACKEND_VK_V2)
         {
-            // Same layout for FFX SDK 1.x and 2.x
+                                                  
             auto backendDesc = (ffxCreateBackendVKDesc*) header;
             _vkDevice = backendDesc->vkDevice;
             _vkPhysicalDevice = backendDesc->vkPhysicalDevice;
@@ -404,22 +399,20 @@ ffxReturnCode_t ffxCreateContext_Vk(ffxContext* context, ffxCreateContextDescHea
             return ffxApiResult;
     }
 
-    // Re-initialise NGX when the device this input initialised it with was replaced
-    if (!State::Instance().nvngxVkInited || (_nvngxInited && _nvngxDevice.load() != _vkDevice.load()))
+    if (!State::Instance().nvngxVkInited)
     {
         NVSDK_NGX_FeatureCommonInfo fcInfo {};
         auto exePath = Util::ExePath().remove_filename();
 
-        auto nvResult =
-            NVNGXVkInputInit(OPTI_GUID, State::Instance().NVNGX_Engine, OPTI_VERSION, exePath.c_str(),
-                             State::Instance().VulkanInstance, _vkPhysicalDevice, _vkDevice, vkGetInstanceProcAddr,
-                             _vkDeviceProcAddress, State::Instance().NVNGX_Version, &fcInfo);
+        auto nvResult = NVSDK_NGX_VULKAN_Init_ProjectID_Ext(
+            OPTI_GUID, State::Instance().NVNGX_Engine, OPTI_VERSION, exePath.c_str(), State::Instance().VulkanInstance,
+            _vkPhysicalDevice, _vkDevice, vkGetInstanceProcAddr, _vkDeviceProcAddress, State::Instance().NVNGX_Version,
+            &fcInfo);
 
         if (nvResult != NVSDK_NGX_Result_Success)
             return FFX_API_RETURN_ERROR_RUNTIME_ERROR;
 
-        _nvngxDevice = _vkDevice.load();
-        _nvngxInited = true;
+        _nvnxgInited = true;
     }
 
     if (!Config::Instance()->EnableHotSwapping.value_or_default())
@@ -462,11 +455,7 @@ ffxReturnCode_t ffxDestroyContext_Vk(ffxContext* context, const ffxAllocationCal
         NVSDK_NGX_VULKAN_ReleaseFeature(_contexts[*context]);
 
     _contexts.erase(*context);
-    if (auto it = _nvParams.find(*context); it != _nvParams.end())
-    {
-        TryDestroyNGXParameters(it->second, NVNGXProxy::VULKAN_DestroyParameters());
-        _nvParams.erase(it);
-    }
+    _nvParams.erase(*context);
     _initParams.erase(*context);
 
     if (upscalerContext && !Config::Instance()->EnableHotSwapping.value_or_default())
@@ -570,7 +559,7 @@ ffxReturnCode_t ffxQuery_Vk(ffxContext* context, ffxQueryDescHeader* desc)
     }
     else if (desc->type == FFX_API_QUERY_DESC_TYPE_UPSCALE_GETJITTERPHASECOUNT)
     {
-        // Take output scaling into account
+                                           
         auto jitterPhaseDesc = (ffxQueryDescUpscaleGetJitterPhaseCount*) desc;
 
         if (jitterPhaseDesc && State::Instance().currentFeature)
@@ -582,7 +571,7 @@ ffxReturnCode_t ffxQuery_Vk(ffxContext* context, ffxQueryDescHeader* desc)
         if (!Config::Instance()->EnableHotSwapping.value_or_default())
         {
             float ratio = (float) jitterPhaseDesc->displayWidth / (float) jitterPhaseDesc->renderWidth;
-            *jitterPhaseDesc->pOutPhaseCount = static_cast<int32_t>(ceil(ratio * ratio * 8.0f)); // ceil(8*n^2)
+            *jitterPhaseDesc->pOutPhaseCount = static_cast<int32_t>(ceil(ratio * ratio * 8.0f));               
             LOG_DEBUG("Render resolution: {}, Display resolution: {}, Ratio: {}, Jitter phase count: {}",
                       jitterPhaseDesc->renderWidth, jitterPhaseDesc->displayWidth, ratio,
                       *jitterPhaseDesc->pOutPhaseCount);
@@ -648,7 +637,7 @@ ffxReturnCode_t ffxQuery_Vk(ffxContext* context, ffxQueryDescHeader* desc)
         return FFX_API_RETURN_OK;
     }
 
-    // Need to redirect base queries to real FfxApi
+                                                   
     if (Config::Instance()->EnableHotSwapping.value_or_default() ||
         FfxApiProxy::GetType(desc->type) == FFXStructType::General)
     {
@@ -672,7 +661,7 @@ ffxReturnCode_t ffxDispatch_Vk(ffxContext* context, ffxDispatchDescHeader* desc)
         return FfxApiProxy::VULKAN_Dispatch(context, desc);
     }
 
-    // Skip OptiScaler stuff
+                            
     if (Config::Instance()->EnableHotSwapping.value_or_default() &&
         !Config::Instance()->UseFfxInputs.value_or_default())
         return FfxApiProxy::VULKAN_Dispatch(context, desc);
@@ -687,8 +676,8 @@ ffxReturnCode_t ffxDispatch_Vk(ffxContext* context, ffxDispatchDescHeader* desc)
     ffxDispatchDescUpscale* dispatchDesc = nullptr;
     bool rmDesc = false;
 
-    // WORKAROUND: Doom TDA sends non-nullptr pNext
-    // For now we are assuming dispatch is called with only one desc
+                                                   
+                                                                    
     if (header->type == FFX_API_DISPATCH_DESC_TYPE_UPSCALE)
     {
         dispatchDesc = (ffxDispatchDescUpscale*) header;
@@ -711,7 +700,7 @@ ffxReturnCode_t ffxDispatch_Vk(ffxContext* context, ffxDispatchDescHeader* desc)
         return FfxApiProxy::VULKAN_Dispatch(context, desc);
     }
 
-    // If not in contexts list create and add context
+                                                     
     auto contextId = (size_t) *context;
     if (!_contexts.contains(*context) && _initParams.contains(*context) && !CreateDLSSContext(*context, dispatchDesc))
     {
@@ -735,33 +724,33 @@ ffxReturnCode_t ffxDispatch_Vk(ffxContext* context, ffxDispatchDescHeader* desc)
     params->Set(NVSDK_NGX_Parameter_DLSS_Render_Subrect_Dimensions_Width, dispatchDesc->renderSize.width);
     params->Set(NVSDK_NGX_Parameter_DLSS_Render_Subrect_Dimensions_Height, dispatchDesc->renderSize.height);
 
-    // Clear last frames image views
+                                    
     LOG_DEBUG("Clear last frames image views");
-    // The GPU can still be using them
-    std::array<VkImageView, 8> lastViews { depthImageView, expImageView,    biasImageView,   colorImageView,
-                                           mvImageView,    outputImageView, fsrReactiveView, fsrTransparencyView };
+    if (depthImageView != nullptr)
+        vkDestroyImageView(_vkDevice, depthImageView, nullptr);
 
-    DeferredRelease::Enqueue(
-        [device = _vkDevice.load(), lastViews]()
-        {
-            for (auto view : lastViews)
-            {
-                if (view != VK_NULL_HANDLE)
-                    vkDestroyImageView(device, view, nullptr);
-            }
-        },
-        (uint64_t) _vkDevice.load());
+    if (expImageView != nullptr)
+        vkDestroyImageView(_vkDevice, expImageView, nullptr);
 
-    depthImageView = VK_NULL_HANDLE;
-    expImageView = VK_NULL_HANDLE;
-    biasImageView = VK_NULL_HANDLE;
-    colorImageView = VK_NULL_HANDLE;
-    mvImageView = VK_NULL_HANDLE;
-    outputImageView = VK_NULL_HANDLE;
-    fsrReactiveView = VK_NULL_HANDLE;
-    fsrTransparencyView = VK_NULL_HANDLE;
+    if (biasImageView != nullptr)
+        vkDestroyImageView(_vkDevice, biasImageView, nullptr);
 
-    // generate new ones with nvidia resource infos
+    if (colorImageView != nullptr)
+        vkDestroyImageView(_vkDevice, colorImageView, nullptr);
+
+    if (mvImageView != nullptr)
+        vkDestroyImageView(_vkDevice, mvImageView, nullptr);
+
+    if (outputImageView != nullptr)
+        vkDestroyImageView(_vkDevice, outputImageView, nullptr);
+
+    if (fsrReactiveView != nullptr)
+        vkDestroyImageView(_vkDevice, fsrReactiveView, nullptr);
+
+    if (fsrTransparencyView != nullptr)
+        vkDestroyImageView(_vkDevice, fsrTransparencyView, nullptr);
+
+                                                   
     if (dispatchDesc->depth.resource == nullptr || !CreateIVandNVRes(dispatchDesc->depth, &depthImageView, &depthNVRes))
     {
         LOG_ERROR("Depth error!");
@@ -777,19 +766,11 @@ ffxReturnCode_t ffxDispatch_Vk(ffxContext* context, ffxDispatchDescHeader* desc)
     {
         params->Set(NVSDK_NGX_Parameter_ExposureTexture, &expNVRes);
     }
-    else
-    {
-        params->Set(NVSDK_NGX_Parameter_ExposureTexture, (void*) nullptr);
-    }
 
     if (dispatchDesc->reactive.resource != nullptr &&
         CreateIVandNVRes(dispatchDesc->reactive, &biasImageView, &biasNVRes))
     {
         params->Set(NVSDK_NGX_Parameter_DLSS_Input_Bias_Current_Color_Mask, &biasNVRes);
-    }
-    else
-    {
-        params->Set(NVSDK_NGX_Parameter_DLSS_Input_Bias_Current_Color_Mask, (void*) nullptr);
     }
 
     if (dispatchDesc->color.resource == nullptr || !CreateIVandNVRes(dispatchDesc->color, &colorImageView, &colorNVRes))
@@ -829,19 +810,11 @@ ffxReturnCode_t ffxDispatch_Vk(ffxContext* context, ffxDispatchDescHeader* desc)
     {
         params->Set("FSR.transparencyAndComposition", &fsrTransparencyNVRes);
     }
-    else
-    {
-        params->Set("FSR.transparencyAndComposition", (void*) nullptr);
-    }
 
     if (dispatchDesc->reactive.resource != nullptr &&
         CreateIVandNVRes(dispatchDesc->reactive, &fsrReactiveView, &fsrReactiveNVRes))
     {
         params->Set("FSR.reactive", &fsrReactiveNVRes);
-    }
-    else
-    {
-        params->Set("FSR.reactive", (void*) nullptr);
     }
 
     params->Set("FSR.cameraNear", dispatchDesc->cameraNear);
@@ -864,13 +837,4 @@ ffxReturnCode_t ffxDispatch_Vk(ffxContext* context, ffxDispatchDescHeader* desc)
 
     LOG_ERROR("evalResult: {:X}", (UINT) evalResult);
     return FFX_API_RETURN_ERROR_RUNTIME_ERROR;
-}
-
-void FfxApiVkDeviceDestroyed(VkDevice device)
-{
-    VkDevice expected = device;
-    _vkDevice.compare_exchange_strong(expected, nullptr);
-
-    expected = device;
-    _nvngxDevice.compare_exchange_strong(expected, nullptr);
 }

@@ -18,7 +18,7 @@ static NTSTATUS hkD3DKMTQueryAdapterInfo(const D3DKMT_QUERYADAPTERINFO* data)
 {
     auto result = o_D3DKMTQueryAdapterInfo(data);
 
-    // LOG_INFO("Adapter into type: {}", (uint32_t)data->Type);
+                                                               
     if (data->Type == KMTQAITYPE_WDDM_2_7_CAPS && Config::Instance()->SpoofHAGS.value_or_default())
     {
         LOG_INFO("Spoofing HAGS 2.7");
@@ -62,33 +62,33 @@ static NTSTATUS hkD3DKMTQueryAdapterInfo(const D3DKMT_QUERYADAPTERINFO* data)
 
         if (primaryGpu.fsr4ForcedSupport || State::Instance().isRunningOnLinux)
         {
-            // Values as per https://gitlab.freedesktop.org/mesa/mesa/-/blob/main/src/amd/addrlib/src/amdgpu_asic_addr.h
-            // Seem to be asic family and asic revision
+                                                                                                                        
+                                                       
             if (primaryGpu.fsr4Support == FSR4Support::INT8)
             {
-                amd_gpu_info[12] = 145; // gfx11
+                amd_gpu_info[12] = 145;         
                 amd_gpu_info[13] = 1;
 
                 return 1;
             }
             else if (primaryGpu.fsr4Support == FSR4Support::INT8_2)
             {
-                amd_gpu_info[12] = 143; // gfx10
+                amd_gpu_info[12] = 143;         
                 amd_gpu_info[13] = 40;
 
                 return 1;
             }
             else if (primaryGpu.fsr4Support == FSR4Support::INT8Lite)
             {
-                amd_gpu_info[12] = 150; // gfx11.5
+                amd_gpu_info[12] = 150;           
                 amd_gpu_info[13] = 1;
 
                 return 1;
             }
             else if (primaryGpu.fsr4Support == FSR4Support::FP8)
             {
-                // Based on 9070xt
-                amd_gpu_info[12] = 152; // gfx12
+                                  
+                amd_gpu_info[12] = 152;         
                 amd_gpu_info[13] = 81;
 
                 return 1;
@@ -101,7 +101,7 @@ static NTSTATUS hkD3DKMTQueryAdapterInfo(const D3DKMT_QUERYADAPTERINFO* data)
     return result;
 }
 
-// for spoofing HAGS, call early
+                                
 static void hookGdi32()
 {
     LOG_FUNC();

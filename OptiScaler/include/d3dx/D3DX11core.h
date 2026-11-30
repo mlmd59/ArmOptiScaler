@@ -12,7 +12,7 @@
 #ifndef __D3DX11CORE_H__
 #define __D3DX11CORE_H__
 
-// Current name of the DLL shipped in the same SDK as this header.
+                                                                  
 
 #define D3DX11_DLL_W L"d3dx11_43.dll"
 #define D3DX11_DLL_A "d3dx11_43.dll"
@@ -26,17 +26,17 @@
 #ifdef __cplusplus
 extern "C"
 {
-#endif //__cplusplus
+#endif              
 
-    ///////////////////////////////////////////////////////////////////////////
-    // D3DX11_SDK_VERSION:
-    // -----------------
-    // This identifier is passed to D3DX11CheckVersion in order to ensure that an
-    // application was built against the correct header files and lib files.
-    // This number is incremented whenever a header (or other) change would
-    // require applications to be rebuilt. If the version doesn't match,
-    // D3DX11CreateVersion will return FALSE. (The number itself has no meaning.)
-    ///////////////////////////////////////////////////////////////////////////
+                                                                               
+                          
+                        
+                                                                                 
+                                                                            
+                                                                           
+                                                                        
+                                                                                 
+                                                                               
 
 #define D3DX11_SDK_VERSION 43
 
@@ -47,11 +47,11 @@ extern "C"
 
 #ifdef __cplusplus
 }
-#endif //__cplusplus
+#endif              
 
-//////////////////////////////////////////////////////////////////////////////
-// ID3DX11ThreadPump:
-//////////////////////////////////////////////////////////////////////////////
+                                                                              
+                     
+                                                                              
 
 #undef INTERFACE
 #define INTERFACE ID3DX11DataLoader
@@ -73,7 +73,7 @@ DECLARE_INTERFACE(ID3DX11DataProcessor)
     STDMETHOD(Destroy)(THIS) PURE;
 };
 
-// {C93FECFA-6967-478a-ABBC-402D90621FCB}
+                                         
 DEFINE_GUID(IID_ID3DX11ThreadPump, 0xc93fecfa, 0x6967, 0x478a, 0xab, 0xbc, 0x40, 0x2d, 0x90, 0x62, 0x1f, 0xcb);
 
 #undef INTERFACE
@@ -81,12 +81,12 @@ DEFINE_GUID(IID_ID3DX11ThreadPump, 0xc93fecfa, 0x6967, 0x478a, 0xab, 0xbc, 0x40,
 
 DECLARE_INTERFACE_(ID3DX11ThreadPump, IUnknown)
 {
-    // IUnknown
+               
     STDMETHOD(QueryInterface)(THIS_ REFIID iid, LPVOID * ppv) PURE;
     STDMETHOD_(ULONG, AddRef)(THIS) PURE;
     STDMETHOD_(ULONG, Release)(THIS) PURE;
 
-    // ID3DX11ThreadPump
+                        
     STDMETHOD(AddWorkItem)
     (THIS_ ID3DX11DataLoader * pDataLoader, ID3DX11DataProcessor * pDataProcessor, HRESULT * pHResult,
      void** ppDeviceObject) PURE;
@@ -102,7 +102,7 @@ DECLARE_INTERFACE_(ID3DX11ThreadPump, IUnknown)
 #ifdef __cplusplus
 extern "C"
 {
-#endif //__cplusplus
+#endif              
 
     HRESULT WINAPI D3DX11CreateThreadPump(UINT cIoThreads, UINT cProcThreads, ID3DX11ThreadPump** ppThreadPump);
 
@@ -110,9 +110,9 @@ extern "C"
 
 #ifdef __cplusplus
 }
-#endif //__cplusplus
+#endif              
 
-///////////////////////////////////////////////////////////////////////////
+                                                                           
 
 #define _FACD3D 0x876
 #define MAKE_D3DHRESULT(code) MAKE_HRESULT(1, _FACD3D, code)
@@ -121,4 +121,4 @@ extern "C"
 #define D3DERR_INVALIDCALL MAKE_D3DHRESULT(2156)
 #define D3DERR_WASSTILLDRAWING MAKE_D3DHRESULT(540)
 
-#endif //__D3DX11CORE_H__
+#endif                   

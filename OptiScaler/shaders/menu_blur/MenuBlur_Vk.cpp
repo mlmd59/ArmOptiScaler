@@ -79,7 +79,7 @@ void MenuBlur_Vk::DestroyImage(BlurImage& InImage)
 
 void MenuBlur_Vk::ReleaseImages()
 {
-    // ImGui backend can be already shut down, its descriptor pool is reset with it then
+                                                                                        
     if (_imguiTexture != VK_NULL_HANDLE && ImGui::GetCurrentContext() != nullptr &&
         ImGui::GetIO().BackendRendererUserData != nullptr)
     {
@@ -101,7 +101,7 @@ bool MenuBlur_Vk::Prepare(VkFormat InFormat, VkExtent2D InExtent, VkImageUsageFl
     if (!_init)
         return false;
 
-    // Swapchain needs to be created with transfer src usage to make a copy
+                                                                           
     if ((InUsage & VK_IMAGE_USAGE_TRANSFER_SRC_BIT) == 0)
         return false;
 
@@ -110,7 +110,7 @@ bool MenuBlur_Vk::Prepare(VkFormat InFormat, VkExtent2D InExtent, VkImageUsageFl
         if (_extent.width == InExtent.width && _extent.height == InExtent.height && _swapchainFormat == InFormat)
             return true;
 
-        // Images can still be used by previous frames
+                                                      
         vkDeviceWaitIdle(_device);
         ReleaseImages();
     }
@@ -127,7 +127,7 @@ bool MenuBlur_Vk::Prepare(VkFormat InFormat, VkExtent2D InExtent, VkImageUsageFl
         return false;
     }
 
-    // All images stay in GENERAL layout
+                                        
     const VkImageView inputs[PassSetCount] = { _copy.View, _blurA.View, _blurB.View };
     const VkImageView outputs[PassSetCount] = { _blurA.View, _blurB.View, _blurA.View };
 
@@ -199,8 +199,8 @@ bool MenuBlur_Vk::Dispatch(VkCommandBuffer InCmdBuffer, VkImage InSwapchainImage
 
     const VkImageSubresourceRange range { VK_IMAGE_ASPECT_COLOR_BIT, 0, 1, 0, 1 };
 
-    // Swapchain image to transfer src, own images are fully overwritten so their content can be discarded.
-    // Source stages also cover the reads of the previous frame (compute for the copy, fragment for the menu)
+                                                                                                           
+                                                                                                             
     {
         VkImageMemoryBarrier barriers[4] = {};
 
@@ -243,7 +243,7 @@ bool MenuBlur_Vk::Dispatch(VkCommandBuffer InCmdBuffer, VkImage InSwapchainImage
     vkCmdCopyImage(InCmdBuffer, InSwapchainImage, VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL, _copy.Image,
                    VK_IMAGE_LAYOUT_GENERAL, 1, &region);
 
-    // Swapchain image back for the menu render pass, copy to compute read
+                                                                          
     {
         VkImageMemoryBarrier swapchainBarrier {};
         swapchainBarrier.sType = VK_STRUCTURE_TYPE_IMAGE_MEMORY_BARRIER;
@@ -265,7 +265,7 @@ bool MenuBlur_Vk::Dispatch(VkCommandBuffer InCmdBuffer, VkImage InSwapchainImage
                              &copyBarrier, 0, nullptr, 1, &swapchainBarrier);
     }
 
-    // Strength scales the distance between taps, 1.0 is a regular 9 tap gaussian
+                                                                                 
     float spacing = Config::Instance()->MenuBlurStrength.value_or_default();
 
     vkCmdBindPipeline(InCmdBuffer, VK_PIPELINE_BIND_POINT_COMPUTE, _pipeline);

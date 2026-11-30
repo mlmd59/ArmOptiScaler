@@ -2,7 +2,6 @@
 #include "GpuTime_Vk.h"
 
 #include <State.h>
-#include <misc/DeferredRelease.h>
 
 GpuTime_Vk::GpuTime_Vk(VkDevice device, VkPhysicalDevice physicalDevice) : _device(device)
 {
@@ -12,7 +11,7 @@ GpuTime_Vk::GpuTime_Vk(VkDevice device, VkPhysicalDevice physicalDevice) : _devi
         return;
     }
 
-    // Start and End timestamps per buffer
+                                          
     VkQueryPoolCreateInfo queryPoolInfo {};
     queryPoolInfo.sType = VK_STRUCTURE_TYPE_QUERY_POOL_CREATE_INFO;
     queryPoolInfo.queryType = VK_QUERY_TYPE_TIMESTAMP;
@@ -39,11 +38,9 @@ GpuTime_Vk::~GpuTime_Vk()
     if (State::Instance().isShuttingDown)
         return;
 
-    // Game's command buffers can still write its timestamps
     if (_queryPool != VK_NULL_HANDLE)
     {
-        DeferredRelease::Enqueue([device = _device, pool = _queryPool]() { vkDestroyQueryPool(device, pool, nullptr); },
-                                 (uint64_t) _device);
+        vkDestroyQueryPool(_device, _queryPool, nullptr);
         _queryPool = VK_NULL_HANDLE;
     }
 }
@@ -76,7 +73,7 @@ std::optional<double> GpuTime_Vk::ReadGpuTime()
     if (!_init || _queryPool == VK_NULL_HANDLE)
         return elapsedTimeMs;
 
-    // Try to read the oldest frame's timestamps
+                                                
     uint32_t previousFrameIndex = (_currentFrameIndex + 1) % QUERY_BUFFER_COUNT;
 
     if (!_trigger[previousFrameIndex])
@@ -86,7 +83,7 @@ std::optional<double> GpuTime_Vk::ReadGpuTime()
     auto result = vkGetQueryPoolResults(_device, _queryPool, previousFrameIndex * 2, 2, sizeof(timestamps), timestamps,
                                         sizeof(uint64_t), VK_QUERY_RESULT_64_BIT);
 
-    // Results not available yet, the slot will get overwritten by the next Start anyway
+                                                                                        
     if (result != VK_SUCCESS)
         return elapsedTimeMs;
 
@@ -100,8 +97,8 @@ std::optional<double> GpuTime_Vk::ReadGpuTime()
     return elapsedTimeMs;
 }
 
-// Interop timestamps are issued on two Vulkan command buffers, separated by D3D12 work.
-// Only the copy-back timeline signal proves that BOTH timestamps belong to a finished submit.
+                                                                                        
+                                                                                              
 bool GpuTime_Vk::ResolveInteropCounterLocked()
 {
     if (!_counterProcChecked)
@@ -127,8 +124,6 @@ void GpuTime_Vk::PollInteropLocked()
     if (!_init || _queryPool == VK_NULL_HANDLE || !ResolveInteropCounterLocked())
         return;
 
-    uint64_t completedSerial = 0;
-
     for (int index = 0; index < QUERY_BUFFER_COUNT; ++index)
     {
         auto& slot = _interopSlots[index];
@@ -140,21 +135,15 @@ void GpuTime_Vk::PollInteropLocked()
         if (counterResult != VK_SUCCESS || completedValue < slot.value)
             continue;
 
-        // The submit's signal follows the copy-back CB's end timestamp. No WAIT_BIT: the CPU never stalls.
-        // WITH_AVAILABILITY also guards against invalid/old query contents if a driver has unexpected latency.
-        uint64_t timestamps[4] {}; // start, startAvailable, end, endAvailable
+                                                                                                           
+                                                                                                               
+        uint64_t timestamps[4] {};                                            
         const VkResult queryResult =
             vkGetQueryPoolResults(_device, _queryPool, index * 2, 2, sizeof(timestamps), timestamps,
                                   2 * sizeof(uint64_t), VK_QUERY_RESULT_64_BIT | VK_QUERY_RESULT_WITH_AVAILABILITY_BIT);
 
-        // A later copy-back completed without this sample, its copy-back wasn't submitted (aborted upscale)
-        if (completedValue > slot.value &&
-            (queryResult == VK_NOT_READY || (queryResult == VK_SUCCESS && (timestamps[1] == 0 || timestamps[3] == 0))))
-        {
-            completedSerial = (std::max) (completedSerial, slot.serial);
-            slot = {};
+        if (queryResult == VK_NOT_READY)
             continue;
-        }
 
         if (queryResult != VK_SUCCESS)
         {
@@ -170,22 +159,14 @@ void GpuTime_Vk::PollInteropLocked()
             const double milliseconds = (timestamps[2] - timestamps[0]) * _timestampPeriod / 1e6;
             if (milliseconds > 0.0 && milliseconds < 5000.0 && slot.serial > _lastReadyInteropSerial)
             {
-                // Keep only the newest valid sample: Nukem may generate several presents per Evaluate.
+                                                                                                       
                 _readyInteropTime = milliseconds;
                 _lastReadyInteropSerial = slot.serial;
             }
         }
 
-        // Safe to reset only after both a completed timeline value AND available timestamp results.
-        completedSerial = (std::max) (completedSerial, slot.serial);
+                                                                                                    
         slot = {};
-    }
-
-    // Command buffers of older quarantined samples were recorded before a completed one
-    for (auto& slot : _interopSlots)
-    {
-        if (slot.state == InteropSlotState::Quarantined && slot.serial < completedSerial)
-            slot = {};
     }
 }
 
@@ -256,7 +237,7 @@ void GpuTime_Vk::SubmitInterop(VkSemaphore copyBackSemaphore, uint64_t copyBackV
     }
     else
     {
-        // The original CB may still be submitted; never reuse a query whose start was recorded there.
+                                                                                                      
         slot.state = InteropSlotState::Quarantined;
     }
 
@@ -269,9 +250,9 @@ void GpuTime_Vk::AbortInterop()
     if (_recordingInteropSlot < 0)
         return;
 
-    // There is no safe GPU completion marker for an aborted interop submit. A start timestamp
-    // was already recorded in the application's CB, which may still be submitted later.
-    // Quarantine instead of risking an in-flight vkCmdResetQueryPool on the same query slot.
+                                                                                              
+                                                                                        
+                                                                                             
     _interopSlots[_recordingInteropSlot].state = InteropSlotState::Quarantined;
     _recordingInteropSlot = -1;
 }

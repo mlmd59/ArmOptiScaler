@@ -16,7 +16,7 @@
 #include "../../external/FidelityFX-SDK/sdk/tools/ffx_shader_compiler/libs/SPIRV-Reflect/include/spirv/unified1/spirv.h"
 #undef SPV_ENABLE_UTILITY_CODE
 
-// What the providers receive in IsSupported, same as ffxCreateBackendVKDesc without the header
+                                                                                               
 struct ProviderBackendVk
 {
     VkDevice device;
@@ -24,9 +24,9 @@ struct ProviderBackendVk
     PFN_vkGetDeviceProcAddr gdpa;
 };
 
-// Shader modules created by the driver provider get rewritten before reaching the driver:
-// AMD's FSR 4 shaders read/write images declared with a 16 bit float sampled type, which only AMD's own
-// driver accepts, so they get rewritten to 32 bit float images.
+                                                                                          
+                                                                                                        
+                                                                
 namespace
 {
 struct DriverDeviceFunctions
@@ -297,9 +297,9 @@ ffxReturnCode_t CreateDriverFgContext(ffxContext* context, ffxCreateContextDescH
 {
     return CreateWithDriverShaders(driverCreateFgContext, context, desc, allocator);
 }
-} // namespace
+}             
 
-// amdvkffx64 only gives out providers when it sees a signed FFX SDK dll loaded in the process.
+                                                                                               
 static FSR4DriverDll amdvkffx64 { L"amdvkffx64.dll",
                                   { L"amd_fidelityfx_loader_vk.dll", L"amd_fidelityfx_upscaler_vk.dll",
                                     L"amd_fidelityfx_framegeneration_vk.dll" } };
@@ -311,7 +311,7 @@ static std::optional<DriverProvider> GetProvider(uint64_t descType)
 
     FSR4PipelineLayouts::Hook(amdvkffx64.Module());
 
-    // Frame generation and its swapchain are only given out when enabled through the options
+                                                                                             
     ProviderOption swapchain { .effect = ProviderEffect::FrameGenerationSwapchain };
     ProviderOption frameGeneration { .effect = ProviderEffect::FrameGeneration, .next = &swapchain };
     ProviderOption upscale { .effect = ProviderEffect::Upscale, .next = &frameGeneration };
@@ -392,8 +392,8 @@ bool FSR4DriverProviderVk::InitFg()
 
     initTried = true;
 
-    // Real FP8 support comes from the D3D12 checks, the game's Vulkan device can be created before anything ran them
-    // or even loaded d3d12.dll, which the checks need
+                                                                                                                     
+                                                      
     if (IdentifyGpu::getPrimaryGpu().vendorId == VendorId::AMD)
     {
         D3d12Proxy::Init();
@@ -416,7 +416,7 @@ bool FSR4DriverProviderVk::InitFg()
 
     _fg = std::move(*fg);
 
-    // FG shaders are FP8 too, they get the same rewrites as the upscaler ones
+                                                                              
     FillModule(_fgModule, _fg);
     driverCreateFgContext = _fg.functions.createContext;
     _fgModule.CreateContext = &CreateDriverFgContext;
@@ -433,7 +433,7 @@ bool FSR4DriverProviderVk::IsFgSupported(VkDevice device, VkPhysicalDevice physi
 
 void FSR4DriverProviderVk::AddFgToVersionList(std::vector<uint64_t>& ids, std::vector<const char*>& names)
 {
-    // FFX SDK modules can get the driver FG on their own
+                                                         
     if (!InitFg() || std::ranges::find(ids, FgVersionId()) != ids.end())
         return;
 

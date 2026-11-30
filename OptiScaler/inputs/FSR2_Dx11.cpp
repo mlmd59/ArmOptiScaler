@@ -1,12 +1,10 @@
 #include "pch.h"
 #include "FSR2_Dx11.h"
-#include "NVNGX_DLSS.h"
 
 #include "Util.h"
 #include "Config.h"
 #include "resource.h"
 #include "NVNGX_Parameter.h"
-#include <proxies/Nvngx_Proxy.h>
 
 #include <proxies/KernelBase_Proxy.h>
 
@@ -28,7 +26,7 @@ typedef FfxErrorCode (*PFN_ffxFsr2GetRenderResolutionFromQualityMode)(uint32_t* 
                                                                       uint32_t displayWidth, uint32_t displayHeight,
                                                                       FfxFsr2QualityMode qualityMode);
 
-// Extras
+         
 typedef int32_t (*PFN_ffxFsr2GetJitterPhaseCount)(int32_t renderWidth, int32_t displayWidth);
 typedef FfxErrorCode (*PFN_ffxFsr2ContextGenerateReactiveMask)(FfxFsr2Context* context,
                                                                const FfxFsr2GenerateReactiveDescription* params);
@@ -44,9 +42,7 @@ static std::unordered_map<FfxFsr2Context*, FfxFsr2ContextDescription> _initParam
 static std::unordered_map<FfxFsr2Context*, NVSDK_NGX_Parameter*> _nvParams;
 static std::unordered_map<FfxFsr2Context*, NVSDK_NGX_Handle*> _contexts;
 static ID3D11Device* _d3d11Device = nullptr;
-// Device this input initialised NGX with, cleared on destroy as a new device can get its address
-static std::atomic<ID3D11Device*> _nvngxDevice { nullptr };
-static bool _nvngxInited = false;
+static bool _nvnxgInited = false;
 static bool _skipCreate = false;
 static bool _skipDispatch = false;
 static bool _skipDestroy = false;
@@ -92,7 +88,7 @@ static bool CreateDLSSContext(FfxFsr2Context* handle, const FfxFsr2DispatchDescr
 
     auto ratio = (float) initParams->displaySize.width / (float) pExecParams->renderSize.width;
 
-    if (ratio > 2.0)
+    if (ratio <= 3.0 && ratio > 2.0)
         params->Set(NVSDK_NGX_Parameter_PerfQualityValue, NVSDK_NGX_PerfQuality_Value_UltraPerformance);
     else if (ratio <= 2.0 && ratio > 1.7)
         params->Set(NVSDK_NGX_Parameter_PerfQualityValue, NVSDK_NGX_PerfQuality_Value_MaxPerf);
@@ -131,7 +127,7 @@ static std::optional<float> GetQualityOverrideRatioFfx(const FfxFsr2QualityMode 
     }
 
     if (!Config::Instance()->QualityRatioOverrideEnabled.value_or_default())
-        return output; // override not enabled
+        return output;                        
 
     switch (input)
     {
@@ -167,7 +163,7 @@ static std::optional<float> GetQualityOverrideRatioFfx(const FfxFsr2QualityMode 
     return output;
 }
 
-// FSR2 Upscaler
+                
 static FfxErrorCode ffxFsr2ContextCreate_Dx11(FfxFsr2Context* context, FfxFsr2ContextDescription* contextDescription)
 {
     LOG_DEBUG("");
@@ -193,24 +189,26 @@ static FfxErrorCode ffxFsr2ContextCreate_Dx11(FfxFsr2Context* context, FfxFsr2Co
         }
     }
 
-    // Cached device was destroyed
-    if (_d3d11Device != nullptr && !state.IsD3D11Device(_d3d11Device))
-        _d3d11Device = nullptr;
-
-    // check for d3d11 device
-    // to prevent crashes when game is using custom interface and
+                             
+                                                                 
     if (_d3d11Device == nullptr)
     {
         auto bDevice = (ID3D11Device*) contextDescription->device;
 
-        if (state.IsD3D11Device(bDevice))
-            _d3d11Device = bDevice;
+        for (size_t i = 0; i < state.d3d11Devices.size(); i++)
+        {
+            if (state.d3d11Devices[i] == bDevice)
+            {
+                _d3d11Device = bDevice;
+                break;
+            }
+        }
     }
 
-    // if still no device use latest created one
-    // Might fixed TLOU but FMF2 still crashes
-    if (_d3d11Device == nullptr)
-        _d3d11Device = state.LastD3D11Device();
+                                                
+                                              
+    if (_d3d11Device == nullptr && state.d3d11Devices.size() > 0)
+        _d3d11Device = state.d3d11Devices[state.d3d11Devices.size() - 1];
 
     if (_d3d11Device == nullptr)
     {
@@ -218,21 +216,19 @@ static FfxErrorCode ffxFsr2ContextCreate_Dx11(FfxFsr2Context* context, FfxFsr2Co
         return ccResult;
     }
 
-    // Re-initialise NGX when the device this input initialised it with was replaced
-    if (!state.nvngxDx11Inited || (_nvngxInited && _nvngxDevice != _d3d11Device))
+    if (!state.nvngxDx11Inited)
     {
         NVSDK_NGX_FeatureCommonInfo fcInfo {};
         auto exePath = Util::ExePath().remove_filename();
 
-        auto nvResult =
-            NVNGXDx11InputInit(OPTI_GUID, state.NVNGX_Engine, OPTI_VERSION, exePath.c_str(), _d3d11Device, &fcInfo,
-                               state.NVNGX_Version == 0 ? NVSDK_NGX_Version_API : state.NVNGX_Version);
+        auto nvResult = NVSDK_NGX_D3D11_Init_with_ProjectID(
+            OPTI_GUID, state.NVNGX_Engine, OPTI_VERSION, exePath.c_str(), _d3d11Device, &fcInfo,
+            state.NVNGX_Version == 0 ? NVSDK_NGX_Version_API : state.NVNGX_Version);
 
         if (nvResult != NVSDK_NGX_Result_Success)
             return FFX_ERROR_BACKEND_API_ERROR;
 
-        _nvngxDevice = _d3d11Device;
-        _nvngxInited = true;
+        _nvnxgInited = true;
     }
 
     NVSDK_NGX_Parameter* params = nullptr;
@@ -253,14 +249,14 @@ static FfxErrorCode ffxFsr2ContextCreate_Dx11(FfxFsr2Context* context, FfxFsr2Co
     return FFX_OK;
 }
 
-// FSR2.1
+         
 static FfxErrorCode ffxFsr2ContextDispatch_Dx11(FfxFsr2Context* context,
                                                 const FfxFsr2DispatchDescription* dispatchDescription)
 {
     LOG_DEBUG("");
 
-    // Skip OptiScaler stuff
-    if (!Config::Instance()->UseFsr2Inputs.value_or_default() || !_nvParams.contains(context))
+                            
+    if (!Config::Instance()->UseFsr2Inputs.value_or_default())
     {
         _skipDispatch = true;
         LOG_DEBUG("UseFsr2Inputs not enabled, skipping");
@@ -272,9 +268,9 @@ static FfxErrorCode ffxFsr2ContextDispatch_Dx11(FfxFsr2Context* context,
     if (dispatchDescription == nullptr || context == nullptr || dispatchDescription->commandList == nullptr)
         return FFX_ERROR_INVALID_ARGUMENT;
 
-    // If not in contexts list create and add context
-    if (!_contexts.contains(context) &&
-        (!_initParams.contains(context) || !CreateDLSSContext(context, dispatchDescription)))
+                                                     
+    if (!_contexts.contains(context) && _initParams.contains(context) &&
+        !CreateDLSSContext(context, dispatchDescription))
         return FFX_ERROR_INVALID_ARGUMENT;
 
     NVSDK_NGX_Parameter* params = _nvParams[context];
@@ -331,11 +327,7 @@ static FfxErrorCode ffxFsr2ContextDestroy_Dx11(FfxFsr2Context* context)
         NVSDK_NGX_D3D11_ReleaseFeature(_contexts[context]);
 
     _contexts.erase(context);
-    if (auto it = _nvParams.find(context); it != _nvParams.end())
-    {
-        TryDestroyNGXParameters(it->second, NVNGXProxy::D3D11_DestroyParameters());
-        _nvParams.erase(it);
-    }
+    _nvParams.erase(context);
     _initParams.erase(context);
 
     _skipDestroy = true;
@@ -358,7 +350,7 @@ static int32_t ffxFsr2GetJitterPhaseCount_Dx11(int32_t renderWidth, int32_t disp
     }
 
     float ratio = (float) displayWidth / (float) renderWidth;
-    auto result = static_cast<int32_t>(ceil(ratio * ratio * 8.0f)); // ceil(8*n^2)
+    auto result = static_cast<int32_t>(ceil(ratio * ratio * 8.0f));               
     LOG_DEBUG("Render resolution: {}, Display resolution: {}, Ratio: {}, Jitter phase count: {}", renderWidth,
               displayWidth, ratio, result);
 
@@ -398,12 +390,6 @@ static FfxErrorCode ffxFsr2GetRenderResolutionFromQualityMode_Dx11(uint32_t* ren
     return FFX_ERROR_INVALID_ARGUMENT;
 }
 
-void FSR2Dx11DeviceDestroyed(IUnknown* device)
-{
-    ID3D11Device* expected = (ID3D11Device*) device;
-    _nvngxDevice.compare_exchange_strong(expected, nullptr);
-}
-
 void HookFSR2Dx11ExeInputs()
 {
     LOG_INFO("Trying to hook FSR2 Dx11 methods");
@@ -411,7 +397,7 @@ void HookFSR2Dx11ExeInputs()
     DetourTransactionBegin();
     DetourUpdateThread(GetCurrentThread());
 
-    // ffxFsr2ContextCreate
+                           
     if (o_ffxFsr2ContextCreate_Dx11 == nullptr)
     {
         o_ffxFsr2ContextCreate_Dx11 =
@@ -423,7 +409,7 @@ void HookFSR2Dx11ExeInputs()
         LOG_DEBUG("ffxFsr2ContextCreate_Dx11: {:X}", (size_t) o_ffxFsr2ContextCreate_Dx11);
     }
 
-    // ffxFsr2ContextDispatch 2.X
+                                 
     if (o_ffxFsr2ContextDispatch_Dx11 == nullptr)
     {
         o_ffxFsr2ContextDispatch_Dx11 =
@@ -435,7 +421,7 @@ void HookFSR2Dx11ExeInputs()
         LOG_DEBUG("ffxFsr2ContextDispatch_Dx11: {:X}", (size_t) o_ffxFsr2ContextDispatch_Dx11);
     }
 
-    // ffxFsr2ContextDestroy
+                            
     if (o_ffxFsr2ContextDestroy_Dx11 == nullptr)
     {
         o_ffxFsr2ContextDestroy_Dx11 =
@@ -447,7 +433,7 @@ void HookFSR2Dx11ExeInputs()
         LOG_DEBUG("ffxFsr2ContextDestroy_Dx11: {:X}", (size_t) o_ffxFsr2ContextDestroy_Dx11);
     }
 
-    // ffxFsr2GetUpscaleRatioFromQualityMode
+                                            
     if (o_ffxFsr2GetUpscaleRatioFromQualityMode_Dx11 == nullptr)
     {
         o_ffxFsr2GetUpscaleRatioFromQualityMode_Dx11 =
@@ -462,7 +448,7 @@ void HookFSR2Dx11ExeInputs()
                   (size_t) o_ffxFsr2GetUpscaleRatioFromQualityMode_Dx11);
     }
 
-    // ffxFsr2GetRenderResolutionFromQualityMode
+                                                
     if (o_ffxFsr2GetRenderResolutionFromQualityMode_Dx11 == nullptr)
     {
         o_ffxFsr2GetRenderResolutionFromQualityMode_Dx11 =
@@ -477,7 +463,7 @@ void HookFSR2Dx11ExeInputs()
                   (size_t) o_ffxFsr2GetRenderResolutionFromQualityMode_Dx11);
     }
 
-    // ffxFsr2GetJitterPhaseCount
+                                 
     if (o_ffxFsr2GetJitterPhaseCount_Dx11 == nullptr)
     {
         o_ffxFsr2GetJitterPhaseCount_Dx11 = (PFN_ffxFsr2GetJitterPhaseCount) KernelBaseProxy::GetProcAddress_()(
@@ -502,7 +488,6 @@ void HookFSR2Dx11ExeInputs()
     }
     else
     {
-        if (o_ffxFsr2ContextCreate_Dx11 != nullptr)
-            State::Instance().fsrHooks = true;
+        State::Instance().fsrHooks = o_ffxFsr2ContextCreate_Dx11 != nullptr;
     }
 }

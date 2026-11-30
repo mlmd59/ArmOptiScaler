@@ -111,162 +111,162 @@ FT_BEGIN_HEADER
     FT_UShort  language_id;
     FT_UShort  name_id;
 
-    FT_Byte*   string;      /* this string is *not* null-terminated! */
-    FT_UInt    string_len;  /* in bytes                              */
+    FT_Byte*   string;                                                 
+    FT_UInt    string_len;                                             
 
   } FT_SfntName;
 
 
-  /**************************************************************************
-   *
-   * @function:
-   *   FT_Get_Sfnt_Name_Count
-   *
-   * @description:
-   *   Retrieve the number of name strings in the SFNT 'name' table.
-   *
-   * @input:
-   *   face ::
-   *     A handle to the source face.
-   *
-   * @return:
-   *   The number of strings in the 'name' table.
-   *
-   * @note:
-   *   This function always returns an error if the config macro
-   *   `TT_CONFIG_OPTION_SFNT_NAMES` is not defined in `ftoption.h`.
-   */
+                                                                             
+    
+               
+                             
+    
+                  
+                                                                    
+    
+            
+              
+                                     
+    
+             
+                                                 
+    
+           
+                                                                
+                                                                    
+     
   FT_EXPORT( FT_UInt )
   FT_Get_Sfnt_Name_Count( FT_Face  face );
 
 
-  /**************************************************************************
-   *
-   * @function:
-   *   FT_Get_Sfnt_Name
-   *
-   * @description:
-   *   Retrieve a string of the SFNT 'name' table for a given index.
-   *
-   * @input:
-   *   face ::
-   *     A handle to the source face.
-   *
-   *   idx ::
-   *     The index of the 'name' string.
-   *
-   * @output:
-   *   aname ::
-   *     The indexed @FT_SfntName structure.
-   *
-   * @return:
-   *   FreeType error code.  0~means success.
-   *
-   * @note:
-   *   The `string` array returned in the `aname` structure is not
-   *   null-terminated.  Note that you don't have to deallocate `string` by
-   *   yourself; FreeType takes care of it if you call @FT_Done_Face.
-   *
-   *   Use @FT_Get_Sfnt_Name_Count to get the total number of available
-   *   'name' table entries, then do a loop until you get the right platform,
-   *   encoding, and name ID.
-   *
-   *   'name' table format~1 entries can use language tags also, see
-   *   @FT_Get_Sfnt_LangTag.
-   *
-   *   This function always returns an error if the config macro
-   *   `TT_CONFIG_OPTION_SFNT_NAMES` is not defined in `ftoption.h`.
-   */
+                                                                             
+    
+               
+                       
+    
+                  
+                                                                    
+    
+            
+              
+                                     
+    
+             
+                                        
+    
+             
+               
+                                            
+    
+             
+                                             
+    
+           
+                                                                  
+                                                                           
+                                                                     
+    
+                                                                       
+                                                                             
+                             
+    
+                                                                    
+                            
+    
+                                                                
+                                                                    
+     
   FT_EXPORT( FT_Error )
   FT_Get_Sfnt_Name( FT_Face       face,
                     FT_UInt       idx,
                     FT_SfntName  *aname );
 
 
-  /**************************************************************************
-   *
-   * @struct:
-   *   FT_SfntLangTag
-   *
-   * @description:
-   *   A structure to model a language tag entry from an SFNT 'name' table.
-   *
-   * @fields:
-   *   string ::
-   *     The language tag string, encoded in UTF-16BE (without trailing
-   *     `NULL` bytes).
-   *
-   *   string_len ::
-   *     The length of `string` in **bytes**.
-   *
-   * @note:
-   *   Please refer to the TrueType or OpenType specification for more
-   *   details.
-   *
-   * @since:
-   *   2.8
-   */
+                                                                             
+    
+             
+                     
+    
+                  
+                                                                           
+    
+             
+                
+                                                                       
+                       
+    
+                    
+                                             
+    
+           
+                                                                      
+               
+    
+            
+          
+     
   typedef struct  FT_SfntLangTag_
   {
-    FT_Byte*  string;      /* this string is *not* null-terminated! */
-    FT_UInt   string_len;  /* in bytes                              */
+    FT_Byte*  string;                                                 
+    FT_UInt   string_len;                                             
 
   } FT_SfntLangTag;
 
 
-  /**************************************************************************
-   *
-   * @function:
-   *   FT_Get_Sfnt_LangTag
-   *
-   * @description:
-   *   Retrieve the language tag associated with a language ID of an SFNT
-   *   'name' table entry.
-   *
-   * @input:
-   *   face ::
-   *     A handle to the source face.
-   *
-   *   langID ::
-   *     The language ID, as returned by @FT_Get_Sfnt_Name.  This is always a
-   *     value larger than 0x8000.
-   *
-   * @output:
-   *   alangTag ::
-   *     The language tag associated with the 'name' table entry's language
-   *     ID.
-   *
-   * @return:
-   *   FreeType error code.  0~means success.
-   *
-   * @note:
-   *   The `string` array returned in the `alangTag` structure is not
-   *   null-terminated.  Note that you don't have to deallocate `string` by
-   *   yourself; FreeType takes care of it if you call @FT_Done_Face.
-   *
-   *   Only 'name' table format~1 supports language tags.  For format~0
-   *   tables, this function always returns FT_Err_Invalid_Table.  For
-   *   invalid format~1 language ID values, FT_Err_Invalid_Argument is
-   *   returned.
-   *
-   *   This function always returns an error if the config macro
-   *   `TT_CONFIG_OPTION_SFNT_NAMES` is not defined in `ftoption.h`.
-   *
-   * @since:
-   *   2.8
-   */
+                                                                             
+    
+               
+                          
+    
+                  
+                                                                         
+                          
+    
+            
+              
+                                     
+    
+                
+                                                                             
+                                  
+    
+             
+                  
+                                                                           
+            
+    
+             
+                                             
+    
+           
+                                                                     
+                                                                           
+                                                                     
+    
+                                                                       
+                                                                      
+                                                                      
+                
+    
+                                                                
+                                                                    
+    
+            
+          
+     
   FT_EXPORT( FT_Error )
   FT_Get_Sfnt_LangTag( FT_Face          face,
                        FT_UInt          langID,
                        FT_SfntLangTag  *alangTag );
 
 
-  /* */
+       
 
 
 FT_END_HEADER
 
-#endif /* FTSNAMES_H_ */
+#endif                  
 
 
-/* END */
+         

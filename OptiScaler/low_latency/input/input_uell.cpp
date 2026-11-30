@@ -5,19 +5,12 @@
 
 using namespace DirectX;
 
-// No output yet or the game uses another input, nothing went wrong
-static bool IsError(InputResult result)
-{
-    return result != InputResult::Ok && result != InputResult::UsingDifferentInput &&
-           result != InputResult::NoReadyOutput && result != InputResult::NotEnoughReports;
-}
-
 void InputUeLowLatency::init()
 {
     if (inited)
         return;
 
-    // The swapchain's device, D3D11 games can have a D3D12 device too
+                                                                      
     if (State::Instance().swapchainApi == DX11)
         device = State::Instance().currentD3D11Device;
     else
@@ -29,7 +22,7 @@ void InputUeLowLatency::init()
     {
         LOG_DEBUG("Inited UeLowLatency");
 
-        // TODO: not fully filled out
+                                     
         SleepMode sleepMode {};
         sleepMode.low_latency_enabled = true;
         sleepMode.minimum_interval_us = 0;
@@ -48,14 +41,15 @@ void InputUeLowLatency::tickStart(int64_t frameId, float DeltaSeconds, bool bIdl
     if (!inited)
         InputUeLowLatency::init();
 
-    // Most backends use 32bit frameId so it is what it is
+                                                          
     auto result = InputCommon::sleep(inputContext, device, (uint32_t) frameId);
+
+    if (result == InputResult::UsingDifferentInput)
+        return;
 
     if (result != InputResult::Ok)
     {
-        if (IsError(result))
-            LOG_ERROR("sleep result: {}", magic_enum::enum_name(result));
-
+        LOG_ERROR("sleep result: {}", magic_enum::enum_name(result));
         return;
     }
 
@@ -65,8 +59,11 @@ void InputUeLowLatency::tickStart(int64_t frameId, float DeltaSeconds, bool bIdl
 
     result = InputCommon::set_marker(inputContext, device, markerParams);
 
-    if (IsError(result))
+    if (result != InputResult::Ok)
+    {
         LOG_ERROR("set_marker result: {}", magic_enum::enum_name(result));
+        return;
+    }
 }
 
 void InputUeLowLatency::tickEnd(int64_t frameId, float DeltaSeconds, bool bIdleMode)
@@ -77,8 +74,11 @@ void InputUeLowLatency::tickEnd(int64_t frameId, float DeltaSeconds, bool bIdleM
 
     auto result = InputCommon::set_marker(inputContext, device, markerParams);
 
-    if (IsError(result))
+    if (result != InputResult::Ok)
+    {
         LOG_ERROR("set_marker result: {}", magic_enum::enum_name(result));
+        return;
+    }
 }
 
 static void GetCameraBasis(const float cameraRotation[3], float cameraUp[3], float cameraRight[3],
@@ -108,9 +108,9 @@ static void GetCameraBasis(const float cameraRotation[3], float cameraUp[3], flo
 
 void InputUeLowLatency::cameraUpdate(int64_t frameId, float cameraPosition[3], float cameraRotation[3], float fovAngle)
 {
-    // Technically FSRFG input might have the camera data but not guaranteed
-    // if (State::Instance().activeFgInput == FGInput::DLSSG)
-    //    return;
+                                                                            
+                                                             
+                 
 
     if (auto fg = State::Instance().currentFG)
     {
@@ -129,7 +129,7 @@ void InputUeLowLatency::cameraUpdate(int64_t frameId, float cameraPosition[3], f
         fg->GetInterpolationRect(width, height, index);
         float aspectRatio = (float) width / (float) height;
 
-        // TODO: camera near and far are placeholders
+                                                     
         fg->SetCameraValues(0.01f, 10000.f, DirectX::XMConvertToRadians(fovAngle), aspectRatio, 0.0f, index);
     }
 }

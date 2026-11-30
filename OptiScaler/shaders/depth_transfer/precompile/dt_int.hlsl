@@ -15,6 +15,6 @@ void CSMain(uint3 tid : SV_DispatchThreadID)
 
     uint v = SrcU32.Load(int3(p, 0));
 
-    // Your mapping; keep it explicit
+                                     
     OutTex[p] = float(v) * (1.0f / 16777215.0f);
 }

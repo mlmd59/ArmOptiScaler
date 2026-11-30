@@ -19,8 +19,8 @@ Texture2D<float> Depth : register(t1);
 
 RWTexture2D<float2> Output : register(u0);
 
-// Velocity in UV units as current - previous, alpha 0 where the game wrote no velocity.
-// Output in pixels as previous - current, the camera's motion fills the pixels without velocity.
+                                                                                        
+                                                                                                 
 [numthreads(16, 16, 1)]
 void CSMain(uint3 dispatchThreadID : SV_DispatchThreadID)
 {

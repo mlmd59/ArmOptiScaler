@@ -1,8 +1,8 @@
-name: Build ASR + GSR + NSS
+name: Build ASR + GSR + NSS (+ NFRU)
 
 on:
   push:
-    branches: [ "asr-gsr", "master" ]
+    branches: [ "asr-gsr", "nfru", "master" ]
   workflow_dispatch:
 
 jobs:
@@ -22,12 +22,25 @@ jobs:
       run: |
         Invoke-WebRequest -Uri "https://huggingface.co/Arm/neural-frame-rate-upscaling/resolve/main/Arm_AI_Model_Community_License_v1_0_PRE-1154.pdf" -OutFile "external\arm_nss\Arm_AI_Model_Community_License_v1_0_PRE-1154.pdf"
 
+    - name: Build NFRU provider (ngsdk_dx12_windows_x64.dll)
+      if: hashFiles('external/arm_ngsdk/harness/nfru_dx12/build_ngsdk_dx12.bat') != ''
+      shell: cmd
+      run: call external\arm_ngsdk\harness\nfru_dx12\build_ngsdk_dx12.bat
+
     - name: Build
       run: msbuild /m /p:Configuration=Release . /verbosity:minimal
 
-    - name: Upload OptiScaler (ASR + GSR + NSS)
+    - name: Add NFRU provider to the package
+      if: hashFiles('external/arm_ngsdk/harness/nfru_dx12/build_ngsdk_dx12.bat') != ''
+      shell: pwsh
+      run: |
+        Copy-Item "external\arm_ngsdk\harness\nfru_dx12\build\ngsdk_dx12_windows_x64.dll" "x64\Release\a\OptiScaler\" -Force
+        Copy-Item "external\arm_ngsdk\LICENSES\MIT.txt" "x64\Release\a\Licenses\ArmNeuralGraphicsSDK_LICENSE.txt" -Force
+        Copy-Item "external\arm_ngsdk\BinariesDisclaimer.txt" "x64\Release\a\Licenses\ArmNeuralGraphicsSDK_BinariesDisclaimer.txt" -Force
+
+    - name: Upload OptiScaler
       uses: actions/upload-artifact@v7.0.0
       with:
-        name: OptiScaler-ASR-GSR-NSS
+        name: OptiScaler-${{ github.ref_name }}
         path: ${{ github.workspace }}\x64\Release\a\
         if-no-files-found: error

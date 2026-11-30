@@ -18,12 +18,12 @@ class XeSSFeature_Vk : public virtual IFeature_Vk
     uint32_t _xessInitFlags = 0;
     int dumpCount = 0;
 
-    // From IFeature_Vk
+                       
     bool InitInternal(VkCommandBuffer InCmdList, NVSDK_NGX_Parameter* InParameters) override;
     bool EvaluateInternal(VkCommandBuffer InCmdBuffer, NVSDK_NGX_Parameter* InParameters) override;
 
   public:
-    // version is above 1.3 if we can use vulkan
+                                                
     feature_version Version() final
     {
         return feature_version { XeSSProxy::Version().major, XeSSProxy::Version().minor, XeSSProxy::Version().patch };

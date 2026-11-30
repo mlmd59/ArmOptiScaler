@@ -21,9 +21,9 @@ void SetKeyUpStateOnly(int vk, DWORD messageTime)
     key.Down = false;
     key.LastMessageTime = messageTime;
 
-    // Do not clear key.BlockedDown here.
-    // Polling/raw input are internal state producers. The game-facing
-    // WM_KEYUP path must be the one that consumes BlockedDown.
+                                         
+                                                                      
+                                                               
     SyncAggregateModifierStateLocked();
 }
 
@@ -40,9 +40,9 @@ void SetMouseUpStateOnly(int button, DWORD messageTime)
     mouseButton.Down = false;
     mouseButton.LastMessageTime = messageTime;
 
-    // Do not clear mouseButton.BlockedDown here.
-    // Polling/raw input are internal state producers. The game-facing
-    // WM_*BUTTONUP path must be the one that consumes BlockedDown.
+                                                 
+                                                                      
+                                                                   
 }
 
 void ResetButtonBlockedStateLocked()
@@ -86,12 +86,12 @@ void SetMouseUpFromRawState(int button, DWORD messageTime)
     mouseButton.Down = false;
     mouseButton.LastMessageTime = messageTime;
 
-    // Important:
-    // Do not clear mouseButton.BlockedDown here.
-    //
-    // Raw input and legacy WM mouse messages can arrive for the same physical
-    // button release. If raw input clears BlockedDown first, WM_LBUTTONUP sees
-    // wasBlockedDown == false and leaks to the game.
+                 
+                                                 
+      
+                                                                              
+                                                                               
+                                                     
 }
 
 void SyncAggregateModifierButtonStateLocked(int aggregateVk, int leftVk, int rightVk)
@@ -219,8 +219,8 @@ void SetKeyDown(int vk, DWORD messageTime, bool blocked)
         key.Pressed = true;
         _state.LastPressedKey = vk;
 
-        // Only the real down transition can be a blocked press. Auto-repeat while the menu opens
-        // mid-hold must not steal the matching key-up from the game.
+                                                                                                 
+                                                                     
         if (blocked)
             key.BlockedDown = true;
     }
@@ -436,7 +436,7 @@ bool ShouldLogInputMessage(UINT msg)
     return IsMouseMessage(msg) || IsKeyboardMessage(msg) || msg == WM_INPUT || msg == WM_CHAR || msg == WM_UNICHAR ||
            msg == WM_SETFOCUS || msg == WM_KILLFOCUS;
 }
-} // namespace
+}             
 
 bool ShouldBlockMouseWindowMessageLocked(HWND hwnd, UINT msg)
 {
@@ -545,8 +545,8 @@ bool HandleWindowMessage(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam, Inpu
         OPTIINPUT_LOG_VERBOSE("mouse up button:{} wasBlockedDown:{} pos=({}, {})", button, wasBlockedDown ? 1 : 0,
                               _state.MouseClientPos.x, _state.MouseClientPos.y);
 
-        // If the game saw the button down before the menu opened,
-        // let it see the matching up event to avoid stuck mouse buttons.
+                                                                  
+                                                                         
         shouldBlock = wasBlockedDown;
         break;
     }
@@ -584,8 +584,8 @@ bool HandleWindowMessage(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam, Inpu
         const bool wasBlockedDown = SetKeyUp(vk, GetMessageTime());
         OPTIINPUT_LOG_VERBOSE("key up vk:{} wasBlockedDown:{}", vk, wasBlockedDown ? 1 : 0);
 
-        // If the game saw the key down before the menu opened,
-        // let it see the matching key up to avoid stuck movement/actions.
+                                                               
+                                                                          
         shouldBlock = wasBlockedDown;
         break;
     }
@@ -610,16 +610,16 @@ bool HandleWindowMessage(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam, Inpu
 
     case WM_INPUT:
     {
-        /*
-            Avoid double-processing:
+          
+                                    
 
-            - WndProc source:
-                always parse WM_INPUT, because this is the normal DispatchMessage path.
+                             
+                                                                                       
 
-            - MessageQueue source:
-                parse only when we are going to block/consume the message.
-                Otherwise the same message may later reach WndProc and be parsed twice.
-        */
+                                  
+                                                                          
+                                                                                       
+          
 
         const bool shouldParseRawInput = source == InputMessageSource::WndProc || blockMouse || blockKeyboard;
 
@@ -628,8 +628,8 @@ bool HandleWindowMessage(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam, Inpu
         if (shouldParseRawInput)
             mustReachGame = HandleRawInputLocked(reinterpret_cast<HRAWINPUT>(lParam));
 
-        // The GetRawInputData hook uses the cached sanitize decision made above. Keep WM_INPUT
-        // reachable only when it carries an owed release; all other blocked packets stay hidden.
+                                                                                               
+                                                                                                 
         shouldBlock = (blockMouse || blockKeyboard) && !mustReachGame;
         break;
     }
@@ -698,20 +698,13 @@ void ClearTransientState()
     _state.ExternalCursorRecenteringDetected = false;
     _state.LastPressedKey = 0;
 
-    // Raw-input handles may be reused by callers inside a frame, but sanitize
-    // decisions should not leak into the next frame.
+                                                                              
+                                                     
     ResetRawInputSanitizeCacheLocked();
 
     _state.MouseWheel = 0.0f;
     _state.TextInput.clear();
     _state.LastMouseClientPos = _state.MouseClientPos;
-}
-
-// The window's own original, not the current input window's, they differ once the input window changed
-static WNDPROC OriginalWndProcLocked(HWND hwnd)
-{
-    const auto it = _state.OriginalWndProcs.find(hwnd);
-    return it != _state.OriginalWndProcs.end() ? it->second : nullptr;
 }
 
 LRESULT CALLBACK OptiInputWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam)
@@ -722,7 +715,7 @@ LRESULT CALLBACK OptiInputWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lPa
 
         {
             std::unique_lock lock(_state.Mutex);
-            originalWndProc = OriginalWndProcLocked(hwnd);
+            originalWndProc = _state.OriginalWndProc;
         }
 
         if (originalWndProc != nullptr)
@@ -738,7 +731,7 @@ LRESULT CALLBACK OptiInputWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lPa
     {
         std::unique_lock lock(_state.Mutex);
 
-        originalWndProc = OriginalWndProcLocked(hwnd);
+        originalWndProc = _state.OriginalWndProc;
         OPTIINPUT_LOG_VERBOSE("WndProc dispatch hwnd:{} msg:{}({:#x}) input:{} original:{} menu:{} focused:{}",
                               static_cast<void*>(hwnd), WindowMessageName(msg), static_cast<unsigned>(msg),
                               static_cast<void*>(_state.InputHwnd), reinterpret_cast<std::uintptr_t>(originalWndProc),
@@ -752,8 +745,8 @@ LRESULT CALLBACK OptiInputWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lPa
 
     if (handled)
     {
-        // Foreground raw-input messages require DefWindowProc cleanup even when
-        // the application intentionally consumes the WM_INPUT.
+                                                                                
+                                                               
         if (msg == WM_INPUT && GET_RAWINPUT_CODE_WPARAM(wParam) == RIM_INPUT)
             DefWindowProcW(hwnd, msg, wParam, lParam);
 
@@ -802,15 +795,15 @@ bool ProcessRemovedMessage(MSG* msg)
     if (!handled)
         return false;
 
-    // Foreground raw-input messages require DefWindowProc cleanup. Since this
-    // queue message is being consumed before DispatchMessage, perform that
-    // cleanup here while the original WM_INPUT parameters are still intact.
+                                                                              
+                                                                           
+                                                                            
     if (msg->message == WM_INPUT && GET_RAWINPUT_CODE_WPARAM(msg->wParam) == RIM_INPUT)
         DefWindowProcW(msg->hwnd, msg->message, msg->wParam, msg->lParam);
 
-    // Important:
-    // Let TranslateMessage generate WM_CHAR for ImGui text input before
-    // neutralizing the original key message.
+                 
+                                                                        
+                                             
     TranslateMessage(msg);
 
     OPTIINPUT_LOG_VERBOSE("consuming removed queue message msg:{}({:#x}) hwnd:{}", WindowMessageName(msg->message),
@@ -871,10 +864,10 @@ BOOL WINAPI hkGetMessageA(LPMSG msg, HWND hwnd, UINT messageFilterMin, UINT mess
 {
     const BOOL result = o_GetMessageA(msg, hwnd, messageFilterMin, messageFilterMax);
 
-    // GetMessage returns:
-    // > 0 : message
-    //   0 : WM_QUIT
-    //  -1 : error
+                          
+                    
+                    
+                  
     if (result > 0 && msg != nullptr)
     {
         if (ShouldLogInputMessage(msg->message))
@@ -917,7 +910,7 @@ bool ShouldBlockMouseMessageDispatchLocked(HWND hwnd, UINT msg, std::uint64_t& b
     passedCount++;
     return false;
 }
-} // namespace
+}             
 
 BOOL WINAPI hkPostMessageA(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam)
 {
@@ -1067,10 +1060,10 @@ SHORT WINAPI hkGetAsyncKeyState(int vk)
         }
 
         OPTIINPUT_LOG_VERBOSE("blocking GetAsyncKeyState vk:{}", vk);
-        return WithTakenAsyncKeyPress(vk, 0, true);
+        return 0;
     }
 
-    return WithTakenAsyncKeyPress(vk, o_GetAsyncKeyState(vk), false);
+    return o_GetAsyncKeyState(vk);
 }
 
 SHORT WINAPI hkGetKeyState(int vk)
@@ -1133,4 +1126,4 @@ BOOL WINAPI hkGetKeyboardState(PBYTE keyState)
     return result;
 }
 
-} // namespace OptiInput
+}                       

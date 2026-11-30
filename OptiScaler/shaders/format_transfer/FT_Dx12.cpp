@@ -12,7 +12,7 @@ static DXGI_FORMAT GetCreateFormat(DXGI_FORMAT fmt)
 {
     switch (fmt)
     {
-    // Common UNORM 8-bit
+                         
     case DXGI_FORMAT_R8G8B8A8_UNORM:
     case DXGI_FORMAT_R8G8B8A8_UNORM_SRGB:
         return DXGI_FORMAT_R8G8B8A8_TYPELESS;
@@ -21,7 +21,7 @@ static DXGI_FORMAT GetCreateFormat(DXGI_FORMAT fmt)
     case DXGI_FORMAT_B8G8R8A8_UNORM_SRGB:
         return DXGI_FORMAT_B8G8R8A8_TYPELESS;
 
-    // 10:10:10:2
+                 
     case DXGI_FORMAT_R10G10B10A2_UNORM:
         return DXGI_FORMAT_R10G10B10A2_TYPELESS;
     }
@@ -46,11 +46,10 @@ bool FT_Dx12::CreateBufferResource(ID3D12Device* InDevice, ID3D12Resource* InSou
 
     auto resourceFlags = D3D12_RESOURCE_FLAG_ALLOW_RENDER_TARGET | D3D12_RESOURCE_FLAG_ALLOW_UNORDERED_ACCESS;
 
-    auto oldBuffer = _buffer;
     auto result =
         Shader_Dx12::CreateBufferResource(InDevice, InSource, InState, &_buffer, resourceFlags, 0, 0, createFormat);
 
-    if (result && _buffer != oldBuffer)
+    if (result)
     {
         _buffer->SetName(L"FT_Buffer");
         _bufferState = InState;
@@ -126,7 +125,11 @@ FT_Dx12::FT_Dx12(std::string InName, ID3D12Device* InDevice, DXGI_FORMAT InForma
     _init = InitHeaps(InDevice, _frameHeaps, FT_NUM_OF_HEAPS);
 }
 
-bool FT_Dx12::IsFormatCompatible(DXGI_FORMAT InFormat) { return InFormat == format; }
+bool FT_Dx12::IsFormatCompatible(DXGI_FORMAT InFormat)
+{
+                                    
+    return true;
+}
 
 FT_Dx12::~FT_Dx12()
 {

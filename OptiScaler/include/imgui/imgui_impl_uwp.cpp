@@ -1,18 +1,18 @@
-// dear imgui: Platform Backend for Universal Windows Platform (standard windows API for 32-bits AND 64-bits
-// applications) This needs to be used along with a Renderer (e.g. DirectX11, DirectX12, SDL2..)
+                                                                                                            
+                                                                                                
 
-// Implemented features:
-//  [X] Platform: Clipboard support (for Win32 & UWP this is actually part of core dear imgui)
-//  [X] Platform: Mouse support. Can discriminate Mouse/TouchScreen/Pen.
-//  [X] Platform: Keyboard support. Since 1.87 we are using the io.AddKeyEvent() function. Pass ImGuiKey values to all
-//  key functions e.g. ImGui::IsKeyPressed(ImGuiKey_Space). [X] Platform: Gamepad support. Enabled with 'io.ConfigFlags
-//  |= ImGuiConfigFlags_NavEnableGamepad'. [X] Platform: Mouse cursor shape and visibility. Disable with 'io.ConfigFlags
-//  |= ImGuiConfigFlags_NoMouseCursorChange'.
+                        
+                                                                                              
+                                                                        
+                                                                                                                      
+                                                                                                                       
+                                                                                                                        
+                                             
 
-// You can use unmodified imgui_impl_* files in your project. See examples/ folder for examples of using this.
-// Prefer including the entire imgui/ repository into your project (either as a copy or as a submodule), and only build
-// the backends you need. If you are new to Dear ImGui, read documentation from the docs/ folder + read the top of
-// imgui.cpp. Read online: https://github.com/ocornut/imgui/tree/master/docs
+                                                                                                              
+                                                                                                                       
+                                                                                                                  
+                                                                            
 
 #include "imgui.h"
 #include "imgui_impl_uwp.h"
@@ -24,8 +24,8 @@
 #include <tchar.h>
 #include <wrl.h>
 
-// WinRT
-#undef GetCurrentTime // GetCurrentTime collision
+        
+#undef GetCurrentTime                            
 #include <Windows.UI.Core.h>
 #include <CoreWindow.h>
 #include <Windows.UI.Xaml.Controls.h>
@@ -34,19 +34,19 @@
 using namespace Microsoft::WRL;
 using namespace Microsoft::WRL::Wrappers;
 
-// Disabling XInput on older SDKs that didn't allow LoadLibrary for the Application Family
+                                                                                          
 #if (NTDDI_VERSION < NTDDI_WIN10_CO)
 #define IMGUI_IMPL_UWP_DISABLE_GAMEPAD
 #endif
 
-// Using XInput for gamepad (will load DLL dynamically)
+                                                       
 #ifndef IMGUI_IMPL_UWP_DISABLE_GAMEPAD
 #include <xinput.h>
 typedef DWORD(WINAPI* PFN_XInputGetCapabilities)(DWORD, DWORD, XINPUT_CAPABILITIES*);
 typedef DWORD(WINAPI* PFN_XInputGetState)(DWORD, XINPUT_STATE*);
 #endif
 
-// From CoreWindow.h
+                    
 
 typedef HRESULT(_cdecl* PFN_CreateControlInput)(_In_ REFIID riid, _COM_Outptr_ void** ppv);
 typedef HRESULT(_cdecl* PFN_CreateControlInputEx)(_In_ IUnknown* pCoreWindow, _In_ REFIID riid,
@@ -60,7 +60,7 @@ ISystemCoreInputInterop : public IUnknown
     virtual HRESULT STDMETHODCALLTYPE put_MessageHandled(boolean value) PURE;
 };
 
-// Clipboard support
+                    
 #if !defined(IMGUI_DISABLE_UWP_DEFAULT_CLIPBOARD_FUNCTIONS)
 #include "imgui_internal.h"
 #include <windows.applicationmodel.datatransfer.h>
@@ -76,7 +76,7 @@ struct ImGui_ImplUwp_Data
     ABI::Windows::UI::Xaml::IFrameworkElement* SwapChainPanelElement;
     ABI::Windows::UI::Core::ICorePointerInputSource* PointerInputSource;
     ABI::Windows::UI::Core::ICoreKeyboardInputSource* KeyboardInputSource;
-    int MouseTrackedArea; // 0: not tracked, 1: client area, 2: non-client area
+    int MouseTrackedArea;                                                      
     int MouseButtonsDown;
     INT64 Time;
     INT64 TicksPerSecond;
@@ -155,11 +155,11 @@ int WindowActivated(ABI::Windows::UI::Core::ICoreWindow*, ABI::Windows::UI::Core
 
 PFN_KeyUp _keyUpMethod = nullptr;
 
-// Backend data stored in io.BackendPlatformUserData to allow support for multiple Dear ImGui contexts
-// It is STRONGLY preferred that you use docking branch with multi-viewports (== single Dear ImGui context + multiple
-// windows) instead of multiple Dear ImGui contexts.
-// FIXME: multi-context support is not well tested and probably dysfunctional in this backend.
-// FIXME: some shared resources (mouse cursor shape, gamepad) are mishandled when using multi-context.
+                                                                                                      
+                                                                                                                     
+                                                    
+                                                                                              
+                                                                                                      
 static ImGui_ImplUwp_Data* ImGui_ImplUwp_GetBackendData()
 {
     return ImGui::GetCurrentContext() ? (ImGui_ImplUwp_Data*) ImGui::GetIO().BackendPlatformUserData : nullptr;
@@ -179,7 +179,7 @@ static ABI::Windows::UI::Core::ICoreWindow* ImGui_ImplUwp_GetCoreWindowForCurren
     return window;
 }
 
-// Functions
+            
 static bool ImGui_ImplUwp_InitEx(ABI::Windows::UI::Core::ICoreWindow* core_window,
                                  ABI::Windows::UI::Xaml::Controls::ISwapChainPanel* swapchain_panel,
                                  bool is_for_current_view)
@@ -193,15 +193,15 @@ static bool ImGui_ImplUwp_InitEx(ABI::Windows::UI::Core::ICoreWindow* core_windo
     if (!::QueryPerformanceCounter((LARGE_INTEGER*) &perf_counter))
         return false;
 
-    // Setup backend capabilities flags
+                                       
     ImGui_ImplUwp_Data* bd = IM_NEW(ImGui_ImplUwp_Data)();
     io.BackendPlatformUserData = (void*) bd;
     io.BackendPlatformName = "imgui_impl_uwp";
-    io.BackendFlags |= ImGuiBackendFlags_HasMouseCursors; // We can honor GetMouseCursor() values (optional)
+    io.BackendFlags |= ImGuiBackendFlags_HasMouseCursors;                                                   
     io.BackendFlags |=
-        ImGuiBackendFlags_HasSetMousePos; // We can honor io.WantSetMousePos requests (optional, rarely used)
+        ImGuiBackendFlags_HasSetMousePos;                                                                    
 
-    // Clipboard support
+                        
 #if !defined(IMGUI_DISABLE_UWP_DEFAULT_CLIPBOARD_FUNCTIONS)
     auto platformio = ImGui::GetPlatformIO();
     platformio.Platform_GetClipboardTextFn = ImGui_ImplUwp_GetClipboardTextFn;
@@ -223,19 +223,19 @@ static bool ImGui_ImplUwp_InitEx(ABI::Windows::UI::Core::ICoreWindow* core_windo
     bd->Time = perf_counter;
     bd->LastMouseCursor = ImGuiMouseCursor_COUNT;
 
-    // Set platform dependent data in viewport
+                                              
     ImGui::GetMainViewport()->PlatformHandleRaw = (void*) core_window;
 
-    // Dynamically load XInput library
+                                      
 #ifndef IMGUI_IMPL_UWP_DISABLE_GAMEPAD
     bd->WantUpdateHasGamepad = true;
     const char* xinput_dll_names[] = {
-        "xinput1_4.dll",   // Windows 8+
-        "xinput1_3.dll",   // DirectX SDK
-        "xinput9_1_0.dll", // Windows Vista, Windows 7
-        "xinput1_2.dll",   // DirectX SDK
-        "xinput1_1.dll",   // DirectX SDK
-        "xinputuap.dll"    // OneCoreUAP
+        "xinput1_4.dll",                
+        "xinput1_3.dll",                 
+        "xinput9_1_0.dll",                            
+        "xinput1_2.dll",                 
+        "xinput1_1.dll",                 
+        "xinputuap.dll"                 
     };
     for (int n = 0; n < IM_ARRAYSIZE(xinput_dll_names); n++)
         if (HMODULE dll = ::LoadLibraryA(xinput_dll_names[n]))
@@ -245,20 +245,20 @@ static bool ImGui_ImplUwp_InitEx(ABI::Windows::UI::Core::ICoreWindow* core_windo
             bd->XInputGetState = (PFN_XInputGetState)::GetProcAddress(dll, "XInputGetState");
             break;
         }
-#endif // IMGUI_IMPL_UWP_DISABLE_GAMEPAD
+#endif                                  
 
-    /*ComPtr<::IUnknown> controlInput;
+                                      
 
-    auto winUI = LoadLibraryW(L"Windows.UI.dll");
-    auto SystemCreateControlInput = (PFN_CreateControlInput)GetProcAddress(winUI, "CreateControlInput");
-    auto SystemCreateControlInputEx = (PFN_CreateControlInputEx)GetProcAddress(winUI, "CreateControlInputEx");
+                                                 
+                                                                                                        
+                                                                                                              
 
-    if (core_window)
-    {
-        bd->CoreWindow->add_Activated(Callback<WindowActivated_Callback>(WindowActivated).Get(),
-    &bd->WindowActivatedToken); SystemCreateControlInputEx(core_window,
-    ABI::Windows::UI::Core::IID_ICoreInputSourceBase, &controlInput);
-    }*/
+                    
+     
+                                                                                                
+                                                                       
+                                                                     
+       
 
     if (core_window)
     {
@@ -325,11 +325,11 @@ static bool ImGui_ImplUwp_InitEx(ABI::Windows::UI::Core::ICoreWindow* core_windo
                         bd->PointerInputSource->add_PointerReleased(
                             Callback<PointerReleased_Callback>(PointerReleased).Get(), &bd->PointerReleasedToken);
 
-                        // bd->KeyboardInputSource->add_KeyDown(Callback<KeyDown_Callback>(KeyDown).Get(),
-                        // &bd->KeyDownToken);
-                        // bd->KeyboardInputSource->add_KeyUp(Callback<KeyDown_Callback>(KeyUp).Get(), &bd->KeyUpToken);
-                        // bd->KeyboardInputSource->add_CharacterReceived(Callback<CharacterReceived_Callback>(CharacterReceived).Get(),
-                        // &bd->CharacterReceivedToken);
+                                                                                                          
+                                              
+                                                                                                                        
+                                                                                                                                        
+                                                        
 
                         ComPtr<ABI::Windows::UI::Core::ICoreWindow> window =
                             ImGui_ImplUwp_GetCoreWindowForCurrentThread();
@@ -375,11 +375,11 @@ void ImGui_ImplUwp_Shutdown()
     IM_ASSERT(bd != nullptr && "No platform backend to shutdown, or already shutdown?");
     ImGuiIO& io = ImGui::GetIO();
 
-    // Unload XInput library
+                            
 #ifndef IMGUI_IMPL_UWP_DISABLE_GAMEPAD
     if (bd->XInputDLL)
         ::FreeLibrary(bd->XInputDLL);
-#endif // IMGUI_IMPL_UWP_DISABLE_GAMEPAD
+#endif                                  
 
     io.BackendPlatformName = nullptr;
     io.BackendPlatformUserData = nullptr;
@@ -408,9 +408,9 @@ void ImGui_ImplUwp_Shutdown()
         bd->PointerInputSource->remove_PointerPressed(bd->PointerPressedToken);
         bd->PointerInputSource->remove_PointerReleased(bd->PointerReleasedToken);
 
-        // bd->KeyboardInputSource->remove_KeyDown(bd->KeyDownToken);
-        // bd->KeyboardInputSource->remove_KeyUp(bd->KeyUpToken);
-        // bd->KeyboardInputSource->remove_CharacterReceived(bd->CharacterReceivedToken);
+                                                                     
+                                                                 
+                                                                                         
 
         ComPtr<ABI::Windows::UI::Core::ICoreWindow> window = ImGui_ImplUwp_GetCoreWindowForCurrentThread();
         if (window.Get())
@@ -439,7 +439,7 @@ static bool ImGui_ImplUwp_UpdateMouseCursor()
     ImGuiMouseCursor imgui_cursor = ImGui::GetMouseCursor();
     if (imgui_cursor == ImGuiMouseCursor_None || io.MouseDrawCursor)
     {
-        // Hide OS mouse cursor if imgui is drawing it or if it wants no cursor
+                                                                               
         if (bd->CoreWindow)
             bd->CoreWindow->put_PointerCursor(nullptr);
         else if (bd->PointerInputSource)
@@ -447,7 +447,7 @@ static bool ImGui_ImplUwp_UpdateMouseCursor()
     }
     else
     {
-        // Show OS mouse cursor
+                               
         ComPtr<ABI::Windows::UI::Core::ICoreCursor> cursor;
         ComPtr<ABI::Windows::UI::Core::ICoreCursorFactory> cursorFactory;
         Windows::Foundation::GetActivationFactory(HStringReference(RuntimeClass_Windows_UI_Core_CoreCursor).Get(),
@@ -518,20 +518,20 @@ static void ImGui_ImplUwp_AddKeyEvent(ImGuiKey key, bool down, int native_keycod
 {
     ImGuiIO& io = ImGui::GetIO();
     io.AddKeyEvent(key, down);
-    io.SetKeyEventNativeData(key, native_keycode, native_scancode); // To support legacy indexing (<1.87 user code)
+    io.SetKeyEventNativeData(key, native_keycode, native_scancode);                                                
     IM_UNUSED(native_scancode);
 }
 
 static void ImGui_ImplUwp_ProcessKeyEventsWorkarounds()
 {
-    // Left & right Shift keys: when both are pressed together, Windows tend to not generate the WM_KEYUP event for the
-    // first released one.
+                                                                                                                       
+                          
     if (ImGui::IsKeyDown(ImGuiKey_LeftShift) && !IsVkDown(VK_LSHIFT))
         ImGui_ImplUwp_AddKeyEvent(ImGuiKey_LeftShift, false, VK_LSHIFT);
     if (ImGui::IsKeyDown(ImGuiKey_RightShift) && !IsVkDown(VK_RSHIFT))
         ImGui_ImplUwp_AddKeyEvent(ImGuiKey_RightShift, false, VK_RSHIFT);
 
-    // Sometimes WM_KEYUP for Win key is not passed down to the app (e.g. for Win+V on some setups, according to GLFW).
+                                                                                                                       
     if (ImGui::IsKeyDown(ImGuiKey_LeftSuper) && !IsVkDown(VK_LWIN))
         ImGui_ImplUwp_AddKeyEvent(ImGuiKey_LeftSuper, false, VK_LWIN);
     if (ImGui::IsKeyDown(ImGuiKey_RightSuper) && !IsVkDown(VK_RWIN))
@@ -551,7 +551,7 @@ static void ImGui_ImplUwp_UpdateMouseData()
 {
     ImGui_ImplUwp_Data* bd = ImGui_ImplUwp_GetBackendData();
     ImGuiIO& io = ImGui::GetIO();
-    // IM_ASSERT(bd->CoreWindow != 0);
+                                      
 
     if (bd->CoreWindow)
     {
@@ -582,8 +582,8 @@ static void ImGui_ImplUwp_UpdateMouseData()
 
         if (is_app_focused)
         {
-            // (Optional) Set OS mouse position from Dear ImGui if requested (rarely used, only when
-            // ImGuiConfigFlags_NavEnableSetMousePos is enabled by user)
+                                                                                                    
+                                                                        
             if (io.WantSetMousePos)
             {
                 ComPtr<ABI::Windows::UI::Core::ICoreWindow2> coreWindow2;
@@ -600,19 +600,19 @@ static void ImGui_ImplUwp_UpdateMouseData()
     }
 }
 
-// Gamepad navigation mapping
+                             
 static void ImGui_ImplUwp_UpdateGamepads()
 {
 #ifndef IMGUI_IMPL_UWP_DISABLE_GAMEPAD
     ImGuiIO& io = ImGui::GetIO();
     ImGui_ImplUwp_Data* bd = ImGui_ImplUwp_GetBackendData();
-    // if ((io.ConfigFlags & ImGuiConfigFlags_NavEnableGamepad) == 0) // FIXME: Technically feeding gamepad shouldn't
-    // depend on this now that they are regular inputs.
-    //     return;
+                                                                                                                     
+                                                       
+                  
 
-    // Calling XInputGetState() every frame on disconnected gamepads is unfortunately too slow.
-    // Instead we refresh gamepad availability by calling XInputGetCapabilities() _only_ after receiving
-    // WM_DEVICECHANGE.
+                                                                                               
+                                                                                                        
+                       
     if (bd->WantUpdateHasGamepad)
     {
         XINPUT_CAPABILITIES caps = {};
@@ -665,7 +665,7 @@ static void ImGui_ImplUwp_UpdateGamepads()
     MAP_ANALOG(ImGuiKey_GamepadRStickDown, gamepad.sThumbRY, -XINPUT_GAMEPAD_LEFT_THUMB_DEADZONE, -32768);
 #undef MAP_BUTTON
 #undef MAP_ANALOG
-#endif // #ifndef IMGUI_IMPL_UWP_DISABLE_GAMEPAD
+#endif                                          
 }
 
 void ImGui_ImplUwp_NewFrame(ImVec2 displaySize)
@@ -674,14 +674,14 @@ void ImGui_ImplUwp_NewFrame(ImVec2 displaySize)
     ImGui_ImplUwp_Data* bd = ImGui_ImplUwp_GetBackendData();
     IM_ASSERT(bd != nullptr && "Did you call ImGui_ImplUwp_Init()?");
 
-    // Setup display size (every frame to accommodate for window resizing)
+                                                                          
 
     if (bd->CoreWindow)
     {
-        // ABI::Windows::Foundation::Rect rect = { 0, 0, 0, 0 };
-        // bd->CoreWindow->get_Bounds(&rect);
-        // io.DisplaySize = ImVec2(rect.Width * io.DisplayFramebufferScale.x, rect.Height *
-        // io.DisplayFramebufferScale.y);
+                                                                
+                                             
+                                                                                           
+                                         
         io.DisplaySize = displaySize;
     }
     else if (bd->SwapChainPanelElement)
@@ -693,19 +693,19 @@ void ImGui_ImplUwp_NewFrame(ImVec2 displaySize)
                                 static_cast<float>(h * io.DisplayFramebufferScale.y));
     }
 
-    // Setup time step
+                      
     INT64 current_time = 0;
     ::QueryPerformanceCounter((LARGE_INTEGER*) &current_time);
     io.DeltaTime = (float) (current_time - bd->Time) / bd->TicksPerSecond;
     bd->Time = current_time;
 
-    // Update OS mouse position
+                               
     ImGui_ImplUwp_UpdateMouseData();
 
-    // Process workarounds for known Windows key handling issues
+                                                                
     ImGui_ImplUwp_ProcessKeyEventsWorkarounds();
 
-    // Update OS mouse cursor with the cursor requested by imgui
+                                                                
     ImGuiMouseCursor mouse_cursor = io.MouseDrawCursor ? ImGuiMouseCursor_None : ImGui::GetMouseCursor();
     if (bd->LastMouseCursor != mouse_cursor)
     {
@@ -713,17 +713,17 @@ void ImGui_ImplUwp_NewFrame(ImVec2 displaySize)
         ImGui_ImplUwp_UpdateMouseCursor();
     }
 
-    // Update game controllers (if enabled and available)
+                                                         
     ImGui_ImplUwp_UpdateGamepads();
 }
 
 void ImGui_BindUwpKeyUp(PFN_KeyUp keyUpMethod) { _keyUpMethod = keyUpMethod; }
 
-// There is no distinct VK_xxx for keypad enter, instead it is VK_RETURN + KF_EXTENDED, we assign it an arbitrary value
-// to make code more readable (VK_ codes go up to 255)
+                                                                                                                       
+                                                      
 #define IM_VK_KEYPAD_ENTER (VK_RETURN + 256)
 
-// Map VK_xxx to ImGuiKey_xxx.
+                              
 static ImGuiKey ImGui_ImplUwp_VirtualKeyToImGuiKey(WPARAM wParam)
 {
     switch (wParam)
@@ -1008,24 +1008,24 @@ int KeyDown(::IInspectable* sender, ABI::Windows::UI::Core::IKeyEventArgs* args)
     const bool is_key_down = true;
     if (key < 256)
     {
-        // Submit modifiers
+                           
         ImGui_ImplUwp_UpdateKeyModifiers();
 
         int vk = (int) key;
         if ((key == VK_RETURN) && keyStatus.IsExtendedKey)
             vk = IM_VK_KEYPAD_ENTER;
 
-        // Submit key event
+                           
         const ImGuiKey key = ImGui_ImplUwp_VirtualKeyToImGuiKey(vk);
         const int scancode = keyStatus.ScanCode;
         if (key != ImGuiKey_None)
             ImGui_ImplUwp_AddKeyEvent(key, is_key_down, vk, scancode);
 
-        // Submit individual left/right modifier events
+                                                       
         if (vk == VK_SHIFT)
         {
-            // Important: Shift keys tend to get stuck when pressed together, missing key-up events are corrected in
-            // ImGui_ImplUwp_ProcessKeyEventsWorkarounds()
+                                                                                                                    
+                                                          
             if (IsVkDown(VK_LSHIFT) == is_key_down)
             {
                 ImGui_ImplUwp_AddKeyEvent(ImGuiKey_LeftShift, is_key_down, VK_LSHIFT, scancode);
@@ -1085,24 +1085,24 @@ int KeyUp(::IInspectable* sender, ABI::Windows::UI::Core::IKeyEventArgs* args)
     const bool is_key_down = false;
     if (key < 256)
     {
-        // Submit modifiers
+                           
         ImGui_ImplUwp_UpdateKeyModifiers();
 
         int vk = (int) key;
         if ((key == VK_RETURN) && keyStatus.IsExtendedKey)
             vk = IM_VK_KEYPAD_ENTER;
 
-        // Submit key event
+                           
         const ImGuiKey key = ImGui_ImplUwp_VirtualKeyToImGuiKey(vk);
         const int scancode = keyStatus.ScanCode;
         if (key != ImGuiKey_None)
             ImGui_ImplUwp_AddKeyEvent(key, is_key_down, vk, scancode);
 
-        // Submit individual left/right modifier events
+                                                       
         if (vk == VK_SHIFT)
         {
-            // Important: Shift keys tend to get stuck when pressed together, missing key-up events are corrected in
-            // ImGui_ImplUwp_ProcessKeyEventsWorkarounds()
+                                                                                                                    
+                                                          
             if (IsVkDown(VK_LSHIFT) == is_key_down)
             {
                 ImGui_ImplUwp_AddKeyEvent(ImGuiKey_LeftShift, is_key_down, VK_LSHIFT, scancode);
@@ -1331,7 +1331,7 @@ int PointerReleased(::IInspectable* sender, ABI::Windows::UI::Core::IPointerEven
     return 0;
 }
 
-// UWP clipboard implementation
+                               
 #if !defined(IMGUI_DISABLE_UWP_DEFAULT_CLIPBOARD_FUNCTIONS)
 static const char* ImGui_ImplUwp_GetClipboardTextFn(ImGuiContext* ctx)
 {
@@ -1443,4 +1443,4 @@ static void ImGui_ImplUwp_SetClipboardTextFn(ImGuiContext*, const char* text)
 }
 #endif
 
-//---------------------------------------------------------------------------------------------------------
+                                                                                                           

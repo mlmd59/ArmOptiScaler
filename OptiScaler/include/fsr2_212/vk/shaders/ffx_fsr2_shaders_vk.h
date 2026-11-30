@@ -30,43 +30,43 @@ namespace Fsr212
 #if defined(__cplusplus)
 extern "C"
 {
-#endif // #if defined(__cplusplus)
+#endif                            
 
-    // A single shader blob and a description of its resources.
+                                                               
     typedef struct Fsr2ShaderBlobVK212
     {
 
-        const uint8_t* data;               // A pointer to the blob
-        const uint32_t size;               // Size in bytes.
-        const uint32_t storageImageCount;  // Number of storage images.
-        const uint32_t sampledImageCount;  // Number of sampled images.
-        const uint32_t uniformBufferCount; // Number of uniform buffers.
+        const uint8_t* data;                                       
+        const uint32_t size;                                
+        const uint32_t storageImageCount;                              
+        const uint32_t sampledImageCount;                              
+        const uint32_t uniformBufferCount;                              
         const char** boundStorageImageNames;
-        const uint32_t* boundStorageImageBindings; // Pointer to an array of bound UAV resources.
+        const uint32_t* boundStorageImageBindings;                                               
         const char** boundSampledImageNames;
-        const uint32_t* boundSampledImageBindings; // Pointer to an array of bound SRV resources.
+        const uint32_t* boundSampledImageBindings;                                               
         const char** boundUniformBufferNames;
-        const uint32_t* boundUniformBufferBindings; // Pointer to an array of bound ConstantBuffers.
+        const uint32_t* boundUniformBufferBindings;                                                 
     } Fsr2ShaderBlobVK212;
 
-    // The different options which contribute to permutations.
+                                                              
     typedef enum Fs2ShaderPermutationOptionsVK212
     {
 
-        FSR2_SHADER_PERMUTATION_REPROJECT_USE_LANCZOS_TYPE = (1 << 0), // FFX_FSR2_OPTION_REPROJECT_USE_LANCZOS_TYPE
-        FSR2_SHADER_PERMUTATION_HDR_COLOR_INPUT = (1 << 1),            // FFX_FSR2_OPTION_HDR_COLOR_INPUT
-        FSR2_SHADER_PERMUTATION_LOW_RES_MOTION_VECTORS = (1 << 2),     // FFX_FSR2_OPTION_LOW_RESOLUTION_MOTION_VECTORS
-        FSR2_SHADER_PERMUTATION_JITTER_MOTION_VECTORS = (1 << 3),      // FFX_FSR2_OPTION_JITTERED_MOTION_VECTORS
-        FSR2_SHADER_PERMUTATION_DEPTH_INVERTED = (1 << 4),             // FFX_FSR2_OPTION_INVERTED_DEPTH
-        FSR2_SHADER_PERMUTATION_ENABLE_SHARPENING = (1 << 5),          // FFX_FSR2_OPTION_APPLY_SHARPENING
-        FSR2_SHADER_PERMUTATION_FORCE_WAVE64 = (1 << 6), // doesn't map to a define, selects different table
-        FSR2_SHADER_PERMUTATION_ALLOW_FP16 = (1 << 7),   // FFX_USE_16BIT
+        FSR2_SHADER_PERMUTATION_REPROJECT_USE_LANCZOS_TYPE = (1 << 0),                                              
+        FSR2_SHADER_PERMUTATION_HDR_COLOR_INPUT = (1 << 1),                                              
+        FSR2_SHADER_PERMUTATION_LOW_RES_MOTION_VECTORS = (1 << 2),                                                     
+        FSR2_SHADER_PERMUTATION_JITTER_MOTION_VECTORS = (1 << 3),                                                
+        FSR2_SHADER_PERMUTATION_DEPTH_INVERTED = (1 << 4),                                              
+        FSR2_SHADER_PERMUTATION_ENABLE_SHARPENING = (1 << 5),                                             
+        FSR2_SHADER_PERMUTATION_FORCE_WAVE64 = (1 << 6),                                                    
+        FSR2_SHADER_PERMUTATION_ALLOW_FP16 = (1 << 7),                   
     } Fs2ShaderPermutationOptionsVK212;
 
-    // Get a VK shader blob for the specified pass and permutation index.
+                                                                         
     Fsr2ShaderBlobVK212 fsr2GetPermutationBlobByIndex212(FfxFsr2Pass passId, uint32_t permutationOptions);
 
 #if defined(__cplusplus)
 }
-#endif // #if defined(__cplusplus)
-} // namespace Fsr212
+#endif                            
+}                    

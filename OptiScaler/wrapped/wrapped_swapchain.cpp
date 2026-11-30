@@ -7,12 +7,9 @@
 #include <nvapi/fakenvapi.h>
 #include <hooks/Reflex_Hooks.h>
 #include <hooks/D3D12_Hooks.h>
-#include <hooks/FG_Hooks.h>
 #include <with_dx12/dx11_with_dx12_sync.h>
 
-#include <menu/menu_overlay_base.h>
 #include <menu/menu_overlay_dx.h>
-#include <wrapped/wrapped_factory.h>
 
 #include <misc/FrameLimit.h>
 #include <misc/DeferredRelease.h>
@@ -40,10 +37,11 @@
 
 #pragma intrinsic(_ReturnAddress)
 
-// Used RenderDoc's wrapped object as referance
-// https://github.com/baldurk/renderdoc/blob/v1.x/renderdoc/driver/dxgi/dxgi_wrapped.cpp
+                                               
+                                                                                        
 
 static int scCount = 0;
+static UINT64 _frameCounter = 0;
 static double _lastFrameTime = 0;
 static bool _dx11Device = false;
 static bool _dx12Device = false;
@@ -53,7 +51,6 @@ const GUID IID_IUnwrappedDXGISwapChain = {
 };
 
 static ID3D12Fence* resizeFence = nullptr;
-static ID3D12Device* resizeFenceDevice = nullptr;
 static UINT64 resizeFenceValue = 0;
 static HANDLE resizeFenceEvent = nullptr;
 
@@ -66,9 +63,9 @@ static void UpdateOutputColorSpace(DXGI_COLOR_SPACE_TYPE colorSpace)
 
     switch (colorSpace)
     {
-        // ------------------------------------------------------------
-        // SDR / Rec.709
-        // ------------------------------------------------------------
+                                                                       
+                        
+                                                                       
 
     case DXGI_COLOR_SPACE_RGB_FULL_G22_NONE_P709:
         info.transfer = ColorTransfer::SRGB;
@@ -88,9 +85,9 @@ static void UpdateOutputColorSpace(DXGI_COLOR_SPACE_TYPE colorSpace)
 
         break;
 
-        // ------------------------------------------------------------
-        // scRGB / linear Rec.709
-        // ------------------------------------------------------------
+                                                                       
+                                 
+                                                                       
 
     case DXGI_COLOR_SPACE_RGB_FULL_G10_NONE_P709:
         info.transfer = ColorTransfer::Linear;
@@ -101,9 +98,9 @@ static void UpdateOutputColorSpace(DXGI_COLOR_SPACE_TYPE colorSpace)
 
         break;
 
-        // ------------------------------------------------------------
-        // HDR10 / PQ / Rec.2020
-        // ------------------------------------------------------------
+                                                                       
+                                
+                                                                       
 
     case DXGI_COLOR_SPACE_RGB_FULL_G2084_NONE_P2020:
         info.transfer = ColorTransfer::PQ;
@@ -133,9 +130,9 @@ static void UpdateOutputColorSpace(DXGI_COLOR_SPACE_TYPE colorSpace)
 
         break;
 
-        // ------------------------------------------------------------
-        // HLG / Rec.2020
-        // ------------------------------------------------------------
+                                                                       
+                         
+                                                                       
 
     case DXGI_COLOR_SPACE_YCBCR_FULL_GHLG_TOPLEFT_P2020:
         info.transfer = ColorTransfer::HLG;
@@ -155,9 +152,9 @@ static void UpdateOutputColorSpace(DXGI_COLOR_SPACE_TYPE colorSpace)
 
         break;
 
-        // ------------------------------------------------------------
-        // Unknown / unsupported
-        // ------------------------------------------------------------
+                                                                       
+                                
+                                                                       
 
     default:
         info.transfer = ColorTransfer::Unknown;
@@ -177,121 +174,51 @@ static void UpdateOutputColorSpace(DXGI_COLOR_SPACE_TYPE colorSpace)
              magic_enum::enum_name(info.model), info.valid);
 }
 
-// FG and the swapchain state belong to the game's swapchain, not to other windows' swapchains
-static bool IsCurrentSwapchain(IDXGISwapChain* swapchain)
-{
-    auto& state = State::Instance();
-    return state.currentSwapchain == swapchain || state.currentWrappedSwapchain == swapchain;
-}
-
-// Game's output, the FG library's swapchain on the FG window included
-static bool IsGameOutput(IDXGISwapChain* swapchain, HWND hwnd)
-{
-    return IsCurrentSwapchain(swapchain) ||
-           (State::Instance().currentFGSwapchain != nullptr && !FGHooks::IsOtherWindowThanFG(hwnd));
-}
-
-// Menu draws on the last presenting window, other windows' swapchains must not tear it down.
-// Without the overlay menu the cleanup only stops FG, which the game's swapchain still needs
-static bool HasMenu(IDXGISwapChain* swapchain, HWND hwnd)
-{
-    return MenuOverlayBase::Handle() == hwnd ||
-           (!Config::Instance()->OverlayMenu.value_or_default() && IsCurrentSwapchain(swapchain));
-}
-
 static void WaitForGPUIdle(IUnknown* object)
 {
-    if (object == nullptr)
+    if (State::Instance().currentD3D12Device == nullptr || object == nullptr)
         return;
-
-    // Fence state is shared by every caller
-    static std::mutex waitMutex;
-    std::scoped_lock lock(waitMutex);
 
     ID3D12CommandQueue* queue = nullptr;
 
-    if (object->QueryInterface(IID_PPV_ARGS(&queue)) != S_OK || queue == nullptr)
-        return;
-
-    ID3D12Device* device = nullptr;
-
-    if (queue->GetDevice(IID_PPV_ARGS(&device)) != S_OK || device == nullptr)
+    if (object->QueryInterface(IID_PPV_ARGS(&queue)) == S_OK)
     {
-        LOG_ERROR("Can't get device of the command queue");
+        LOG_DEBUG("Command queue obtained for GPU idle wait");
         queue->Release();
-        return;
     }
 
-    if (resizeFence == nullptr || resizeFenceDevice != device)
+    if (queue != nullptr && resizeFence != nullptr && resizeFenceEvent != nullptr)
     {
-        if (resizeFence != nullptr)
+        if (State::Instance().currentD3D12Device != nullptr)
         {
-            resizeFence->Release();
-            resizeFence = nullptr;
+            if (resizeFence != nullptr)
+            {
+                resizeFence->Release();
+                resizeFence = nullptr;
+            }
+
+            if (resizeFenceEvent != nullptr)
+            {
+                CloseHandle(resizeFenceEvent);
+                resizeFenceEvent = nullptr;
+            }
+
+            State::Instance().currentD3D12Device->CreateFence(0, D3D12_FENCE_FLAG_NONE, IID_PPV_ARGS(&resizeFence));
+            resizeFenceEvent = CreateEvent(nullptr, FALSE, FALSE, nullptr);
         }
 
-        resizeFenceValue = 0;
-        resizeFenceDevice = nullptr;
+        LOG_DEBUG("Waiting for GPU to finish before resizing buffers");
 
-        auto result = device->CreateFence(0, D3D12_FENCE_FLAG_NONE, IID_PPV_ARGS(&resizeFence));
+        resizeFenceValue++;
+        queue->Signal(resizeFence, resizeFenceValue);
 
-        if (result != S_OK)
+        if (resizeFence->GetCompletedValue() < resizeFenceValue)
         {
-            LOG_ERROR("CreateFence error: {:X}", (UINT) result);
-            resizeFence = nullptr;
+            resizeFence->SetEventOnCompletion(resizeFenceValue, resizeFenceEvent);
+                        
+            auto waitResult = WaitForSingleObject(resizeFenceEvent, 5000);
+            LOG_DEBUG("WaitForSingleObject result: {:X}", waitResult);
         }
-        else
-        {
-            resizeFenceDevice = device;
-        }
-    }
-
-    device->Release();
-
-    if (resizeFenceEvent == nullptr)
-        resizeFenceEvent = CreateEvent(nullptr, FALSE, FALSE, nullptr);
-
-    if (resizeFence == nullptr || resizeFenceEvent == nullptr)
-    {
-        queue->Release();
-        return;
-    }
-
-    LOG_DEBUG("Waiting for GPU to finish before resizing buffers");
-
-    resizeFenceValue++;
-    auto signalResult = queue->Signal(resizeFence, resizeFenceValue);
-    queue->Release();
-
-    if (signalResult != S_OK)
-    {
-        LOG_ERROR("Signal error: {:X}", (UINT) signalResult);
-        return;
-    }
-
-    const auto deadline = GetTickCount64() + 5000; // Max 5 sec
-
-    while (resizeFence->GetCompletedValue() < resizeFenceValue)
-    {
-        auto now = GetTickCount64();
-
-        if (now >= deadline)
-        {
-            LOG_WARN("GPU idle wait timed out, fence value: {}, completed: {}", resizeFenceValue,
-                     resizeFence->GetCompletedValue());
-            break;
-        }
-
-        auto eventResult = resizeFence->SetEventOnCompletion(resizeFenceValue, resizeFenceEvent);
-
-        if (eventResult != S_OK)
-        {
-            LOG_ERROR("SetEventOnCompletion error: {:X}", (UINT) eventResult);
-            break;
-        }
-
-        auto waitResult = WaitForSingleObject(resizeFenceEvent, static_cast<DWORD>(deadline - now));
-        LOG_DEBUG("WaitForSingleObject result: {:X}", waitResult);
     }
 }
 
@@ -343,8 +270,7 @@ void ReportD3D12LiveObjects(ID3D12Device* device)
 #endif
 
 static HRESULT LocalPresent(IDXGISwapChain* pSwapChain, UINT SyncInterval, UINT Flags,
-                            const DXGI_PRESENT_PARAMETERS* pPresentParameters, IUnknown* pDevice, HWND hWnd, bool isUWP,
-                            bool isCurrent)
+                            const DXGI_PRESENT_PARAMETERS* pPresentParameters, IUnknown* pDevice, HWND hWnd, bool isUWP)
 {
     if (State::Instance().isShuttingDown)
     {
@@ -354,7 +280,7 @@ static HRESULT LocalPresent(IDXGISwapChain* pSwapChain, UINT SyncInterval, UINT 
             return ((IDXGISwapChain1*) pSwapChain)->Present1(SyncInterval, Flags, pPresentParameters);
     }
 
-    // This lock will delay/prevent release of buffers while present is ongoing
+                                                                               
     std::shared_lock<std::shared_mutex> dx11wDx12PresentLock(Dx11wDx12Sync::PresentResizeMutex(), std::defer_lock);
     if (State::Instance().swapchainInteropApi == SwapchainInteropApi::Dx11wDx12 &&
         State::Instance().activeFgOutput == FGOutput::XeFG)
@@ -362,7 +288,7 @@ static HRESULT LocalPresent(IDXGISwapChain* pSwapChain, UINT SyncInterval, UINT 
         dx11wDx12PresentLock.lock();
     }
 
-    LOG_DEBUG("{}", State::Instance().frameCount);
+    LOG_DEBUG("{}", _frameCounter);
 
     HRESULT presentResult;
 
@@ -372,26 +298,21 @@ static HRESULT LocalPresent(IDXGISwapChain* pSwapChain, UINT SyncInterval, UINT 
     {
         double ftDelta = 0.0;
 
-        // Other windows' presents would shorten the game's frame time
-        if (isCurrent)
-        {
-            auto now = Util::MillisecondsNow();
+        auto now = Util::MillisecondsNow();
 
-            if (_lastFrameTime != 0)
-                ftDelta = now - _lastFrameTime;
+        if (_lastFrameTime != 0)
+            ftDelta = now - _lastFrameTime;
 
-            _lastFrameTime = now;
+        _lastFrameTime = now;
+        State::Instance().presentFrameTime = ftDelta;
 
-            State::Instance().presentFrameTime = ftDelta;
-
-            if (State::Instance().currentFG == nullptr)
-                State::Instance().lastFGFrameTime = ftDelta;
-        }
+        if (State::Instance().currentFG == nullptr)
+            State::Instance().lastFGFrameTime = ftDelta;
 
         LOG_DEBUG("SyncInterval: {}, Flags: {:X}, Frametime: {:0.3f} ms", SyncInterval, Flags, ftDelta);
 
-        // Update swapchain info evey frame
-        if (isCurrent && pSwapChain->GetDesc(&State::Instance().currentSwapchainDesc) != S_OK)
+                                           
+        if (pSwapChain->GetDesc(&State::Instance().currentSwapchainDesc) != S_OK)
             LOG_WARN("Can't get swapchain desc!");
     }
 
@@ -401,7 +322,7 @@ static HRESULT LocalPresent(IDXGISwapChain* pSwapChain, UINT SyncInterval, UINT 
 
     bool isD3D11 = false;
 
-    // try to obtain directx objects and find the path
+                                                      
     if (pDevice->QueryInterface(IID_PPV_ARGS(&device)) == S_OK)
     {
         isD3D11 = true;
@@ -411,12 +332,8 @@ static HRESULT LocalPresent(IDXGISwapChain* pSwapChain, UINT SyncInterval, UINT 
             LOG_DEBUG("D3D11Device captured");
 
         _dx11Device = true;
-
-        if (isCurrent)
-        {
-            State::Instance().swapchainApi = DX11;
-            State::Instance().currentD3D11Device = device;
-        }
+        State::Instance().swapchainApi = DX11;
+        State::Instance().currentD3D11Device = device;
     }
     else if (pDevice->QueryInterface(IID_PPV_ARGS(&cq)) == S_OK)
     {
@@ -429,13 +346,10 @@ static HRESULT LocalPresent(IDXGISwapChain* pSwapChain, UINT SyncInterval, UINT 
         if (Util::CheckForRealObject(__FUNCTION__, cq, (IUnknown**) &realQueue))
             cq = realQueue;
 
-        if (isCurrent)
-        {
-            State::Instance().swapchainApi = DX12;
+        State::Instance().swapchainApi = DX12;
 
-            if (State::Instance().currentCommandQueue == nullptr)
-                State::Instance().currentCommandQueue = cq;
-        }
+        if (State::Instance().currentCommandQueue == nullptr)
+            State::Instance().currentCommandQueue = cq;
 
         if (cq->GetDevice(IID_PPV_ARGS(&device12)) == S_OK)
         {
@@ -446,9 +360,7 @@ static HRESULT LocalPresent(IDXGISwapChain* pSwapChain, UINT SyncInterval, UINT 
 
             _dx12Device = true;
 
-            if (isCurrent)
-                State::Instance().currentD3D12Device = device12;
-
+            State::Instance().currentD3D12Device = device12;
             D3D12Hooks::HookDevice(device12);
         }
     }
@@ -461,14 +373,14 @@ static HRESULT LocalPresent(IDXGISwapChain* pSwapChain, UINT SyncInterval, UINT 
 
     InputCommon::update();
 
-    // Upscaler GPU time computation
+                                    
     if (willPresent && (fg == nullptr || !fg->IsActive() || fg->IsPaused()))
     {
         if (auto currentFeature = State::Instance().currentFeature; currentFeature != nullptr)
         {
             std::optional<double> upscalerTimeOpt {};
 
-            // If using DX11 with DX12 interop
+                                              
             if (State::Instance().swapchainInteropApi == SwapchainInteropApi::Dx11wDx12)
             {
                 if (State::Instance().currentD3D11Device != nullptr &&
@@ -483,13 +395,13 @@ static HRESULT LocalPresent(IDXGISwapChain* pSwapChain, UINT SyncInterval, UINT 
                     context->Release();
                 }
             }
-            // If DX12
+                      
             else if (cq != nullptr && currentFeature->Api() == API::DX12 && !currentFeature->IsWithDx12())
             {
                 if (upscalerTimeOpt = currentFeature->ReadUpscalerTime(cq); upscalerTimeOpt.has_value())
                     currentFeature->ReadDetailedGpuTimes(cq, State::Instance().detailedGpuTimes);
             }
-            // If DX11
+                      
             else if (device != nullptr && (currentFeature->Api() == API::DX11 || currentFeature->IsWithDx12()))
             {
                 ID3D11DeviceContext* context = nullptr;
@@ -504,7 +416,7 @@ static HRESULT LocalPresent(IDXGISwapChain* pSwapChain, UINT SyncInterval, UINT 
             if (upscalerTimeOpt.has_value())
             {
                 auto upscalerTime = upscalerTimeOpt.value();
-                // filter out possibly wrong measured high values
+                                                                 
                 if (upscalerTime < 100.0)
                 {
                     State::Instance().frameTimeMutex.lock();
@@ -516,7 +428,7 @@ static HRESULT LocalPresent(IDXGISwapChain* pSwapChain, UINT SyncInterval, UINT 
         }
     }
 
-    // Fallback when FGPresent is not hooked for V-sync
+                                                       
     if (willPresent && Config::Instance()->ForceVsync.has_value())
     {
         LOG_DEBUG("ForceVsync: {}, VsyncInterval: {}, SCAllowTearing: {}, realExclusiveFullscreen: {}",
@@ -527,12 +439,7 @@ static HRESULT LocalPresent(IDXGISwapChain* pSwapChain, UINT SyncInterval, UINT 
         {
             SyncInterval = 0;
 
-            // This swapchain's flags, the global ones can belong to a released or another swapchain
-            DXGI_SWAP_CHAIN_DESC scDesc {};
-            bool allowTearing = pSwapChain->GetDesc(&scDesc) == S_OK &&
-                                (scDesc.Flags & DXGI_SWAP_CHAIN_FLAG_ALLOW_TEARING) != 0 && scDesc.Windowed;
-
-            if (allowTearing)
+            if (State::Instance().SCAllowTearing && !State::Instance().realExclusiveFullscreen)
             {
                 LOG_DEBUG("Adding DXGI_PRESENT_ALLOW_TEARING");
                 Flags |= DXGI_PRESENT_ALLOW_TEARING;
@@ -540,7 +447,7 @@ static HRESULT LocalPresent(IDXGISwapChain* pSwapChain, UINT SyncInterval, UINT 
         }
         else
         {
-            // Remove allow tearing
+                                   
             SyncInterval = Config::Instance()->VsyncInterval.value_or_default();
 
             if (SyncInterval < 1)
@@ -558,7 +465,7 @@ static HRESULT LocalPresent(IDXGISwapChain* pSwapChain, UINT SyncInterval, UINT 
 
     if (willPresent)
     {
-        // Tick feature to let it know if it's frozen
+                                                     
         if (auto currentFeature = State::Instance().currentFeature; currentFeature != nullptr)
         {
             if (auto currentFg = State::Instance().currentFG; currentFg != nullptr)
@@ -567,7 +474,7 @@ static HRESULT LocalPresent(IDXGISwapChain* pSwapChain, UINT SyncInterval, UINT 
                 currentFeature->TickFrozenCheck();
         }
 
-        // Draw overlay
+                       
         MenuOverlayDx::Present(pSwapChain, SyncInterval, Flags, pPresentParameters, pDevice, hWnd, isUWP);
 
         if (State::Instance().activeFgOutput == FGOutput::FSRFG || State::Instance().activeFgOutput == FGOutput::XeFG)
@@ -575,8 +482,8 @@ static HRESULT LocalPresent(IDXGISwapChain* pSwapChain, UINT SyncInterval, UINT 
             auto fgIsActive = fg != nullptr && fg->IsActive() && !fg->IsPaused();
             InputAntiLag2::injectAl2Context(pSwapChain, fgIsActive);
 
-            // For the Reflex output (and AntiLag 2 with XeFG), the generated and real frames' presents as DLSSG
-            // reports them
+                                                                                                                
+                           
             if (fgIsActive && pDevice != nullptr && pDevice->QueryInterface(IID_PPV_ARGS(&fgPresentQueue)) == S_OK)
             {
                 fgFrameMultiplier = fg->GetInterpolatedFrameCount() + 1;
@@ -585,17 +492,17 @@ static HRESULT LocalPresent(IDXGISwapChain* pSwapChain, UINT SyncInterval, UINT 
         }
         else
         {
-            // The game's DLSSG presents through here
+                                                     
             InputCommon::dlssg_present();
         }
 
-        if (isCurrent)
-            State::Instance().frameCount++;
+        _frameCounter++;
+        State::Instance().frameCount = _frameCounter;
     }
 
     LOG_DEBUG("Calling original present");
 
-    // swapchain present
+                        
     if (pPresentParameters == nullptr)
         presentResult = pSwapChain->Present(SyncInterval, Flags);
     else
@@ -609,8 +516,7 @@ static HRESULT LocalPresent(IDXGISwapChain* pSwapChain, UINT SyncInterval, UINT 
         fgPresentQueue->Release();
     }
 
-    // DXGI_STATUS_OCCLUDED etc. are not errors
-    if (SUCCEEDED(presentResult))
+    if (presentResult == S_OK)
     {
         LOG_DEBUG("Original present result: {:X}", (UINT) presentResult);
     }
@@ -635,91 +541,9 @@ static HRESULT LocalPresent(IDXGISwapChain* pSwapChain, UINT SyncInterval, UINT 
     return presentResult;
 }
 
-static void UpdateSCBuffers(IDXGISwapChain* real, IDXGISwapChain1* real1, UINT bufferCount)
-{
-    if (bufferCount == 0 && real1 != nullptr)
-    {
-        DXGI_SWAP_CHAIN_DESC1 desc {};
-
-        if (real1->GetDesc1(&desc) == S_OK)
-            bufferCount = desc.BufferCount;
-    }
-
-    std::vector<IUnknown*> buffers;
-
-    for (UINT i = 0; i < bufferCount; i++)
-    {
-        IUnknown* buffer = nullptr;
-
-        // Same pointer the game creates its views with
-        if (real->GetBuffer(i, __uuidof(ID3D12Resource), (void**) &buffer) == S_OK)
-        {
-            buffers.push_back(buffer);
-            buffer->Release();
-        }
-    }
-
-    State::Instance().SetSCBuffers(std::move(buffers));
-}
-
-// OptiScaler FG's swapchain wraps this one, the game renders to FG's buffers which keep their format
-static bool UseForceHDR()
-{
-    return Config::Instance()->ForceHDR.value_or_default() && State::Instance().currentFGSwapchain == nullptr;
-}
-
-// Only D3D12 views of the buffers are forced to the new format
-static void ForceHDRFormat(IUnknown* device, DXGI_FORMAT& format)
-{
-    if (!UseForceHDR() || device == nullptr)
-        return;
-
-    ID3D12CommandQueue* cq = nullptr;
-    if (device->QueryInterface(IID_PPV_ARGS(&cq)) != S_OK)
-        return;
-
-    cq->Release();
-    format = Config::Instance()->UseHDR10.value_or_default() ? DXGI_FORMAT_R10G10B10A2_UNORM
-                                                             : DXGI_FORMAT_R16G16B16A16_FLOAT;
-}
-
-static void SetForcedHDRColorSpace(IDXGISwapChain3* swapchain)
-{
-    LOG_INFO("Force HDR on");
-
-    if (swapchain == nullptr || Config::Instance()->SkipColorSpace.value_or_default())
-        return;
-
-    DXGI_COLOR_SPACE_TYPE hdrCS = Config::Instance()->UseHDR10.value_or_default()
-                                      ? DXGI_COLOR_SPACE_RGB_FULL_G2084_NONE_P2020
-                                      : DXGI_COLOR_SPACE_RGB_FULL_G10_NONE_P709;
-
-    UINT css = 0;
-    auto result = swapchain->CheckColorSpaceSupport(hdrCS, &css);
-
-    if (result != S_OK)
-    {
-        LOG_ERROR("CheckColorSpaceSupport error: {:X}", (UINT) result);
-        return;
-    }
-
-    if (DXGI_SWAP_CHAIN_COLOR_SPACE_SUPPORT_FLAG_PRESENT & css)
-    {
-        result = swapchain->SetColorSpace1(hdrCS);
-
-        if (result != S_OK)
-        {
-            LOG_ERROR("SetColorSpace1 error: {:X}", (UINT) result);
-            return;
-        }
-    }
-
-    LOG_INFO("HDR color space is set");
-}
-
 WrappedIDXGISwapChain4::WrappedIDXGISwapChain4(IDXGISwapChain* real, IUnknown* pDevice, HWND hWnd, UINT flags,
-                                               bool isUWP, IUnknown* owner)
-    : _real(real), _owner(owner != nullptr ? owner : real), _device(pDevice), _handle(hWnd), _refcount(1), _uwp(isUWP)
+                                               bool isUWP)
+    : _real(real), _device(pDevice), _handle(hWnd), _refcount(1), _uwp(isUWP)
 {
     _id = ++scCount;
     _lastFlags = flags;
@@ -750,14 +574,9 @@ WrappedIDXGISwapChain4::WrappedIDXGISwapChain4(IDXGISwapChain* real, IUnknown* p
 
 WrappedIDXGISwapChain4::~WrappedIDXGISwapChain4() {}
 
-//
+  
 HRESULT STDMETHODCALLTYPE WrappedIDXGISwapChain4::QueryInterface(REFIID riid, void** ppvObject)
 {
-    if (ppvObject == nullptr)
-        return E_POINTER;
-
-    *ppvObject = nullptr;
-
     LOG_TRACE("Caller: {}", Util::WhoIsTheCaller(_ReturnAddress()));
 
     if (riid == __uuidof(IDXGISwapChain))
@@ -844,7 +663,7 @@ HRESULT STDMETHODCALLTYPE WrappedIDXGISwapChain4::QueryInterface(REFIID riid, vo
     }
     else if (XeFGInputs::IsXeFGSwapChainIID(riid))
     {
-        // Only checked for, never called
+                                         
         AddRef();
         *ppvObject = this;
         return S_OK;
@@ -856,82 +675,64 @@ HRESULT STDMETHODCALLTYPE WrappedIDXGISwapChain4::QueryInterface(REFIID riid, vo
 
 ULONG STDMETHODCALLTYPE WrappedIDXGISwapChain4::AddRef()
 {
-    ULONG count = InterlockedIncrement(&_refcount);
-    LOG_TRACE("Count: {}, caller: {}", count, Util::WhoIsTheCaller(_ReturnAddress()));
-    return count;
+    InterlockedIncrement(&_refcount);
+    LOG_TRACE("Count: {}, caller: {}", _refcount, Util::WhoIsTheCaller(_ReturnAddress()));
+    return _refcount;
 }
 
 ULONG STDMETHODCALLTYPE WrappedIDXGISwapChain4::Release()
 {
     ULONG ret = InterlockedDecrement(&_refcount);
 
-    LOG_TRACE("Count: {}, caller: {}", ret, Util::WhoIsTheCaller(_ReturnAddress()));
+    LOG_TRACE("Count: {}, caller: {}", _refcount, Util::WhoIsTheCaller(_ReturnAddress()));
 
     if (ret == 0)
     {
-        {
 #ifdef USE_LOCAL_MUTEX
-            OwnedLockGuard lock(_localMutex, 999);
+        OwnedLockGuard lock(_localMutex, 999);
 #endif
 
-            const bool isCurrent = IsCurrentSwapchain(this);
+        MenuOverlayDx::CleanupRenderTarget(true, _handle);
 
-            // Menu's last command list can still be running
-            if (HasMenu(this, _handle))
-            {
-                WaitForGPUIdle(_device);
-                MenuOverlayDx::CleanupRenderTarget(true, _handle);
-            }
+        if (State::Instance().currentSwapchain == this)
+            State::Instance().currentSwapchain = nullptr;
 
-            if (State::Instance().currentSwapchain == this)
-                State::Instance().currentSwapchain = nullptr;
+        if (State::Instance().currentRealSwapchain == this)
+            State::Instance().currentRealSwapchain = nullptr;
 
-            if (State::Instance().currentWrappedSwapchain == this)
-                State::Instance().currentWrappedSwapchain = nullptr;
+        auto fg = State::Instance().currentFG;
+        if (fg != nullptr && fg->Mutex.getOwner() != 1 && fg->SwapchainContext() != nullptr)
+        {
+            fg->Deactivate();
+            fg->ReleaseSwapchain(_handle);
 
-            if (State::Instance().currentRealSwapchain == _real)
-                State::Instance().currentRealSwapchain = nullptr;
-
-            if (isCurrent && State::Instance().currentCommandQueue == _device)
-                State::Instance().currentCommandQueue = nullptr;
-
-            if (isCurrent)
-                State::Instance().SetSCBuffers({});
-
-            auto fg = State::Instance().currentFG;
-            if (isCurrent && fg != nullptr && fg->Mutex.getOwner() != 1 && fg->SwapchainContext() != nullptr)
-            {
-                fg->Deactivate();
-                fg->ReleaseSwapchain(_handle);
-
-                if (State::Instance().currentFGSwapchain != nullptr)
-                    State::Instance().currentFGSwapchain = nullptr;
-            }
-
-            auto refCount = _owner->Release();
-
-            // Disabled for now, cause issues with some games
-            /*
-            IDXGISwapChain* skSC = nullptr;
-            if (_real->QueryInterface(IID_IUnwrappedDXGISwapChain, (void**) &skSC) == S_OK && skSC != nullptr)
-            {
-                skSC->Release();
-                LOG_DEBUG("Found SK swapchain, skip releasing of main swapchain");
-            }
-            else
-            {
-                // Release real swapchain, otherwise it can cause issues when re-creating swapchain with same handle
-                while (refCount > 0)
-                {
-                    LOG_DEBUG("Waiting for real swapchain to be released, refCount: {}", refCount);
-                    std::this_thread::sleep_for(std::chrono::milliseconds(100));
-                    refCount = _real->Release();
-                }
-            }
-            */
-
-            LOG_DEBUG("Owner released, refCount: {}", refCount);
+            if (State::Instance().currentFGSwapchain != nullptr)
+                State::Instance().currentFGSwapchain = nullptr;
         }
+
+        auto refCount = _real->Release();
+
+                                                         
+          
+                                       
+                                                                                                          
+         
+                            
+                                                                              
+         
+            
+         
+                                                                                                                
+                                
+             
+                                                                                               
+                                                                            
+                                            
+             
+         
+          
+
+        LOG_DEBUG("Real swapchain released, refCount: {}", refCount);
 
         delete this;
     }
@@ -939,7 +740,7 @@ ULONG STDMETHODCALLTYPE WrappedIDXGISwapChain4::Release()
     return ret;
 }
 
-//
+  
 HRESULT STDMETHODCALLTYPE WrappedIDXGISwapChain4::SetPrivateData(REFGUID Name, UINT DataSize, const void* pData)
 {
     return _real->SetPrivateData(Name, DataSize, pData);
@@ -957,21 +758,16 @@ HRESULT STDMETHODCALLTYPE WrappedIDXGISwapChain4::GetPrivateData(REFGUID Name, U
 
 HRESULT STDMETHODCALLTYPE WrappedIDXGISwapChain4::GetParent(REFIID riid, void** ppParent)
 {
-    auto result = _real->GetParent(riid, ppParent);
-
-    if (result == S_OK && Config::Instance()->DxgiFactoryWrapping.value_or_default())
-        WrappedIDXGIFactory7::WrapParent(riid, ppParent, _ReturnAddress());
-
-    return result;
+    return _real->GetParent(riid, ppParent);
 }
 
-//
+  
 HRESULT STDMETHODCALLTYPE WrappedIDXGISwapChain4::GetDevice(REFIID riid, void** ppDevice)
 {
     return _real->GetDevice(riid, ppDevice);
 }
 
-//
+  
 HRESULT STDMETHODCALLTYPE WrappedIDXGISwapChain4::Present(UINT SyncInterval, UINT Flags)
 {
     if (_real == nullptr)
@@ -985,12 +781,11 @@ HRESULT STDMETHODCALLTYPE WrappedIDXGISwapChain4::Present(UINT SyncInterval, UIN
 
     if ((Flags & DXGI_PRESENT_TEST) == 0)
     {
-        auto isCurrent = IsCurrentSwapchain(this) || State::Instance().currentSwapchain == nullptr;
-        result = LocalPresent(_real, SyncInterval, Flags, nullptr, _device, _handle, _uwp, isCurrent);
+        result = LocalPresent(_real, SyncInterval, Flags, nullptr, _device, _handle, _uwp);
 
-        // When Reflex can't be used to limit, sleep in present
-        // DXVK's DXGI presents through Vulkan where the limiter already sleeps
-        if (isCurrent && !State::Instance().reflexLimitsFps && State::Instance().activeFgOutput == FGOutput::NoFG &&
+                                                               
+                                                                               
+        if (!State::Instance().reflexLimitsFps && State::Instance().activeFgOutput == FGOutput::NoFG &&
             !IdentifyGpu::getPrimaryGpu().dxgiIsDxvk && !InputCommon::can_limit_fps())
             FrameLimit::sleep(false);
     }
@@ -1015,21 +810,27 @@ HRESULT STDMETHODCALLTYPE WrappedIDXGISwapChain4::SetFullscreenState(BOOL Fullsc
 
     HRESULT result = S_OK;
 
-    // Unlock the locked FG, currentFG can change meanwhile
-    auto lockedFG = State::Instance().currentFG;
     bool ffxLock = false;
 
     {
+#ifdef USE_LOCAL_MUTEX
+                                                 
+                                                                                   
+        if (!(_localMutex.getOwner() == 4 && State::Instance().activeFgNvngx != FGNvngxReplacement::None))
+        {
+            OwnedLockGuard lock(_localMutex, 3);
+        }
+#endif
         if (Config::Instance()->FGUseMutexForSwapchain.value_or_default())
         {
 
-            if (lockedFG != nullptr && lockedFG->IsActive() && !lockedFG->IsPaused() &&
-                lockedFG->Mutex.getOwner() != 3 && !lockedFG->Mutex.isLockedByThisThread())
+            if (State::Instance().currentFG != nullptr && State::Instance().currentFG->IsActive() &&
+                State::Instance().currentFG->Mutex.getOwner() != 3)
             {
-                LOG_TRACE("Waiting ffxMutex 7, current: {}", lockedFG->Mutex.getOwner());
-                lockedFG->Mutex.lock(7);
+                LOG_TRACE("Waiting ffxMutex 3, current: {}", State::Instance().currentFG->Mutex.getOwner());
+                State::Instance().currentFG->Mutex.lock(3);
                 ffxLock = true;
-                LOG_TRACE("Accuired ffxMutex: {}", lockedFG->Mutex.getOwner());
+                LOG_TRACE("Accuired ffxMutex: {}", State::Instance().currentFG->Mutex.getOwner());
             }
             else
             {
@@ -1037,12 +838,11 @@ HRESULT STDMETHODCALLTYPE WrappedIDXGISwapChain4::SetFullscreenState(BOOL Fullsc
             }
         }
 
+        State::Instance().realExclusiveFullscreen = Fullscreen;
+
         result = _real->SetFullscreenState(Fullscreen, pTarget);
 
-        if (result == S_OK && IsCurrentSwapchain(this))
-            State::Instance().realExclusiveFullscreen = Fullscreen;
-
-        if (FAILED(result))
+        if (result != S_OK)
             LOG_ERROR("result: {:X}", (UINT) result);
         else
             LOG_DEBUG("result: {:X}", result);
@@ -1050,8 +850,8 @@ HRESULT STDMETHODCALLTYPE WrappedIDXGISwapChain4::SetFullscreenState(BOOL Fullsc
 
     if (ffxLock)
     {
-        LOG_TRACE("Releasing ffxMutex: {}", lockedFG->Mutex.getOwner());
-        lockedFG->Mutex.unlockThis(7);
+        LOG_TRACE("Releasing ffxMutex: {}", State::Instance().currentFG->Mutex.getOwner());
+        State::Instance().currentFG->Mutex.unlockThis(3);
     }
 
     return result;
@@ -1069,118 +869,104 @@ HRESULT STDMETHODCALLTYPE WrappedIDXGISwapChain4::ResizeBuffers(UINT BufferCount
 {
     LOG_DEBUG("");
 
-    // Owner 7 is a mode switch waiting for the window to handle this resize
-    // Unlock the locked FG, currentFG can change meanwhile
-    auto lockedFG = State::Instance().currentFG;
-    bool ffxLock = false;
-    if (lockedFG != nullptr && Config::Instance()->FGUseMutexForSwapchain.value_or_default() &&
-        !(lockedFG->Mutex.getOwner() == 7 && InSendMessage()) && !lockedFG->Mutex.isLockedByThisThread())
+#ifdef USE_LOCAL_MUTEX
+                                             
+                                                                               
+    if (!(_localMutex.getOwner() == 4 && State::Instance().activeFgNvngx != FGNvngxReplacement::None))
     {
-        LOG_TRACE("Waiting ffxMutex 3, current: {}", lockedFG->Mutex.getOwner());
-        lockedFG->Mutex.lock(3);
-        ffxLock = true;
-        LOG_TRACE("Accuired ffxMutex: {}", lockedFG->Mutex.getOwner());
+        OwnedLockGuard lock(_localMutex, 1);
+    }
+#endif
+
+    if (State::Instance().currentFG != nullptr && Config::Instance()->FGUseMutexForSwapchain.value_or_default())
+    {
+        LOG_TRACE("Waiting ffxMutex 3, current: {}", State::Instance().currentFG->Mutex.getOwner());
+        State::Instance().currentFG->Mutex.lock(3);
+        LOG_TRACE("Accuired ffxMutex: {}", State::Instance().currentFG->Mutex.getOwner());
     }
 
     HRESULT result;
     DXGI_SWAP_CHAIN_DESC desc {};
     _real->GetDesc(&desc);
 
-    // Menu's last command list can still be running
-    WaitForGPUIdle(_device);
-
-    if (IsCurrentSwapchain(this))
+    if (Config::Instance()->IsFGEnabled())
     {
-        if (Config::Instance()->IsFGEnabled())
-        {
-            State::Instance().fgResetCapturedResources = true;
-            State::Instance().fgOnlyUseCapturedResources = false;
-            State::Instance().fgChanged = true;
-        }
-
-        State::Instance().scChanged = true;
+        State::Instance().fgResetCapturedResources = true;
+        State::Instance().fgOnlyUseCapturedResources = false;
+        State::Instance().fgChanged = true;
     }
 
-    if (HasMenu(this, _handle))
-        MenuOverlayDx::CleanupRenderTarget(true, _handle);
+    MenuOverlayDx::CleanupRenderTarget(true, _handle);
 
-    // V-Sync override creates flip model with ALLOW_TEARING, game's resize params must follow it
-    if (Config::Instance()->OverrideVsync.value_or_default())
+    State::Instance().scChanged = true;
+
+    if (Config::Instance()->OverrideVsync.value_or_default() && !State::Instance().SCExclusiveFullscreen &&
+        State::Instance().currentFG == nullptr)
     {
-        DXGI_SWAP_CHAIN_DESC scDesc {};
-        if (_real->GetDesc(&scDesc) == S_OK)
-        {
-            LOG_DEBUG("Overriding flags");
+        LOG_DEBUG("Overriding flags");
+        SwapChainFlags |= DXGI_SWAP_CHAIN_FLAG_ALLOW_TEARING;
 
-            // ALLOW_TEARING can't change on resize
-            SwapChainFlags = (SwapChainFlags & ~DXGI_SWAP_CHAIN_FLAG_ALLOW_TEARING) |
-                             (scDesc.Flags & DXGI_SWAP_CHAIN_FLAG_ALLOW_TEARING);
-
-            // Flip model needs 2 buffers, 0 keeps the current count
-            if (BufferCount == 1 && (scDesc.SwapEffect == DXGI_SWAP_EFFECT_FLIP_DISCARD ||
-                                     scDesc.SwapEffect == DXGI_SWAP_EFFECT_FLIP_SEQUENTIAL))
-            {
-                BufferCount = 2;
-            }
-        }
+        if (BufferCount < 2)
+            BufferCount = 2;
     }
 
-    if (IsCurrentSwapchain(this))
-        State::Instance().SCAllowTearing = (SwapChainFlags & DXGI_SWAP_CHAIN_FLAG_ALLOW_TEARING) > 0;
+    State::Instance().SCAllowTearing = (SwapChainFlags & DXGI_SWAP_CHAIN_FLAG_ALLOW_TEARING) > 0;
 
     LOG_DEBUG("BufferCount: {0}, Width: {1}, Height: {2}, NewFormat: {3}, SwapChainFlags: {4:X}", BufferCount, Width,
               Height, (UINT) NewFormat, SwapChainFlags);
 
-    // Release swapchain backbuffers to prevent errors when resizing
-    /*
+    WaitForGPUIdle(_device);
 
-    const bool outputRequiresRelease =
-        State::Instance().activeFgOutput == FGOutput::FSRFG || State::Instance().activeFgOutput == FGOutput::XeFG;
+                                                                    
+      
 
-    if (outputRequiresRelease && State::Instance().currentFG != nullptr)
-    {
-        IDXGISwapChain* skSC = nullptr;
-        if (_real->QueryInterface(IID_IUnwrappedDXGISwapChain, (void**) &skSC) == S_OK && skSC != nullptr)
-        {
-            skSC->Release();
-            LOG_DEBUG("Found SK swapchain, skip releasing backbuffers of main swapchain");
-        }
-        else
-        {
-            LOG_DEBUG("Releasing backbuffers, count: {}", desc.BufferCount);
+                                      
+                                                                                                                  
 
-            for (UINT i = 0; i < desc.BufferCount; i++)
-            {
-                ID3D12Resource* backBuffer = nullptr;
-                auto bbResult = _real->GetBuffer(i, IID_PPV_ARGS(&backBuffer));
+                                                                        
+     
+                                       
+                                                                                                          
+         
+                            
+                                                                                          
+         
+            
+         
+                                                                            
 
-                if (bbResult == S_OK)
-                {
-                    backBuffer->AddRef();
+                                                       
+             
+                                                     
+                                                                               
 
-                    auto refCount = backBuffer->Release();
-                    refCount = backBuffer->Release();
-                    LOG_DEBUG("Current backbuffer {}, RefCount {}", i, refCount);
+                                     
+                 
+                                         
 
-                    while (refCount > 1 && refCount < 4294967200ul)
-                    {
-                        refCount = backBuffer->Release();
-                        LOG_DEBUG("Releasing backbuffer {}, RefCount {}", i, refCount);
-                    }
+                                                          
+                                                     
+                                                                                 
 
-                    LOG_DEBUG("Backbuffer {}, RefCount {}", i, refCount);
-                }
-                else
-                {
-                    LOG_DEBUG("GetBuffer failed for index {}: {:X}", i, (UINT) bbResult);
-                    break;
-                }
-            }
-        }
+                                                                   
+                     
+                                                         
+                                                                                       
+                     
 
-        std::this_thread::sleep_for(std::chrono::milliseconds(100));
-    }
-    */
+                                                                         
+                 
+                    
+                 
+                                                                                         
+                          
+                 
+             
+         
+
+                                                                    
+     
+      
 
 #ifdef DXGI_DEBUG_ENABLED
     ReportDXGILiveObjects();
@@ -1189,9 +975,6 @@ HRESULT STDMETHODCALLTYPE WrappedIDXGISwapChain4::ResizeBuffers(UINT BufferCount
     ReportD3D12LiveObjects(State::Instance().currentD3D12Device);
 #endif
 #endif
-
-    if (IsCurrentSwapchain(this))
-        ForceHDRFormat(_device, NewFormat);
 
     if (Config::Instance()->FGDontUseSwapchainBuffers.value_or_default())
     {
@@ -1206,9 +989,8 @@ HRESULT STDMETHODCALLTYPE WrappedIDXGISwapChain4::ResizeBuffers(UINT BufferCount
         result = _real->ResizeBuffers(BufferCount, Width, Height, NewFormat, SwapChainFlags);
     }
 
-    // Game recreates its views before the next present, resource tracking filters them by swapchain size
-    if (SUCCEEDED(result) && IsCurrentSwapchain(this) &&
-        _real->GetDesc(&State::Instance().currentSwapchainDesc) != S_OK)
+                                                                                                         
+    if (result == S_OK && _real->GetDesc(&State::Instance().currentSwapchainDesc) != S_OK)
         LOG_WARN("Can't get swapchain desc!");
 
     if (result == DXGI_ERROR_DEVICE_REMOVED && State::Instance().currentD3D12Device != nullptr)
@@ -1219,7 +1001,7 @@ HRESULT STDMETHODCALLTYPE WrappedIDXGISwapChain4::ResizeBuffers(UINT BufferCount
         ReadDxgiInfoQueue();
 #endif
 
-    if (SUCCEEDED(result) && State::Instance().currentFeature == nullptr)
+    if (result == S_OK && State::Instance().currentFeature == nullptr)
     {
         State::Instance().screenWidth = static_cast<float>(Width);
         State::Instance().screenHeight = static_cast<float>(Height);
@@ -1227,20 +1009,82 @@ HRESULT STDMETHODCALLTYPE WrappedIDXGISwapChain4::ResizeBuffers(UINT BufferCount
         State::Instance().lastMipBiasMax = -100.0f;
     }
 
-    // Crude implementation of EndlesslyFlowering's AutoHDR-ReShade
-    // https://github.com/EndlesslyFlowering/AutoHDR-ReShade
-    if (SUCCEEDED(result) && UseForceHDR() && IsGameOutput(this, _handle))
-        SetForcedHDRColorSpace(_real3);
+                                                                   
+                                                            
+    if (Config::Instance()->ForceHDR.value_or_default())
+    {
+        LOG_INFO("Force HDR on");
 
-    if (SUCCEEDED(result) && UseForceHDR() && IsCurrentSwapchain(this))
-        UpdateSCBuffers(_real, _real1, BufferCount);
+        do
+        {
+            if (_real3 == nullptr)
+                break;
+
+            NewFormat = DXGI_FORMAT_R16G16B16A16_FLOAT;
+            DXGI_COLOR_SPACE_TYPE hdrCS = DXGI_COLOR_SPACE_RGB_FULL_G10_NONE_P709;
+
+            if (Config::Instance()->UseHDR10.value_or_default())
+            {
+                NewFormat = DXGI_FORMAT_R10G10B10A2_UNORM;
+                hdrCS = DXGI_COLOR_SPACE_RGB_FULL_G2084_NONE_P2020;
+            }
+
+            if (!Config::Instance()->SkipColorSpace.value_or_default())
+            {
+                UINT css = 0;
+
+                result = _real3->CheckColorSpaceSupport(hdrCS, &css);
+
+                if (result != S_OK)
+                {
+                    LOG_ERROR("CheckColorSpaceSupport error: {:X}", (UINT) result);
+                    break;
+                }
+
+                if (DXGI_SWAP_CHAIN_COLOR_SPACE_SUPPORT_FLAG_PRESENT & css)
+                {
+                    result = _real3->SetColorSpace1(hdrCS);
+
+                    if (result != S_OK)
+                    {
+                        LOG_ERROR("SetColorSpace1 error: {:X}", (UINT) result);
+                        break;
+                    }
+                }
+
+                LOG_INFO("HDR format and color space are set");
+            }
+
+        } while (false);
+    }
+
+    State::Instance().scBuffers.clear();
+    UINT bc = BufferCount;
+    if (bc == 0 && _real1 != nullptr)
+    {
+        DXGI_SWAP_CHAIN_DESC1 desc {};
+
+        if (_real1->GetDesc1(&desc) == S_OK)
+            bc = desc.BufferCount;
+    }
+
+    for (UINT i = 0; i < bc; i++)
+    {
+        IUnknown* buffer;
+
+        if (_real->GetBuffer(i, IID_PPV_ARGS(&buffer)) == S_OK)
+        {
+            State::Instance().scBuffers.push_back(buffer);
+            buffer->Release();
+        }
+    }
 
     LOG_DEBUG("result: {0:X}", (UINT) result);
 
-    if (ffxLock)
+    if (State::Instance().currentFG != nullptr && Config::Instance()->FGUseMutexForSwapchain.value_or_default())
     {
-        LOG_TRACE("Releasing ffxMutex: {}", lockedFG->Mutex.getOwner());
-        lockedFG->Mutex.unlockThis(3);
+        LOG_TRACE("Releasing ffxMutex: {}", State::Instance().currentFG->Mutex.getOwner());
+        State::Instance().currentFG->Mutex.unlockThis(3);
     }
 
     CheckForHdrOutput();
@@ -1268,7 +1112,7 @@ HRESULT STDMETHODCALLTYPE WrappedIDXGISwapChain4::GetLastPresentCount(UINT* pLas
     return _real->GetLastPresentCount(pLastPresentCount);
 }
 
-//
+  
 HRESULT STDMETHODCALLTYPE WrappedIDXGISwapChain4::GetDesc1(DXGI_SWAP_CHAIN_DESC1* pDesc)
 {
     return _real1->GetDesc1(pDesc);
@@ -1300,12 +1144,11 @@ HRESULT STDMETHODCALLTYPE WrappedIDXGISwapChain4::Present1(UINT SyncInterval, UI
 
     if ((Flags & DXGI_PRESENT_TEST) == 0)
     {
-        auto isCurrent = IsCurrentSwapchain(this) || State::Instance().currentSwapchain == nullptr;
-        result = LocalPresent(_real1, SyncInterval, Flags, pPresentParameters, _device, _handle, _uwp, isCurrent);
+        result = LocalPresent(_real1, SyncInterval, Flags, pPresentParameters, _device, _handle, _uwp);
 
-        // When Reflex can't be used to limit, sleep in present
-        // DXVK's DXGI presents through Vulkan where the limiter already sleeps
-        if (isCurrent && !State::Instance().reflexLimitsFps && State::Instance().activeFgOutput == FGOutput::NoFG &&
+                                                               
+                                                                               
+        if (!State::Instance().reflexLimitsFps && State::Instance().activeFgOutput == FGOutput::NoFG &&
             !IdentifyGpu::getPrimaryGpu().dxgiIsDxvk && !InputCommon::can_limit_fps())
             FrameLimit::sleep(false);
     }
@@ -1347,7 +1190,7 @@ HRESULT STDMETHODCALLTYPE WrappedIDXGISwapChain4::GetRotation(DXGI_MODE_ROTATION
     return _real1->GetRotation(pRotation);
 }
 
-//
+  
 HRESULT STDMETHODCALLTYPE WrappedIDXGISwapChain4::SetSourceSize(UINT Width, UINT Height)
 {
     return _real2->SetSourceSize(Width, Height);
@@ -1386,7 +1229,7 @@ HRESULT STDMETHODCALLTYPE WrappedIDXGISwapChain4::GetMatrixTransform(DXGI_MATRIX
 UINT STDMETHODCALLTYPE WrappedIDXGISwapChain4::GetCurrentBackBufferIndex(void)
 {
     auto index = _real3->GetCurrentBackBufferIndex();
-    // LOG_TRACE("index: {}", index);
+                                     
     return index;
 }
 
@@ -1400,7 +1243,7 @@ HRESULT STDMETHODCALLTYPE WrappedIDXGISwapChain4::SetColorSpace1(DXGI_COLOR_SPAC
 {
     auto result = _real3->SetColorSpace1(ColorSpace);
 
-    if (SUCCEEDED(result) && IsGameOutput(this, _handle))
+    if (SUCCEEDED(result))
     {
         UpdateOutputColorSpace(ColorSpace);
 
@@ -1421,74 +1264,63 @@ HRESULT STDMETHODCALLTYPE WrappedIDXGISwapChain4::ResizeBuffers1(UINT BufferCoun
 {
     LOG_DEBUG("");
 
-    // Owner 7 is a mode switch waiting for the window to handle this resize
-    // Unlock the locked FG, currentFG can change meanwhile
-    auto lockedFG = State::Instance().currentFG;
-    bool ffxLock = false;
-    if (lockedFG != nullptr && Config::Instance()->FGUseMutexForSwapchain.value_or_default() &&
-        !(lockedFG->Mutex.getOwner() == 7 && InSendMessage()) && !lockedFG->Mutex.isLockedByThisThread())
+#ifdef USE_LOCAL_MUTEX
+                                             
+                                                                               
+    if (!(_localMutex.getOwner() == 4 && State::Instance().activeFgNvngx != FGNvngxReplacement::None))
     {
-        LOG_TRACE("Waiting ffxMutex 3, current: {}", lockedFG->Mutex.getOwner());
-        lockedFG->Mutex.lock(3);
-        ffxLock = true;
-        LOG_TRACE("Accuired ffxMutex: {}", lockedFG->Mutex.getOwner());
+        OwnedLockGuard lock(_localMutex, 2);
+    }
+#endif
+
+    if (*ppPresentQueue != nullptr)
+    {
+        auto state = &State::Instance();
+        state->currentCommandQueue = (ID3D12CommandQueue*) *ppPresentQueue;
+        _device = state->currentCommandQueue;
     }
 
-    // Menu's last command list can still be running
-    WaitForGPUIdle(_device);
+    if (State::Instance().activeFgOutput == FGOutput::FSRFG &&
+        Config::Instance()->FGUseMutexForSwapchain.value_or_default())
+    {
+        LOG_TRACE("Waiting ffxMutex 3, current: {}", State::Instance().currentFG->Mutex.getOwner());
+        State::Instance().currentFG->Mutex.lock(3);
+        LOG_TRACE("Accuired ffxMutex: {}", State::Instance().currentFG->Mutex.getOwner());
+    }
 
     HRESULT result = E_FAIL;
     DXGI_SWAP_CHAIN_DESC desc {};
     _real->GetDesc(&desc);
 
-    if (IsCurrentSwapchain(this))
+    if (Config::Instance()->IsFGEnabled())
     {
-        if (Config::Instance()->IsFGEnabled())
-        {
-            State::Instance().fgResetCapturedResources = true;
-            State::Instance().fgOnlyUseCapturedResources = false;
-            State::Instance().fgChanged = true;
-        }
-
-        State::Instance().scChanged = true;
+        State::Instance().fgResetCapturedResources = true;
+        State::Instance().fgOnlyUseCapturedResources = false;
+        State::Instance().fgChanged = true;
     }
 
-    if (HasMenu(this, _handle))
-        MenuOverlayDx::CleanupRenderTarget(true, _handle);
+    MenuOverlayDx::CleanupRenderTarget(true, _handle);
 
-    // V-Sync override creates flip model with ALLOW_TEARING, game's resize params must follow it
-    if (Config::Instance()->OverrideVsync.value_or_default())
+    State::Instance().scChanged = true;
+
+    if (Config::Instance()->OverrideVsync.value_or_default() && !State::Instance().SCExclusiveFullscreen &&
+        State::Instance().currentFG == nullptr)
     {
-        DXGI_SWAP_CHAIN_DESC scDesc {};
-        if (_real->GetDesc(&scDesc) == S_OK)
-        {
-            LOG_DEBUG("Overriding flags");
+        LOG_DEBUG("Overriding flags");
+        SwapChainFlags |= DXGI_SWAP_CHAIN_FLAG_ALLOW_TEARING;
 
-            // ALLOW_TEARING can't change on resize
-            SwapChainFlags = (SwapChainFlags & ~DXGI_SWAP_CHAIN_FLAG_ALLOW_TEARING) |
-                             (scDesc.Flags & DXGI_SWAP_CHAIN_FLAG_ALLOW_TEARING);
-
-            // Flip model needs 2 buffers, 0 keeps the current count
-            if (BufferCount == 1 && (scDesc.SwapEffect == DXGI_SWAP_EFFECT_FLIP_DISCARD ||
-                                     scDesc.SwapEffect == DXGI_SWAP_EFFECT_FLIP_SEQUENTIAL))
-            {
-                BufferCount = 2;
-            }
-        }
+        if (BufferCount < 2)
+            BufferCount = 2;
     }
 
-    if (IsCurrentSwapchain(this))
-        State::Instance().SCAllowTearing = (SwapChainFlags & DXGI_SWAP_CHAIN_FLAG_ALLOW_TEARING) > 0;
+    State::Instance().SCAllowTearing = (SwapChainFlags & DXGI_SWAP_CHAIN_FLAG_ALLOW_TEARING) > 0;
 
     LOG_DEBUG("BufferCount: {}, Width: {}, Height: {}, NewFormat: {}, SwapChainFlags: {:X}", BufferCount, Width, Height,
               (UINT) Format, SwapChainFlags);
 
-    if (IsCurrentSwapchain(this))
-        ForceHDRFormat(_device, Format);
+    WaitForGPUIdle(_device);
 
-    bool skResized = false;
-
-    // Release swapchain backbuffers to prevent errors when resizing
+                                                                    
     const bool isUsingOptiFgFeature =
         State::Instance().activeFgOutput == FGOutput::FSRFG || State::Instance().activeFgOutput == FGOutput::XeFG;
 
@@ -1498,7 +1330,6 @@ HRESULT STDMETHODCALLTYPE WrappedIDXGISwapChain4::ResizeBuffers1(UINT BufferCoun
         if (_real->QueryInterface(IID_IUnwrappedDXGISwapChain, (void**) &skSC) == S_OK && skSC != nullptr)
         {
             skSC->Release();
-            skResized = true;
             LOG_DEBUG(
                 "Found SK swapchain, skip releasing backbuffersand using ResizeBuffers instead of ResizeBuffers1");
 
@@ -1523,40 +1354,40 @@ HRESULT STDMETHODCALLTYPE WrappedIDXGISwapChain4::ResizeBuffers1(UINT BufferCoun
                 result = _real3->ResizeBuffers(BufferCount, Width, Height, Format, SwapChainFlags);
             }
         }
-        /*
-        else
-        {
-            LOG_DEBUG("Releasing backbuffers, count: {}", desc.BufferCount);
+          
+            
+         
+                                                                            
 
-            for (UINT i = 0; i < desc.BufferCount; i++)
-            {
-                ID3D12Resource* backBuffer = nullptr;
-                auto bbResult = _real->GetBuffer(i, IID_PPV_ARGS(&backBuffer));
+                                                       
+             
+                                                     
+                                                                               
 
-                if (bbResult == S_OK)
-                {
-                    backBuffer->AddRef();
+                                     
+                 
+                                         
 
-                    auto refCount = backBuffer->Release();
-                    refCount = backBuffer->Release();
-                    LOG_DEBUG("Current backbuffer {}, RefCount {}", i, refCount);
+                                                          
+                                                     
+                                                                                 
 
-                    while (refCount > 1 && refCount < 4294967200ul)
-                    {
-                        refCount = backBuffer->Release();
-                        LOG_DEBUG("Releasing backbuffer {}, RefCount {}", i, refCount);
-                    }
+                                                                   
+                     
+                                                         
+                                                                                       
+                     
 
-                    LOG_DEBUG("Backbuffer {}, RefCount {}", i, refCount);
-                }
-                else
-                {
-                    LOG_DEBUG("GetBuffer failed for index {}: {:X}", i, (UINT) bbResult);
-                    break;
-                }
-            }
-        }
-        */
+                                                                         
+                 
+                    
+                 
+                                                                                         
+                          
+                 
+             
+         
+          
 
         std::this_thread::sleep_for(std::chrono::milliseconds(100));
     }
@@ -1569,11 +1400,7 @@ HRESULT STDMETHODCALLTYPE WrappedIDXGISwapChain4::ResizeBuffers1(UINT BufferCoun
 #endif
 #endif
 
-    if (skResized)
-    {
-        LOG_DEBUG("Resized with ResizeBuffers, result: {:X}", (UINT) result);
-    }
-    else if (Config::Instance()->FGDontUseSwapchainBuffers.value_or_default())
+    if (Config::Instance()->FGDontUseSwapchainBuffers.value_or_default())
     {
         ScopedSkipHeapCapture skipHeapCapture {};
 
@@ -1588,23 +1415,8 @@ HRESULT STDMETHODCALLTYPE WrappedIDXGISwapChain4::ResizeBuffers1(UINT BufferCoun
                                         ppPresentQueue);
     }
 
-    // Present queue only changes with a successful ResizeBuffers1, SK path resizes without it
-    if (SUCCEEDED(result) && !skResized && ppPresentQueue != nullptr && *ppPresentQueue != nullptr)
-    {
-        // Unwrapped like on creation, Release matches currentCommandQueue with it
-        IUnknown* realQueue = nullptr;
-        if (!Util::CheckForRealObject(__FUNCTION__, *ppPresentQueue, &realQueue))
-            realQueue = *ppPresentQueue;
-
-        _device = realQueue;
-
-        if (IsCurrentSwapchain(this))
-            State::Instance().currentCommandQueue = (ID3D12CommandQueue*) realQueue;
-    }
-
-    // Game recreates its views before the next present, resource tracking filters them by swapchain size
-    if (SUCCEEDED(result) && IsCurrentSwapchain(this) &&
-        _real->GetDesc(&State::Instance().currentSwapchainDesc) != S_OK)
+                                                                                                         
+    if (result == S_OK && _real->GetDesc(&State::Instance().currentSwapchainDesc) != S_OK)
         LOG_WARN("Can't get swapchain desc!");
 
     if (result == DXGI_ERROR_DEVICE_REMOVED && State::Instance().currentD3D12Device != nullptr)
@@ -1615,7 +1427,7 @@ HRESULT STDMETHODCALLTYPE WrappedIDXGISwapChain4::ResizeBuffers1(UINT BufferCoun
         ReadDxgiInfoQueue();
 #endif
 
-    if (SUCCEEDED(result) && State::Instance().currentFeature == nullptr)
+    if (result == S_OK && State::Instance().currentFeature == nullptr)
     {
         State::Instance().screenWidth = static_cast<float>(Width);
         State::Instance().screenHeight = static_cast<float>(Height);
@@ -1623,20 +1435,80 @@ HRESULT STDMETHODCALLTYPE WrappedIDXGISwapChain4::ResizeBuffers1(UINT BufferCoun
         State::Instance().lastMipBiasMax = -100.0f;
     }
 
-    // Crude implementation of EndlesslyFlowering's AutoHDR-ReShade
-    // https://github.com/EndlesslyFlowering/AutoHDR-ReShade
-    if (SUCCEEDED(result) && UseForceHDR() && IsGameOutput(this, _handle))
-        SetForcedHDRColorSpace(_real3);
+                                                                   
+                                                            
+    if (Config::Instance()->ForceHDR.value_or_default())
+    {
+        LOG_INFO("Force HDR on");
 
-    if (SUCCEEDED(result) && UseForceHDR() && IsCurrentSwapchain(this))
-        UpdateSCBuffers(_real, _real1, BufferCount);
+        do
+        {
+            Format = DXGI_FORMAT_R16G16B16A16_FLOAT;
+            DXGI_COLOR_SPACE_TYPE hdrCS = DXGI_COLOR_SPACE_RGB_FULL_G10_NONE_P709;
+
+            if (Config::Instance()->UseHDR10.value_or_default())
+            {
+                Format = DXGI_FORMAT_R10G10B10A2_UNORM;
+                hdrCS = DXGI_COLOR_SPACE_RGB_FULL_G2084_NONE_P2020;
+            }
+
+            if (!Config::Instance()->SkipColorSpace.value_or_default())
+            {
+                UINT css = 0;
+
+                auto result = _real3->CheckColorSpaceSupport(hdrCS, &css);
+
+                if (result != S_OK)
+                {
+                    LOG_ERROR("CheckColorSpaceSupport error: {:X}", (UINT) result);
+                    break;
+                }
+
+                if (DXGI_SWAP_CHAIN_COLOR_SPACE_SUPPORT_FLAG_PRESENT & css)
+                {
+                    result = _real3->SetColorSpace1(hdrCS);
+
+                    if (result != S_OK)
+                    {
+                        LOG_ERROR("SetColorSpace1 error: {:X}", (UINT) result);
+                        break;
+                    }
+                }
+
+                LOG_INFO("HDR format and color space are set");
+            }
+
+        } while (false);
+    }
+
+    State::Instance().scBuffers.clear();
+    UINT bc = BufferCount;
+    if (bc == 0 && _real1 != nullptr)
+    {
+        DXGI_SWAP_CHAIN_DESC1 desc {};
+
+        if (_real1->GetDesc1(&desc) == S_OK)
+            bc = desc.BufferCount;
+    }
+
+    for (UINT i = 0; i < bc; i++)
+    {
+        IUnknown* buffer;
+
+        if (_real->GetBuffer(i, IID_PPV_ARGS(&buffer)) == S_OK)
+        {
+            State::Instance().scBuffers.push_back(buffer);
+            buffer->Release();
+        }
+    }
 
     LOG_DEBUG("result: {0:X}", (UINT) result);
 
-    if (ffxLock)
+    if (State::Instance().activeFgOutput == FGOutput::FSRFG &&
+        Config::Instance()->FGUseMutexForSwapchain.value_or_default())
     {
-        LOG_TRACE("Releasing ffxMutex: {}", lockedFG->Mutex.getOwner());
-        lockedFG->Mutex.unlockThis(3);
+        LOG_TRACE("Releasing ffxMutex: {}", State::Instance().currentFG->Mutex.getOwner());
+        State::Instance().currentFG->Mutex.unlockThis(3);
     }
 
     CheckForHdrOutput();
@@ -1644,7 +1516,7 @@ HRESULT STDMETHODCALLTYPE WrappedIDXGISwapChain4::ResizeBuffers1(UINT BufferCoun
     return result;
 }
 
-//
+  
 HRESULT STDMETHODCALLTYPE WrappedIDXGISwapChain4::SetHDRMetaData(DXGI_HDR_METADATA_TYPE Type, UINT Size,
                                                                  void* pMetaData)
 {

@@ -4,7 +4,6 @@
 
 #include <proxies/DXGI_Proxy.h>
 #include <proxies/D3D12_Proxy.h>
-#include <misc/IdentifyGpu.h>
 
 HRESULT CreateD3D12DeviceOnAdapter(IDXGIAdapter* adapter, D3D_FEATURE_LEVEL featureLevel, ID3D12Device** device)
 {
@@ -45,70 +44,29 @@ void WithDx12::SetD3D12Objects(ID3D12Device* InDevice, ID3D12CommandQueue* InCom
     LOG_DEBUG("Using D3D12 objects, device: {:X}, queue: {:X}", (size_t) _d3d12Device, (size_t) _d3d12CommandQueue);
 }
 
-// Interop shares textures and fences, both devices must be on the same adapter
-static bool IsOnD3D11Adapter(ID3D11Device* dx11Device, ID3D12Device* dx12Device)
-{
-    if (dx11Device == nullptr || dx12Device == nullptr)
-        return true;
-
-    ScopedSkipSpoofingThread skipSpoofingThread {};
-
-    IDXGIDevice* dxgiDevice = nullptr;
-    if (FAILED(dx11Device->QueryInterface(IID_PPV_ARGS(&dxgiDevice))) || dxgiDevice == nullptr)
-        return true;
-
-    IDXGIAdapter* adapter = nullptr;
-    auto result = dxgiDevice->GetAdapter(&adapter);
-    dxgiDevice->Release();
-
-    if (FAILED(result) || adapter == nullptr)
-        return true;
-
-    DXGI_ADAPTER_DESC desc {};
-    result = adapter->GetDesc(&desc);
-    adapter->Release();
-
-    return FAILED(result) || IsEqualLUID(desc.AdapterLuid, dx12Device->GetAdapterLuid());
-}
-
 bool WithDx12::PrepareD3D12ForD3D11(ID3D11Device* InDx11Device, D3D_FEATURE_LEVEL InFeatureLevel)
 {
     if (IsInited())
     {
-        if (IsOnD3D11Adapter(InDx11Device, _d3d12Device))
-        {
-            UpdateStateObjects();
-            return true;
-        }
-
-        LOG_WARN("D3D12 device is on another adapter than the D3D11 device, creating a new one");
+        UpdateStateObjects();
+        return true;
     }
-    else if (State::Instance().currentCommandQueue != nullptr)
+
+    if (State::Instance().currentCommandQueue != nullptr)
     {
         ID3D12Device* queueDevice = nullptr;
         auto deviceResult = State::Instance().currentCommandQueue->GetDevice(IID_PPV_ARGS(&queueDevice));
 
         if (SUCCEEDED(deviceResult) && queueDevice != nullptr)
         {
-            // Queue keeps its device alive
-            queueDevice->Release();
-
-            if (IsOnD3D11Adapter(InDx11Device, queueDevice))
-            {
-                SetD3D12Objects(queueDevice, State::Instance().currentCommandQueue, D3D12_COMMAND_LIST_TYPE_DIRECT);
-                return IsInited();
-            }
-
-            LOG_WARN("Current command queue is on another adapter than the D3D11 device");
+            SetD3D12Objects(queueDevice, State::Instance().currentCommandQueue, D3D12_COMMAND_LIST_TYPE_DIRECT);
+            return IsInited();
         }
-        else
-        {
-            LOG_WARN("EnsureD3D12ForDx11: current command queue GetDevice failed: {:X}", (UINT) deviceResult);
-        }
+
+        LOG_WARN("EnsureD3D12ForDx11: current command queue GetDevice failed: {:X}", (UINT) deviceResult);
     }
 
-    if (!IsInited() && State::Instance().currentD3D12Device != nullptr &&
-        IsOnD3D11Adapter(InDx11Device, State::Instance().currentD3D12Device))
+    if (State::Instance().currentD3D12Device != nullptr)
     {
         auto queue = CreateD3D12CommandQueue(State::Instance().currentD3D12Device);
         if (queue != nullptr)
@@ -180,7 +138,7 @@ void WithDx12::GetHardwareAdapter(IDXGIFactory1* InFactory, IDXGIAdapter** InAda
                 continue;
             }
 
-            // Check to see whether the adapter supports Direct3D 12, but don't create the actual device yet.
+                                                                                                             
             auto result = TestD3D12DeviceOnAdapter(adapter, InFeatureLevel);
 
             if (result == S_FALSE)
@@ -220,7 +178,7 @@ ID3D12Device* WithDx12::GetD3D12DeviceFromD3D11(ID3D11Device* dx11Device, D3D_FE
     if (dx11Device == nullptr)
         return nullptr;
 
-    ScopedSkipSpoofingThread skipSpoofingThread {};
+    ScopedSkipSpoofingGlobal skipSpoofingGlobal {};
     ScopedSkipVulkanHooks skipVulkanHooks {};
 
     IDXGIDevice* dxgiDevice = nullptr;
@@ -315,7 +273,7 @@ bool WithDx12::CreateDx12Device(D3D_FEATURE_LEVEL InFeatureLevel, IDXGIAdapter* 
 {
     LOG_FUNC();
 
-    ScopedSkipSpoofingThread skipSpoofingThread {};
+    ScopedSkipSpoofingGlobal skipSpoofingGlobal {};
     ScopedSkipVulkanHooks skipVulkanHooks {};
 
     HRESULT result = S_OK;
@@ -335,15 +293,10 @@ bool WithDx12::CreateDx12Device(D3D_FEATURE_LEVEL InFeatureLevel, IDXGIAdapter* 
         {
             IDXGIFactory2* factory = nullptr;
 
-            {
-                // DXVK's dxgi creates a Vulkan instance, which must not be taken for the game's
-                ScopedCreatingD3DDevice creatingFactory {};
-
-                if (DxgiProxy::Module() == nullptr)
-                    result = CreateDXGIFactory2(0, IID_PPV_ARGS(&factory));
-                else
-                    result = DxgiProxy::CreateDxgiFactory2_()(0, __uuidof(factory), &factory);
-            }
+            if (DxgiProxy::Module() == nullptr)
+                result = CreateDXGIFactory2(0, IID_PPV_ARGS(&factory));
+            else
+                result = DxgiProxy::CreateDxgiFactory2_()(0, __uuidof(factory), &factory);
 
             if (FAILED(result) || factory == nullptr)
             {
@@ -381,7 +334,7 @@ bool WithDx12::CreateDx12Device(D3D_FEATURE_LEVEL InFeatureLevel, IDXGIAdapter* 
 
         if (hwAdapter != nullptr)
         {
-            ScopedSkipSpoofingThread skipSpoofingThread {};
+            ScopedSkipSpoofingGlobal skipSpoofingGlobal {};
             DXGI_ADAPTER_DESC desc = {};
             if (hwAdapter->GetDesc(&desc) == S_OK)
             {

@@ -17,7 +17,7 @@ cbuffer Params : register(b0)
     uint EdgeMode;
     uint ShowStaticElements;
     uint InvertedDepth;
-    uint FakeFrame; // need to provide fakePresent
+    uint FakeFrame;                               
 
     float TanHalfFovX;
     float TanHalfFovY;
@@ -27,7 +27,7 @@ cbuffer Params : register(b0)
     float4 CameraRight;
     float4 CameraUp;
     float4 CameraForward;
-    float4 Calibration; // yawFromX, yawFromY, pitchFromX, pitchFromY
+    float4 Calibration;                                              
 
     float PixelAngle;
     float YawSign;
@@ -38,7 +38,7 @@ cbuffer Params : register(b0)
     int2 SimStartMouse;
 };
 
-// Running mouse total, written by the CPU on every mouse event
+                                                               
 cbuffer LiveInput : register(b1)
 {
     int2 LiveMouse;
@@ -47,7 +47,7 @@ cbuffer LiveInput : register(b1)
 
 RWStructuredBuffer<float4> Latched : register(u3);
 
-// Same as XMMatrixRotationNormal, row vector convention
+                                                        
 float3x3 RotationNormal(float3 n, float angle)
 {
     float s, c;
@@ -61,12 +61,12 @@ float3x3 RotationNormal(float3 n, float angle)
     );
 }
 
-// Late latch pass, runs right before the reprojection so that it can use the newest mouse data
-// that has reached the GPU, and builds the rotation once so the whole image uses the same value
+                                                                                               
+                                                                                                
 [numthreads(1, 1, 1)]
 void CSMain(uint3 dispatchThreadID : SV_DispatchThreadID)
 {
-    // int subtraction wraps around just like the running total on the CPU
+                                                                          
     int2 delta = LateLatch != 0 ? LiveMouse - SimStartMouse : MouseDelta;
 
     float2 mouse = float2(delta) * PixelAngle;
@@ -82,5 +82,5 @@ void CSMain(uint3 dispatchThreadID : SV_DispatchThreadID)
     Latched[0] = float4(rotation[0], 0.0f);
     Latched[1] = float4(rotation[1], 0.0f);
     Latched[2] = float4(rotation[2], 0.0f);
-    Latched[3] = float4(float2(delta), 0.0f, 0.0f); // for debugging
+    Latched[3] = float4(float2(delta), 0.0f, 0.0f);                 
 }

@@ -9,7 +9,7 @@ using Microsoft::WRL::ComPtr;
 
 DXGI_FORMAT MenuBlur_Dx11::CopyFormat(DXGI_FORMAT InFormat)
 {
-    // Typeless so the copy can be read without sRGB conversion
+                                                               
     switch (InFormat)
     {
     case DXGI_FORMAT_R8G8B8A8_UNORM:
@@ -31,7 +31,7 @@ DXGI_FORMAT MenuBlur_Dx11::CopyFormat(DXGI_FORMAT InFormat)
 
 DXGI_FORMAT MenuBlur_Dx11::CopySrvFormat(DXGI_FORMAT InFormat)
 {
-    // Read raw values, the menu is rendered with a non-sRGB RTV
+                                                                
     switch (CopyFormat(InFormat))
     {
     case DXGI_FORMAT_R8G8B8A8_TYPELESS:
@@ -167,7 +167,7 @@ void MenuBlur_Dx11::DispatchPass(ID3D11DeviceContext* InContext, ID3D11ShaderRes
     memcpy(mapped.pData, &params, sizeof(params));
     InContext->Unmap(_constantBuffer, 0);
 
-    // Unbind the UAV first, a resource can't be bound as SRV and UAV at the same time
+                                                                                      
     ID3D11UnorderedAccessView* nullUav = nullptr;
     InContext->CSSetUnorderedAccessViews(0, 1, &nullUav, nullptr);
     InContext->CSSetShaderResources(0, 1, &InSrv);
@@ -185,7 +185,7 @@ bool MenuBlur_Dx11::Dispatch(ID3D11DeviceContext* InContext, ID3D11Texture2D* In
 
     InContext->CopyResource(_copy, InBackBuffer);
 
-    // Backup the bindings used by the blur, game state persists between frames
+                                                                               
     ComPtr<ID3D11ComputeShader> restoreShader;
     ID3D11ClassInstance* restoreInstances[256] = {};
     UINT restoreInstanceCount = 256;
@@ -203,7 +203,7 @@ bool MenuBlur_Dx11::Dispatch(ID3D11DeviceContext* InContext, ID3D11Texture2D* In
     D3D11_TEXTURE2D_DESC blurDesc {};
     _blurA->GetDesc(&blurDesc);
 
-    // Strength scales the distance between taps, 1.0 is a regular 9 tap gaussian
+                                                                                 
     float spacing = Config::Instance()->MenuBlurStrength.value_or_default();
 
     InContext->CSSetShader(_computeShader, nullptr, 0);
@@ -222,7 +222,7 @@ bool MenuBlur_Dx11::Dispatch(ID3D11DeviceContext* InContext, ID3D11Texture2D* In
         }
     }
 
-    // Restore
+              
     ID3D11UnorderedAccessView* nullUav = nullptr;
     InContext->CSSetUnorderedAccessViews(0, 1, &nullUav, nullptr);
 

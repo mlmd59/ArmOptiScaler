@@ -21,6 +21,7 @@ cbuffer Params : register(b0)
     int Debug;
 
     float MotionSharpness;
+    float MotionTextureScale;
     float MvScaleX;
     float MvScaleY;
     float MotionThreshold;
@@ -60,12 +61,12 @@ RWTexture2D<float4> Dest : register(u0);
 
 static const float3 kLumaCoeff = float3(0.2126, 0.7152, 0.0722);
 
-// 16x16 thread group + 1-pixel border on each side for 3x3 color taps.
+                                                                       
 groupshared float4 s_color[18][18];
 
-// -----------------------------------------------------------------------------
-// Helpers
-// -----------------------------------------------------------------------------
+                                                                                
+          
+                                                                                
 
 float Luma(float3 c)
 {
@@ -121,8 +122,8 @@ float LinearizeDepth(float rawDepth)
 
     if (DepthIsReversed > 0)
     {
-        // Reversed depth substitutes z' = 1 - z into A / (B - z*C):
-        // A / ((B - C) + z*C)
+                                                                    
+                              
         float revOffset = DepthLinearB - DepthLinearC;
         return DepthLinearA / max(revOffset + z * DepthLinearC, 1e-6);
     }
@@ -190,14 +191,14 @@ float DepthWeightGradAdaptive(float centerDepth, float sampleDepth, float2 gradi
 
     haloRisk = ComputeTapHaloRisk(centerLuma, sampleLuma, residual);
 
-    // Normal areas stay soft; high-risk silhouette taps get hard rejection.
+                                                                            
     float floorWeight = lerp(0.45, 0.07, haloRisk);
 
     return DepthWeightFromResidual(residual, floorWeight);
 }
 
-// Expects positive view/world-space-like linear depth.
-// If linear depth is normalized 0..1, this boost is effectively disabled.
+                                                       
+                                                                          
 float DistanceSharpnessBoost(float linearDepth)
 {
     float d = max(linearDepth, 1e-4);
@@ -220,9 +221,9 @@ float ComputeAdaptiveSharpness(int2 pixelCoord)
         }
         else
         {
-            // For lower-resolution motion, map the output pixel center into motion texture space.
-            // Display-size motion uses the same integer pixel coordinate directly.
-            float2 mvf = (float2(pixelCoord) + 0.5) * (float2(MotionWidth, MotionHeight) / float2(DisplayWidth, DisplayHeight));
+                                                                                                  
+                                                                                   
+            float2 mvf = (float2(pixelCoord) + 0.5) * MotionTextureScale;
             int2 mvCoord = int2(mvf);
             mv = SafeLoadMotion(mvCoord);
         }
@@ -254,7 +255,7 @@ float3 ApplyDebugTint(float3 color, float baseSharpness, float adaptiveSharpness
         color.g *= 1.0 + 12.0 * motionReduce;
         color.b *= 1.0 + 12.0 * edgeReduce;
 
-        // Distance boost overlay, intentionally weaker than motion/edge debug.
+                                                                               
         color.r *= 1.0 + 4.0 * distanceIncrease;
         color.g *= 1.0 + 2.0 * distanceIncrease;
     }
@@ -303,9 +304,9 @@ float SoftHaloPair(float a, float b)
     return lerp(geometric, conservative, 0.55);
 }
 
-// -----------------------------------------------------------------------------
-// Directional adaptive sharpen core
-// -----------------------------------------------------------------------------
+                                                                                
+                                    
+                                                                                
 
 float3 ApplyDirectionalSharpen(float3 centerColor, float3 upColor, float3 leftColor, float3 rightColor, float3 downColor,
                                float3 upLeftColor, float3 upRightColor, float3 downLeftColor, float3 downRightColor,
@@ -347,7 +348,7 @@ float3 ApplyDirectionalSharpen(float3 centerColor, float3 upColor, float3 leftCo
     float localRange3x3 = maxY - minY;
     float relativeRange = localRange3x3 / max(cY, 1e-4);
 
-    // Direction candidates.
+                            
     float hY = (lY + rY) * 0.5;
     float vY = (uY + dY) * 0.5;
     float diagAY = (ulY + drY) * 0.5;
@@ -368,7 +369,7 @@ float3 ApplyDirectionalSharpen(float3 centerColor, float3 upColor, float3 leftCo
     float bestDiff = hDiff;
     float secondDiff = max(max(vDiff, daDiff), dbDiff);
     float refY = hY;
-    int selectedDir = 0; // 0=H, 1=V, 2=diagA, 3=diagB
+    int selectedDir = 0;                              
 
     if (vDiff > bestDiff)
     {
@@ -418,9 +419,9 @@ float3 ApplyDirectionalSharpen(float3 centerColor, float3 upColor, float3 leftCo
 
     float ambiguityDamp = lerp(0.75, 1.0, smoothstep(0.22, 0.65, rawDirectionConfidence));
 
-    // -------------------------------------------------------------------------
-    // AA-ramp preservation
-    // -------------------------------------------------------------------------
+                                                                                
+                           
+                                                                                
 
     float crossAvgY = (uY + dY + lY + rY) * 0.25;
     float isoDetail = (cY - crossAvgY) / max(crossAvgY, 1e-4);
@@ -430,7 +431,7 @@ float3 ApplyDirectionalSharpen(float3 centerColor, float3 upColor, float3 leftCo
     float rampDirection = smoothstep(0.35, 0.85, directionConfidence);
     float rampDetail = smoothstep(0.025, 0.18, bestDiff);
 
-    // Partial protection even if direction confidence is imperfect.
+                                                                    
     float aaRampMask = rampRange * rampDetail * lerp(0.35, 1.0, rampDirection);
 
     float aaRampBlend = 0.30 * aaRampMask;
@@ -467,7 +468,7 @@ float3 ApplyDirectionalSharpen(float3 centerColor, float3 upColor, float3 leftCo
     float nonDirectionalFloor = 0.15 * safeTextureMask * (1.0 - aaRampMask);
     float nonDirectionalMask = max(1.0 - directionConfidence, nonDirectionalFloor);
 
-    // Shape the isotropic fallback too.
+                                        
     float absIso = abs(isoDetail);
     float shapedIso = sign(isoDetail) * max(absIso - 0.0015, 0.0);
     shapedIso = shapedIso / (1.0 + 1.25 * abs(shapedIso));
@@ -485,9 +486,9 @@ float3 ApplyDirectionalSharpen(float3 centerColor, float3 upColor, float3 leftCo
     newY += cY * shapedIso * isoGain * finalSharpness * 0.18 * isoBoost * lowContrastIsoBoost *
             nonDirectionalMask * safeTextureMask * lerp(1.0, 0.45, unstablePattern);
 
-    // -------------------------------------------------------------------------
-    // Halo-risk-aware limiter
-    // -------------------------------------------------------------------------
+                                                                                
+                              
+                                                                                
 
     float rangeY = max(maxY - minY, cY * 0.01);
 
@@ -506,9 +507,9 @@ float3 ApplyDirectionalSharpen(float3 centerColor, float3 upColor, float3 leftCo
     return max(ApplyLumaRatio(centerColor, max(rawCenterY, 1e-6), targetY), 0.0);
 }
 
-// -----------------------------------------------------------------------------
-// Main
-// -----------------------------------------------------------------------------
+                                                                                
+       
+                                                                                
 
 [numthreads(16, 16, 1)]
 void CSMain(uint3 DTid : SV_DispatchThreadID,
@@ -519,11 +520,11 @@ void CSMain(uint3 DTid : SV_DispatchThreadID,
     int2 lp = int2(GTid.xy);
     int2 groupBase = p - lp;
 
-    // Flattened cooperative 18x18 color tile load.
-    // 324 tile elements are distributed across 256 threads: every thread loads
-    // one element, and the first 68 threads load one additional element.
-    // Do not early-return before the group barrier; edge/out-of-dispatch threads
-    // still participate and simply load clamped border pixels.
+                                                   
+                                                                               
+                                                                         
+                                                                                 
+                                                               
     for (uint i = GI; i < 324; i += 256)
     {
         uint lx = i % 18;
@@ -557,7 +558,7 @@ void CSMain(uint3 DTid : SV_DispatchThreadID,
 
     float centerLuma = Luma(centerColor);
 
-    // 9 color taps from LDS tile.
+                                  
     float3 colorUpRaw = s_color[lp.y][lp.x + 1].rgb;
     float3 colorLeftRaw = s_color[lp.y + 1][lp.x].rgb;
     float3 colorRightRaw = s_color[lp.y + 1][lp.x + 2].rgb;
@@ -578,11 +579,11 @@ void CSMain(uint3 DTid : SV_DispatchThreadID,
     float lumaDownLeft = Luma(colorDownLeftRaw);
     float lumaDownRight = Luma(colorDownRightRaw);
 
-    // Only cross depth taps are loaded.
-    // Compute output-pixel to depth-texel mapping once.
-    // Offsetting baseDf by +/-DepthTextureScale is equivalent to mapping p + offset
-    // through OutputToDepthCoord(). For downsampled depth, multiple output pixels may
-    // intentionally map to the same depth texel after floor().
+                                        
+                                                        
+                                                                                    
+                                                                                      
+                                                               
     float2 baseDf = (float2(p) + 0.5) * DepthTextureScale;
 
     int2 depthCenterCoord = int2(floor(baseDf));
@@ -609,14 +610,14 @@ void CSMain(uint3 DTid : SV_DispatchThreadID,
     float wRight = DepthWeightGradAdaptive(centerDepth, depthRight, depthGrad, int2(1, 0), centerLuma, lumaRight, haloRight);
     float wDown = DepthWeightGradAdaptive(centerDepth, depthDown, depthGrad, int2(0, 1), centerLuma, lumaDown, haloDown);
 
-    // Cross depth-aware neighbor rejection.
+                                            
     float3 colorUp = lerp(centerColor, colorUpRaw, wUp);
     float3 colorLeft = lerp(centerColor, colorLeftRaw, wLeft);
     float3 colorRight = lerp(centerColor, colorRightRaw, wRight);
     float3 colorDown = lerp(centerColor, colorDownRaw, wDown);
 
-    // Synthetic diagonal protection from adjacent cross weights.
-    // No diagonal depth loads.
+                                                                 
+                               
     float wUpLeft = min(wUp, wLeft);
     float wUpRight = min(wUp, wRight);
     float wDownLeft = min(wDown, wLeft);
@@ -627,8 +628,8 @@ void CSMain(uint3 DTid : SV_DispatchThreadID,
     float haloDownLeft = max(haloDown, haloLeft);
     float haloDownRight = max(haloDown, haloRight);
 
-    // Optional luma contrast strengthening for diagonal synthetic rejection.
-    // This helps when diagonal color contrast is obviously risky even without diagonal depth.
+                                                                             
+                                                                                              
     float diagDenomUL = max(max(abs(centerLuma), abs(lumaUpLeft)), 1e-4);
     float diagDenomUR = max(max(abs(centerLuma), abs(lumaUpRight)), 1e-4);
     float diagDenomDL = max(max(abs(centerLuma), abs(lumaDownLeft)), 1e-4);
@@ -654,8 +655,8 @@ void CSMain(uint3 DTid : SV_DispatchThreadID,
 
     float edgeSharpness = adaptiveSharpness * lerp(0.10, 1.0, edgeFactor);
 
-    // DistanceSharpnessBoost only activates when centerDepth > ~16.
-    // With normalized linear depth 0..1 this intentionally evaluates to 1.0.
+                                                                    
+                                                                             
     float distanceBoost = DistanceSharpnessBoost(centerDepth);
     float motionStability = (Sharpness > 1e-5) ? saturate(adaptiveSharpness / Sharpness) : 0.0;
     distanceBoost = lerp(1.0, distanceBoost, motionStability);
@@ -678,16 +679,16 @@ void CSMain(uint3 DTid : SV_DispatchThreadID,
 
     float finalSharpness = clamp(boostedSharpness, 0.0, 2.0);
 
-    // Diagonal halo risks are conservative because diagonal depth is not sampled.
-    // Each synthetic diagonal risk inherits from adjacent cross risks, so diagonal
-    // directions may collapse toward the max cross halo risk. This is intentional:
-    // it preserves halo safety while avoiding 4 extra depth loads.    
+                                                                                  
+                                                                                   
+                                                                                   
+                                                                       
     float haloRiskH = max(haloLeft, haloRight);
     float haloRiskV = max(haloUp, haloDown);
 
-    // Diagonal risks are intentionally conservative. No diagonal depth taps are loaded,
-    // so each diagonal inherits adjacent cross risks and then softens the pair.
-    // This favors silhouette safety over maximum diagonal detail.
+                                                                                        
+                                                                                
+                                                                  
     float haloRiskDA = SoftHaloPair(haloUpLeft, haloDownRight);
     float haloRiskDB = SoftHaloPair(haloUpRight, haloDownLeft);
 

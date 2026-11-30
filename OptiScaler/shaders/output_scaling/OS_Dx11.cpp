@@ -5,7 +5,7 @@
 #include "../Shader_Common.h"
 
 #define A_CPU
-// FSR compute shader is from : https://github.com/fholger/vrperfkit/
+                                                                     
 
 #include "precompile/BCDS_bicubic_Shader_Dx11.h"
 #include "precompile/BCDS_catmull_Shader_Dx11.h"
@@ -67,20 +67,15 @@ bool OS_Dx11::Dispatch(ID3D11Device* InDevice, ID3D11DeviceContext* InContext, I
                State::Instance().currentFeature->TargetWidth(), State::Instance().currentFeature->TargetHeight(),
                State::Instance().currentFeature->DisplayWidth(), State::Instance().currentFeature->DisplayHeight());
 
-    // EASU only upscales, downscaling stays on the shader's bilinear path
-    fsr1Constants.squaredRadius =
-        State::Instance().currentFeature->TargetWidth() < State::Instance().currentFeature->DisplayWidth() ? UINT32_MAX
-                                                                                                           : 0;
-
     constants.srcWidth = State::Instance().currentFeature->TargetWidth();
     constants.srcHeight = State::Instance().currentFeature->TargetHeight();
     constants.destWidth = State::Instance().currentFeature->DisplayWidth();
     constants.destHeight = State::Instance().currentFeature->DisplayHeight();
 
-    // fsr upscaling
+                    
     if (Config::Instance()->OutputScalingDownscaler.value_or_default() == Scaler::FSR1)
     {
-        // Copy the updated constant buffer data to the constant buffer resource
+                                                                                
         D3D11_MAPPED_SUBRESOURCE mappedResource;
         auto hr = InContext->Map(_constantBuffer, 0, D3D11_MAP_WRITE_DISCARD, 0, &mappedResource);
         if (FAILED(hr))
@@ -110,10 +105,9 @@ bool OS_Dx11::Dispatch(ID3D11Device* InDevice, ID3D11DeviceContext* InContext, I
         InContext->Unmap(_constantBuffer, 0);
     }
 
-    // Set the compute shader and resources
+                                           
     InContext->CSSetShader(_computeShader, nullptr, 0);
     InContext->CSSetConstantBuffers(0, 1, &_constantBuffer);
-    InContext->CSSetSamplers(0, 1, &_sampler);
     InContext->CSSetShaderResources(0, 1, &_srvInput);
     InContext->CSSetUnorderedAccessViews(0, 1, &_uavOutput, nullptr);
 
@@ -126,7 +120,7 @@ bool OS_Dx11::Dispatch(ID3D11Device* InDevice, ID3D11DeviceContext* InContext, I
 
     InContext->Dispatch(dispatchWidth, dispatchHeight, 1);
 
-    // Unbind resources
+                       
     ID3D11UnorderedAccessView* nullUAV = nullptr;
     InContext->CSSetUnorderedAccessViews(0, 1, &nullUAV, nullptr);
     ID3D11ShaderResourceView* nullSRV[2] = { nullptr, nullptr };
@@ -159,7 +153,7 @@ OS_Dx11::OS_Dx11(std::string InName, ID3D11Device* InDevice, bool InUpsample)
         csoData = fsr_easu_cso;
         csoSize = sizeof(fsr_easu_cso);
         name += "FSR1";
-        // FSR1 bypasses runtime compilation
+                                            
     }
     else if (_upsample)
     {
@@ -236,7 +230,7 @@ OS_Dx11::OS_Dx11(std::string InName, ID3D11Device* InDevice, bool InUpsample)
         return;
     }
 
-    // CBV
+          
     D3D11_BUFFER_DESC cbDesc = {};
     cbDesc.Usage = D3D11_USAGE_DYNAMIC;
     cbDesc.ByteWidth = sizeof(Constants);
@@ -250,22 +244,6 @@ OS_Dx11::OS_Dx11(std::string InName, ID3D11Device* InDevice, bool InUpsample)
         return;
     }
 
-    // Shaders sample with LinearClampSampler at s0
-    D3D11_SAMPLER_DESC samplerDesc = {};
-    samplerDesc.Filter = D3D11_FILTER_MIN_MAG_LINEAR_MIP_POINT;
-    samplerDesc.AddressU = D3D11_TEXTURE_ADDRESS_CLAMP;
-    samplerDesc.AddressV = D3D11_TEXTURE_ADDRESS_CLAMP;
-    samplerDesc.AddressW = D3D11_TEXTURE_ADDRESS_CLAMP;
-    samplerDesc.ComparisonFunc = D3D11_COMPARISON_NEVER;
-    samplerDesc.MaxLOD = D3D11_FLOAT32_MAX;
-
-    result = InDevice->CreateSamplerState(&samplerDesc, &_sampler);
-    if (result != S_OK)
-    {
-        LOG_ERROR("[{0}] CreateSamplerState error: {1:X}", _name, (UINT) result);
-        return;
-    }
-
     if (downscaler == Scaler::FSR1)
     {
         InNumThreadsX = 16;
@@ -273,12 +251,4 @@ OS_Dx11::OS_Dx11(std::string InName, ID3D11Device* InDevice, bool InUpsample)
     }
 
     _init = true;
-}
-
-OS_Dx11::~OS_Dx11()
-{
-    if (!_init || State::Instance().isShuttingDown)
-        return;
-
-    SAFE_RELEASE(_sampler);
 }

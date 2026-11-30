@@ -17,7 +17,7 @@ cbuffer Params : register(b0)
     uint EdgeMode;
     uint ShowStaticElements;
     uint InvertedDepth;
-    uint FakeFrame; // need to provide fakePresent
+    uint FakeFrame;                               
 
     float TanHalfFovX;
     float TanHalfFovY;
@@ -27,7 +27,7 @@ cbuffer Params : register(b0)
     float4 CameraRight;
     float4 CameraUp;
     float4 CameraForward;
-    float4 Calibration; // yawFromX, yawFromY, pitchFromX, pitchFromY
+    float4 Calibration;                                              
 
     float PixelAngle;
     float YawSign;
@@ -37,10 +37,10 @@ cbuffer Params : register(b0)
     int2 MouseDelta;
     int2 SimStartMouse;
 
-    float4 CameraDelta; // xyz = camera position - cache origin, zero when parallax correction is off
+    float4 CameraDelta;                                                                              
 
     float CameraNear;
-    float CameraFar; // 0 = infinite
+    float CameraFar;                
     uint CacheSize;
     float InvCacheSize;
 
@@ -49,18 +49,18 @@ cbuffer Params : register(b0)
     float CacheDecay;
     float CacheMaxDistance;
 
-    // Motion vector statistics, see reproject_stats.hlsl
-    float4 PrevViewX; // rows of the rotation from the current view to the view of the previous rendered frame
+                                                         
+    float4 PrevViewX;                                                                                         
     float4 PrevViewY;
     float4 PrevViewZ;
-    float4 PrevViewMove; // xyz = camera movement since the previous rendered frame in its view space, world units
-                         // w = world units -> depth units (1 / parallax scale), 0 when not known
+    float4 PrevViewMove;                                                                                          
+                                                                                                 
 
-    float2 MvToUv; // motion vector -> uv offset to the previous frame
+    float2 MvToUv;                                                    
     uint MvWidth;
     uint MvHeight;
 
-    float OrbitPivotDepth; // distance to the pivot of an orbiting camera in depth units, 0 when there is none
+    float OrbitPivotDepth;                                                                                    
     float3 _Pad1;
 };
 
@@ -68,7 +68,7 @@ Texture2D<float> Depth : register(t2);
 Texture2D<float> DepthMask : register(t4);
 Texture2D<float2> Velocity : register(t10);
 
-// STATS_BINS histogram of log10(parallax scale) followed by STATS_COUNTERS counters, read back by the CPU
+                                                                                                          
 RWStructuredBuffer<uint> StatsOut : register(u6);
 
 #define STATS_BINS 128
@@ -80,27 +80,27 @@ RWStructuredBuffer<uint> StatsOut : register(u6);
 #define GRID_Y 72
 #define THREADS 256
 
-// The camera has to move the scene by at least this much for a sample to say anything about 3rd person
+                                                                                                       
 #define MIN_EXPECTED_PX 8.0f
 
-// Counters
-#define CENTER_SAMPLES 0 // middle of the screen, without hands and sky
-#define CENTER_VALID 1   // of those, the ones the camera moves by at least MIN_EXPECTED_PX
-#define CENTER_LOCKED 2  // of those, the ones that barely move, following the camera
-#define OUTER_VALID 3    // outside the middle, the ones the camera moves by at least MIN_EXPECTED_PX
-#define OUTER_MATCH 4    // of those, the ones whose motion vectors roughly match the camera motion
-#define CENTER_AT_PIVOT 5 // middle of the screen, around the distance of the pivot of an orbiting camera
-#define OUTER_X_VALID 6  // outside the middle, the ones the camera moves sideways by at least MIN_EXPECTED_PX
-#define OUTER_X_OPPOSITE 7 // of those, the ones moving sideways the other way, the camera's right points left
-#define OUTER_Y_VALID 8  // same vertically
-#define OUTER_Y_OPPOSITE 9 // the camera's up points down
-#define MOVE_ALONG 10    // samples whose parallax follows the camera movement
-#define MOVE_AGAINST 11  // samples whose parallax goes the other way, the camera position is turned around
+           
+#define CENTER_SAMPLES 0                                               
+#define CENTER_VALID 1                                                                     
+#define CENTER_LOCKED 2                                                              
+#define OUTER_VALID 3                                                                                
+#define OUTER_MATCH 4                                                                              
+#define CENTER_AT_PIVOT 5                                                                                
+#define OUTER_X_VALID 6                                                                                       
+#define OUTER_X_OPPOSITE 7                                                                                    
+#define OUTER_Y_VALID 8                    
+#define OUTER_Y_OPPOSITE 9                               
+#define MOVE_ALONG 10                                                         
+#define MOVE_AGAINST 11                                                                                    
 
 groupshared uint Histogram[STATS_BINS];
 groupshared uint Counters[STATS_COUNTERS];
 
-// Same as reproject.hlsl
+                         
 bool IsDepthCutout(float2 uv)
 {
     int2 maskPixel = int2(uv * float2(DepthWidth - 1, DepthHeight - 1));
@@ -125,7 +125,7 @@ bool ProjectRay(float3 ray, out float2 uv)
     return true;
 }
 
-// Loose, the motion vectors roughly go where expected
+                                                      
 bool Matches(float2 measuredPx, float2 expectedPx)
 {
     float measuredLen = length(measuredPx);
@@ -135,7 +135,7 @@ bool Matches(float2 measuredPx, float2 expectedPx)
            measuredLen < 2.0f * expectedLen;
 }
 
-// Same as reproject_cache.hlsl, in units of the near plane distance
+                                                                    
 float LinearViewZ(float d)
 {
     if (InvertedDepth)
@@ -152,19 +152,19 @@ float LinearViewZ(float d)
     return CameraNear * CameraFar / (CameraFar - d * (CameraFar - CameraNear));
 }
 
-// Runs once per rendered frame on a sparse grid, compares the game's motion vectors with the camera motion
-//
-// 3rd person: a player character in the middle of the screen keeps its place on screen while the camera moves
-// the world past it. The expected motion includes the camera movement, so something that only stays in place because
-// the camera circles around it, like an object the player keeps aiming at while strafing, isn't counted.
-// When the camera orbits around a pivot instead, the character doesn't move against the scene around it, so the CPU
-// finds the orbit from the camera motion alone and this only checks there is something at the pivot.
-// The outer part of the screen tells whether the motion vectors match the camera at all. That can't depend on the
-// parallax scale, it's estimated from these same motion vectors only while they match.
-//
-// Parallax scale: depth is linearized in units of the near plane which don't always match the units of the camera
-// position. The part of the motion that the rotation doesn't explain comes from the camera movement, and its size
-// against the depth gives the ratio between the two for every sample. The CPU picks the most common one.
+                                                                                                           
+  
+                                                                                                              
+                                                                                                                     
+                                                                                                         
+                                                                                                                    
+                                                                                                     
+                                                                                                                  
+                                                                                       
+  
+                                                                                                                  
+                                                                                                                  
+                                                                                                         
 [numthreads(16, 16, 1)]
 void CSMain(uint groupIndex : SV_GroupIndex)
 {
@@ -193,14 +193,14 @@ void CSMain(uint groupIndex : SV_GroupIndex)
         int2 depthPixel = min(int2(uv * float2(DepthWidth, DepthHeight)), int2(DepthWidth - 1, DepthHeight - 1));
         float d = Depth.Load(int3(depthPixel, 0));
 
-        // Sky often has no motion vectors
+                                          
         if (InvertedDepth ? d <= 0.0f : d >= 1.0f)
             continue;
 
         int2 mvPixel = min(int2(uv * float2(MvWidth, MvHeight)), int2(MvWidth - 1, MvHeight - 1));
         float2 measured = uv + Velocity.Load(int3(mvPixel, 0)) * MvToUv;
 
-        // Where the sample was in the previous frame if only the camera rotated
+                                                                                
         float3 ray = RayFromUV(uv);
         float3 rotated = float3(dot(ray, PrevViewX.xyz), dot(ray, PrevViewY.xyz), dot(ray, PrevViewZ.xyz));
 
@@ -210,7 +210,7 @@ void CSMain(uint groupIndex : SV_GroupIndex)
 
         float viewZ = LinearViewZ(d);
 
-        // And with the camera movement too, as far as the parallax scale is known
+                                                                                  
         float2 expectedUV = rotatedUV;
         if (knownScale && !ProjectRay(rotated * viewZ + PrevViewMove.xyz * PrevViewMove.w, expectedUV))
             continue;
@@ -225,7 +225,7 @@ void CSMain(uint groupIndex : SV_GroupIndex)
 
         if (center)
         {
-            // Without the camera movement a circling camera can't be told apart from a 3rd person character
+                                                                                                            
             if (knownScale)
             {
                 InterlockedAdd(Counters[CENTER_SAMPLES], 1);
@@ -246,16 +246,16 @@ void CSMain(uint groupIndex : SV_GroupIndex)
         {
             InterlockedAdd(Counters[OUTER_VALID], 1);
 
-            // The rotation alone explains the far away samples and those of a camera that only turns, with a wrong
-            // parallax scale the movement would explain neither
+                                                                                                                   
+                                                                
             if (Matches(measuredPx, expectedPx) || Matches(measuredPx, rotationPx))
                 InterlockedAdd(Counters[OUTER_MATCH], 1);
 
-            // Right and up only affect the rotation, each axis on its own and only by direction,
-            // the motion vectors' scale can differ between them
-            // The camera movement adds parallax that can go either way, walking down stairs moves the scene up while
-            // the view barely pitches. Once its scale is known it's taken out, and samples where it would still
-            // decide the direction are left out, a slightly wrong scale shouldn't turn an axis around
+                                                                                                 
+                                                                
+                                                                                                                     
+                                                                                                                
+                                                                                                      
             float2 movePx = knownScale ? expectedPx - rotationPx : 0.0f;
             float2 rotationOnlyPx = measuredPx - movePx;
 
@@ -273,12 +273,12 @@ void CSMain(uint groupIndex : SV_GroupIndex)
             }
         }
 
-        // Parallax scale estimate, always against the rotation only
+                                                                    
         if (!parallax || length(measuredPx - rotationPx) < 1.5f)
             continue;
 
-        // Previous view position of the sample in depth units is a + b * k, k being world units -> depth units
-        // Solving the projection of it for the measured position gives k * c = e
+                                                                                                               
+                                                                                 
         float3 a = rotated * viewZ;
         float3 b = PrevViewMove.xyz;
         float2 ndc = measured * float2(2.0f, -2.0f) + float2(-1.0f, 1.0f);
@@ -294,7 +294,7 @@ void CSMain(uint groupIndex : SV_GroupIndex)
         if (!(abs(k) > 0.0f))
             continue;
 
-        // Moving on its own instead of with the camera movement
+                                                                
         if (length(e - k * c) > 0.35f * length(e))
             continue;
 

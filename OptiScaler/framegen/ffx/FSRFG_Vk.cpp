@@ -36,7 +36,7 @@ static FfxApiResource GetFfxResource(const VkFGResource& resource, uint32_t stat
     return ffxApiGetResourceVK(resource.image, desc, state);
 }
 
-// Layouts that FFX can transition from, see getVKImageLayoutFromResourceState
+                                                                              
 static std::optional<uint32_t> GetFfxState(VkImageLayout layout)
 {
     switch (layout)
@@ -56,8 +56,8 @@ static std::optional<uint32_t> GetFfxState(VkImageLayout layout)
     }
 }
 
-// Reverse of GetFfxState, as FFX's getVKImageLayoutFromResourceState does it
-VkImageLayout FSRFG_Vk::GetLayout(uint32_t state)
+                                                                             
+static VkImageLayout GetLayout(uint32_t state)
 {
     switch (state)
     {
@@ -78,7 +78,7 @@ VkImageLayout FSRFG_Vk::GetLayout(uint32_t state)
     }
 }
 
-// Same as the DX12 FSR FG and Nvngx FG
+                                       
 static std::optional<float> HudCutoffThreshold()
 {
     if (auto cutoff = Config::Instance()->FGHudCutoff.value_or_default(); cutoff > 0.0f)
@@ -95,9 +95,9 @@ static VkImageInfo GetImageInfo(VkImage image, VkImageView view, VkFormat format
     return { view, image, { VK_IMAGE_ASPECT_COLOR_BIT, 0, 1, 0, 1 }, format, width, height };
 }
 
-// FFX imports its swapchain functions from vulkan-1.dll. Overlays like RTSS hook those and the driver's functions
-// behind them, and don't expect the real swapchain created inside the game's swapchain call, or presents from FFX's
-// threads on queues they never saw. FFX calls the driver directly, the game's swapchain still goes through them.
+                                                                                                                  
+                                                                                                                    
+                                                                                                                 
 static void BypassOverlayHooks(HMODULE ffxModule)
 {
     static bool vulkanImports = false;
@@ -135,7 +135,7 @@ static void BypassOverlayHooks(HMODULE ffxModule)
     DetourEnumerateImportsEx(ffxModule, nullptr, file, func);
 }
 
-// The ones FFX's getRealSwapchainCreateInfo accepts
+                                                    
 static size_t SwapchainExtensionSize(VkStructureType type)
 {
     switch (type)
@@ -188,14 +188,14 @@ bool FSRFG_Vk::CreateSwapchain(VkDevice device, const VkSwapchainCreateInfoKHR* 
         return false;
     }
 
-    // FFX handles a single swapchain, taking another window's would destroy the one the game still renders to
+                                                                                                              
     if (_swapchain != VK_NULL_HANDLE && pCreateInfo->surface != _surface)
     {
         LOG_INFO("Swapchain is for another surface, leaving it to the game");
         return false;
     }
 
-    // Only one swapchain can exist for a window
+                                                
     if (_swapchain != VK_NULL_HANDLE)
     {
         _retiredSwapchain = _swapchain;
@@ -211,7 +211,7 @@ bool FSRFG_Vk::CreateSwapchain(VkDevice device, const VkSwapchainCreateInfoKHR* 
     createInfo.oldSwapchain = VK_NULL_HANDLE;
     createInfo.pNext = nullptr;
 
-    // FFX fails on extension structs its real swapchain doesn't take, like the low latency one
+                                                                                               
     std::vector<std::vector<std::byte>> extensions;
 
     for (auto next = (const VkBaseInStructure*) pCreateInfo->pNext; next != nullptr; next = next->pNext)
@@ -234,29 +234,23 @@ bool FSRFG_Vk::CreateSwapchain(VkDevice device, const VkSwapchainCreateInfoKHR* 
 
     auto queueInfo = [&](const ExtraQueue& queue)
     {
-        // FFX validates the family of an unused queue too
+                                                          
         return VkQueueInfoFFXAPI { queue.queue, queue.queue != VK_NULL_HANDLE ? queue.family : _gameQueueFamily,
                                    nullptr };
     };
 
     QueryVersions();
     _swapchainOutdated = false;
-    _driverFgRejected = false;
 
-    // ML FG only works with the swapchain of the same module, the version can't be switched without recreating it
-    _ffxSwapchain = _custom != nullptr ? &_custom->module : FfxApiProxy::VkFfxModule_FG();
+                                                                                                                  
+    _ffxSwapchain = FfxApiProxy::VkFfxModule_FG();
 
-    if (_custom == nullptr && IsDriverVersionSelected())
+    if (IsDriverVersionSelected())
     {
         if (FSR4DriverProviderVk::IsFgSupported(device, _physicalDevice, &VulkanHooks::GetDeviceProcAddr))
-        {
             _ffxSwapchain = FSR4DriverProviderVk::FgSwapchainModule();
-        }
         else
-        {
             LOG_WARN("Driver provided FG is not supported on this device, using the SDK one");
-            _driverFgRejected = true;
-        }
     }
 
     if (_ffxSwapchain->CreateContext == nullptr)
@@ -290,11 +284,9 @@ bool FSRFG_Vk::CreateSwapchain(VkDevice device, const VkSwapchainCreateInfoKHR* 
 
     if (!UsesDriver())
     {
-        // A plugin's FG has no dll of its own to patch
-        if (_ffxSwapchain->dll != nullptr)
-            BypassOverlayHooks(_ffxSwapchain->dll);
+        BypassOverlayHooks(_ffxSwapchain->dll);
 
-        // Logs why the swapchain can't be created, SDK 2.x takes it without a context
+                                                                                      
         if (_ffxSwapchain->vkBackendV2)
         {
             ffxConfigureDescGlobalDebug1 fgLogging {};
@@ -333,7 +325,7 @@ bool FSRFG_Vk::DestroySwapchain(VkDevice device, VkSwapchainKHR swapchain, const
     if (swapchain == VK_NULL_HANDLE)
         return false;
 
-    // The new FFX swapchain can get the old one's address, so check this first
+                                                                               
     if (swapchain == _retiredSwapchain)
     {
         _retiredSwapchain = VK_NULL_HANDLE;
@@ -356,6 +348,10 @@ VkResult FSRFG_Vk::GetSwapchainImages(VkDevice device, VkSwapchainKHR swapchain,
 VkResult FSRFG_Vk::AcquireNextImage(VkDevice device, VkSwapchainKHR swapchain, uint64_t timeout, VkSemaphore semaphore,
                                     VkFence fence, uint32_t* pImageIndex)
 {
+                                                                                
+    if (_swapchainOutdated)
+        return VK_ERROR_OUT_OF_DATE_KHR;
+
     return _functions.pOutAcquireNextImageKHR(device, swapchain, timeout, semaphore, fence, pImageIndex);
 }
 
@@ -368,47 +364,7 @@ VkResult FSRFG_Vk::QueuePresent(VkQueue queue, const VkPresentInfoKHR* pPresentI
         LOG_WARN("Game presents from a different queue than the one given to FFX");
     }
 
-    VkSemaphore prepared = VK_NULL_HANDLE;
-
-    if (IsActive() && !IsPaused())
-    {
-        OwnedLockGuard lock(Mutex, 2);
-
-        // Game stopped sending new frames, menus and such
-        if ((_fgFramePresentId - _lastFGFramePresentId) > 3 && IsActive() && !_waitingNewFrameData)
-        {
-            LOG_DEBUG("Pausing FG");
-            Deactivate();
-            _waitingNewFrameData = true;
-        }
-        else
-        {
-            _fgFramePresentId++;
-            prepared = Dispatch(pPresentInfo);
-        }
-    }
-
-    VkResult result;
-
-    if (prepared == VK_NULL_HANDLE)
-    {
-        result = _functions.pOutQueuePresentKHR(queue, pPresentInfo);
-    }
-    else
-    {
-        // The prepare waited for the game's semaphores, the present only for the prepare
-        auto presentInfo = *pPresentInfo;
-        presentInfo.waitSemaphoreCount = 1;
-        presentInfo.pWaitSemaphores = &prepared;
-
-        result = _functions.pOutQueuePresentKHR(queue, &presentInfo);
-    }
-
-    // Enshrouded treats VK_ERROR_OUT_OF_DATE_KHR from acquire as fatal, suboptimal asks for a new swapchain
-    if (_swapchainOutdated && result == VK_SUCCESS)
-        return VK_SUBOPTIMAL_KHR;
-
-    return result;
+    return _functions.pOutQueuePresentKHR(queue, pPresentInfo);
 }
 
 void FSRFG_Vk::SetHdrMetadata(VkDevice device, VkSwapchainKHR swapchain, const VkHdrMetadataEXT* pMetadata)
@@ -425,7 +381,7 @@ void FSRFG_Vk::ReleaseSwapchainContext()
 
     if (_swapChainContext != nullptr)
     {
-        // Presents still in flight would use the swapchain after it's destroyed
+                                                                                
         ffxDispatchDescFrameGenerationSwapChainWaitForPresentsVK waitDesc {};
         waitDesc.header.type = FFX_API_DISPATCH_DESC_TYPE_FGSWAPCHAIN_WAIT_FOR_PRESENTS_VK;
         auto waitResult = _ffxSwapchain->Dispatch(&_swapChainContext, &waitDesc.header);
@@ -435,8 +391,8 @@ void FSRFG_Vk::ReleaseSwapchainContext()
         LOG_INFO("Destroy swapchain context result: {}", FfxApiProxy::ReturnCodeToString(result));
         _swapChainContext = nullptr;
 
-        // SDK 2.x leaves the swapchain alive after its context, with it the window it presents to.
-        // SDK 1.x and the driver destroy it with the context
+                                                                                                   
+                                                             
         if (!UsesDriver() && _ffxSwapchain->vkBackendV2 && _swapchain != VK_NULL_HANDLE &&
             _functions.pOutDestroySwapchainFFXAPI != nullptr)
         {
@@ -444,7 +400,7 @@ void FSRFG_Vk::ReleaseSwapchainContext()
             LOG_INFO("Destroyed the FG swapchain");
         }
 
-        // It holds the DXGI swapchain under the Vulkan one
+                                                           
         if (State::Instance().amdFlipMeterCreated)
             LOG_WARN("The swapchain's IAmdExtFlipMeter is still alive, its window may stay in use");
     }
@@ -469,15 +425,6 @@ bool FSRFG_Vk::Shutdown()
     ReleaseSwapchainContext();
     DestroyCommandBuffers();
 
-    // The presents waiting for these are done after ReleaseSwapchainContext
-    for (auto& semaphore : _preparedSemaphore)
-    {
-        if (semaphore != VK_NULL_HANDLE)
-            vkDestroySemaphore(_device, semaphore, nullptr);
-
-        semaphore = VK_NULL_HANDLE;
-    }
-
     for (auto& copy : _hudlessCopies)
         DestroyCopy(copy);
 
@@ -496,16 +443,13 @@ void FSRFG_Vk::CreateContext()
 
     const bool driver = UsesDriver();
 
-    // A rejected driver FG would need the same swapchain again
-    if (driver != IsDriverVersionSelected() && !_driverFgRejected && !_swapchainOutdated)
+    if (driver != IsDriverVersionSelected() && !_swapchainOutdated)
     {
         LOG_INFO("Selected FG version needs a {} swapchain, making the game recreate it", driver ? "SDK" : "driver");
         _swapchainOutdated = true;
     }
 
-    _ffx = driver               ? FSR4DriverProviderVk::FgModule()
-           : _custom != nullptr ? &_custom->module
-                                : FfxApiProxy::VkFfxModule_FG();
+    _ffx = driver ? FSR4DriverProviderVk::FgModule() : FfxApiProxy::VkFfxModule_FG();
 
     ffxCreateBackendVKDesc backendDesc {};
     backendDesc.header.type = FfxApiProxy::VkBackendType(_ffx);
@@ -558,7 +502,7 @@ void FSRFG_Vk::CreateContext()
     {
         LOG_INFO("Using driver provided FG {}", FSR4DriverProviderVk::FgVersionName());
 
-        // Version override is not needed
+                                         
         backendDesc.header.pNext = &fgVersion.header;
         _version.parse_version(FSR4DriverProviderVk::FgVersionName());
     }
@@ -566,7 +510,7 @@ void FSRFG_Vk::CreateContext()
     {
         auto index = config->FfxFGIndex.value_or_default();
 
-        // Driver entry is last, the SDK's default is the first one
+                                                                   
         if (IsDriverVersionSelected())
             index = 0;
 
@@ -614,28 +558,19 @@ void FSRFG_Vk::CreateContext()
 
 void FSRFG_Vk::ConfigureFramePaceTuning()
 {
-    const bool changed = std::exchange(State::Instance().fsrfgFramePaceTuningChanged, false);
+    State::Instance().fsrfgFramePaceTuningChanged = false;
 
     auto config = Config::Instance();
 
-    // Versions are FFX SDK ones here, 1.1.3 shipped FSR 3.1.3 which added the tuning
-    if (_swapChainContext == nullptr || _version < feature_version { 1, 1, 3 })
+                                                                                     
+    if (_swapChainContext == nullptr || _version < feature_version { 1, 1, 3 } ||
+        !config->FGFramePacingTuning.value_or_default())
         return;
 
-    // A new swapchain keeps the SDK's own pacing until tuning is used
-    if (!config->FGFramePacingTuning.value_or_default() && !changed)
-        return;
-
-    // The Vulkan swapchain only reads safetyMarginInMs and varianceFactor, SDK defaults restore it when turned off
+                                                                          
     FfxApiSwapchainFramePacingTuning fpt {};
-    fpt.safetyMarginInMs = 0.1f;
-    fpt.varianceFactor = 0.1f;
-
-    if (config->FGFramePacingTuning.value_or_default())
-    {
-        fpt.safetyMarginInMs = config->FGFPTSafetyMarginInMs.value_or_default();
-        fpt.varianceFactor = config->FGFPTVarianceFactor.value_or_default();
-    }
+    fpt.safetyMarginInMs = config->FGFPTSafetyMarginInMs.value_or_default();
+    fpt.varianceFactor = config->FGFPTVarianceFactor.value_or_default();
 
     ffxConfigureDescFrameGenerationSwapChainKeyValueVK cfgDesc {};
     cfgDesc.header.type = FFX_API_CONFIGURE_DESC_TYPE_FRAMEGENERATIONSWAPCHAIN_KEYVALUE_VK;
@@ -646,20 +581,11 @@ void FSRFG_Vk::ConfigureFramePaceTuning()
     LOG_DEBUG("Frame pacing tuning configure result: {}", FfxApiProxy::ReturnCodeToString(result));
 }
 
-// SDK versions followed by the driver's ML FG
+                                              
 void FSRFG_Vk::QueryVersions()
 {
     auto& state = State::Instance();
-
-    ffxCreateBackendVKDesc backendDesc {};
-    backendDesc.vkDevice = _device;
-    backendDesc.vkPhysicalDevice = _physicalDevice;
-    backendDesc.vkDeviceProcAddr = &VulkanHooks::GetDeviceProcAddr;
-
-    void* deviceContext = _device != VK_NULL_HANDLE ? &backendDesc.vkDevice : nullptr;
-
-    FfxApiProxy::VULKAN_QueryFgVersions(deviceContext, state.ffxFGVersionIds, state.ffxFGVersionNames,
-                                        _custom != nullptr ? &_custom->module : nullptr);
+    FfxApiProxy::VULKAN_QueryFgVersions(state.ffxFGVersionIds, state.ffxFGVersionNames);
 
     auto config = Config::Instance();
 
@@ -683,12 +609,12 @@ bool FSRFG_Vk::UsesDriver() const { return _ffxSwapchain == FSR4DriverProviderVk
 
 void FSRFG_Vk::DestroyFGContext()
 {
-    Disable();
+    Deactivate();
 
     if (_fgContext == nullptr)
         return;
 
-    // Our prepare commands use the context's resources
+                                                       
     WaitForCommandBuffers();
 
     auto result = _ffx->DestroyContext(&_fgContext, nullptr);
@@ -760,7 +686,7 @@ void FSRFG_Vk::EvaluateState(FG_Constants& fgConstants)
             CreateContext();
             UpdateTarget();
 
-            // Each failed creation leaks in FFX
+                                                
             if (_fgContext == nullptr)
             {
                 LOG_ERROR("Can't create the FG context, disabling FG");
@@ -779,9 +705,9 @@ void FSRFG_Vk::EvaluateState(FG_Constants& fgConstants)
     else
     {
         if (IsActive())
-            Disable();
+            Deactivate();
 
-        // The change flags are cleared below, so a pending recreation (e.g. FFX FG version) must happen now
+                                                                                                            
         if (state.scChanged)
             DestroyFGContext();
     }
@@ -797,20 +723,32 @@ void FSRFG_Vk::EvaluateState(FG_Constants& fgConstants)
 
 bool FSRFG_Vk::Present()
 {
-    // Done in QueuePresent, the prepare has to wait for the present's semaphores
-    return false;
+    OwnedLockGuard lock(Mutex, 2);
+
+                                                      
+    if ((_fgFramePresentId - _lastFGFramePresentId) > 3 && IsActive() && !_waitingNewFrameData)
+    {
+        LOG_DEBUG("Pausing FG");
+        Deactivate();
+        _waitingNewFrameData = true;
+        return false;
+    }
+
+    _fgFramePresentId++;
+
+    return Dispatch();
 }
 
-VkSemaphore FSRFG_Vk::Dispatch(const VkPresentInfoKHR* pPresentInfo)
+bool FSRFG_Vk::Dispatch()
 {
     if (_fgContext == nullptr)
-        return VK_NULL_HANDLE;
+        return false;
 
     UINT64 willDispatchFrame = 0;
     auto fIndex = GetDispatchIndex(willDispatchFrame);
 
     if (fIndex < 0 || !IsActive() || IsPaused())
-        return VK_NULL_HANDLE;
+        return false;
 
     if (State::Instance().fsrfgFramePaceTuningChanged)
         ConfigureFramePaceTuning();
@@ -821,30 +759,16 @@ VkSemaphore FSRFG_Vk::Dispatch(const VkPresentInfoKHR* pPresentInfo)
     if (!depth || !velocity)
     {
         LOG_WARN("Depth or Velocity is not ready, skipping");
-        return VK_NULL_HANDLE;
+        return false;
     }
 
     auto& state = State::Instance();
     auto config = Config::Instance();
 
-    if (_preparedSemaphore[fIndex] == VK_NULL_HANDLE)
-    {
-        VkSemaphoreCreateInfo semaphoreInfo { VK_STRUCTURE_TYPE_SEMAPHORE_CREATE_INFO };
-
-        if (vkCreateSemaphore(_device, &semaphoreInfo, nullptr, &_preparedSemaphore[fIndex]) != VK_SUCCESS)
-        {
-            LOG_ERROR("vkCreateSemaphore failed for {}", fIndex);
-            _preparedSemaphore[fIndex] = VK_NULL_HANDLE;
-            return VK_NULL_HANDLE;
-        }
-    }
-
     auto cmdBuffer = BeginCommandBuffer(fIndex);
 
     if (cmdBuffer == VK_NULL_HANDLE)
-        return VK_NULL_HANDLE;
-
-    const auto unblended = UnblendUi(cmdBuffer, fIndex);
+        return false;
 
     ffxConfigureDescFrameGeneration fgConfig {};
     fgConfig.header.type = FFX_API_CONFIGURE_DESC_TYPE_FRAMEGENERATION;
@@ -867,12 +791,12 @@ VkSemaphore FSRFG_Vk::Dispatch(const VkPresentInfoKHR* pPresentInfo)
     if (config->FGDebugPacingLines.value_or_default())
         fgConfig.flags |= FFX_FRAMEGENERATION_FLAG_DRAW_DEBUG_PACING_LINES;
 
-    // Zero size means the whole swapchain
+                                          
     auto rectWidth = (uint32_t) _interpolationWidth[fIndex];
     auto rectHeight = _interpolationHeight[fIndex];
 
-    // Bigger than the swapchain, like a window smaller than the game's render size. The game scales the image down
-    // afterwards so neither the rect nor the hudless match what gets presented.
+                                                                                                                   
+                                                                                
     const bool fitsSwapchain = rectWidth <= _swapchainExtent.width && rectHeight <= _swapchainExtent.height;
 
     if (!fitsSwapchain)
@@ -887,11 +811,11 @@ VkSemaphore FSRFG_Vk::Dispatch(const VkPresentInfoKHR* pPresentInfo)
 
     if (auto hudless = GetResource(FG_ResourceType::HudlessColor, fIndex); hudless && fitsSwapchain)
     {
-        // FFX only accepts a few formats close to the swapchain's, converting avoids that.
-        // The HUD shaders change and read our copy.
+                                                                                           
+                                                    
         if (hudless->format != _swapchainFormat || HudCutoffThreshold().has_value() || state.fgHudlessCompare)
         {
-            // Already copied by SetResource in the right format, no need for another one
+                                                                                         
             if (auto own = OwnCopy(*hudless, (int) fIndex); own != nullptr && hudless->format == _swapchainFormat)
             {
                 DestroyCopy(_hudlessCopies[fIndex]);
@@ -929,9 +853,9 @@ VkSemaphore FSRFG_Vk::Dispatch(const VkPresentInfoKHR* pPresentInfo)
     LOG_DEBUG("Configure result: {}, frame: {}, fIndex: {}", FfxApiProxy::ReturnCodeToString(result), willDispatchFrame,
               fIndex);
 
-    // The begun command buffer is just reset on the next use
+                                                             
     if (result != FFX_API_RETURN_OK || !_isActive)
-        return VK_NULL_HANDLE;
+        return false;
 
     ffxDispatchDescFrameGenerationPrepareCameraInfo dfgCameraData {};
     dfgCameraData.header.type = FFX_API_DISPATCH_DESC_TYPE_FRAMEGENERATION_PREPARE_CAMERAINFO;
@@ -944,12 +868,12 @@ VkSemaphore FSRFG_Vk::Dispatch(const VkPresentInfoKHR* pPresentInfo)
     ffxDispatchDescFrameGenerationPrepare dfgPrepare {};
     dfgPrepare.header.type = FFX_API_DISPATCH_DESC_TYPE_FRAMEGENERATION_PREPARE;
 
-    // Hacky way but should do
+                              
     const float* cameraDataRaw = dfgCameraData.cameraPosition;
     bool cameraDataIsZeroed = std::all_of(cameraDataRaw, cameraDataRaw + 12, [](float v) { return v == 0.0f; });
 
-    // Don't link the camera struct if it's just all zeros
-    // Specifically the driver upgrade dll is looking at this and falling back to FSR 3 FG
+                                                          
+                                                                                          
     if (!cameraDataIsZeroed)
         dfgPrepare.header.pNext = &dfgCameraData.header;
 
@@ -967,7 +891,7 @@ VkSemaphore FSRFG_Vk::Dispatch(const VkPresentInfoKHR* pPresentInfo)
                                     ? (float) _ftDelta[fIndex]
                                     : (float) state.lastFGFrameTime;
 
-    // Read as shader resources, the game gets back its layouts after
+                                                                     
     const auto readLayout = VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL;
     dfgPrepare.depth = GetFfxResource(*depth, FFX_API_RESOURCE_STATE_COMPUTE_READ);
     dfgPrepare.motionVectors = GetFfxResource(*velocity, FFX_API_RESOURCE_STATE_COMPUTE_READ);
@@ -984,30 +908,20 @@ VkSemaphore FSRFG_Vk::Dispatch(const VkPresentInfoKHR* pPresentInfo)
 
     vkEndCommandBuffer(cmdBuffer);
 
-    // The game's copies can be on another queue, its present semaphores order them before the prepare.
-    // FFX dispatches the interpolation on the game queue too, which keeps it after the prepare.
-    std::vector<VkPipelineStageFlags> waitStages(pPresentInfo->waitSemaphoreCount, VK_PIPELINE_STAGE_ALL_COMMANDS_BIT);
-
+                                                                                               
     VkSubmitInfo submitInfo { VK_STRUCTURE_TYPE_SUBMIT_INFO };
-    submitInfo.waitSemaphoreCount = pPresentInfo->waitSemaphoreCount;
-    submitInfo.pWaitSemaphores = pPresentInfo->pWaitSemaphores;
-    submitInfo.pWaitDstStageMask = waitStages.data();
     submitInfo.commandBufferCount = 1;
     submitInfo.pCommandBuffers = &cmdBuffer;
-    submitInfo.signalSemaphoreCount = 1;
-    submitInfo.pSignalSemaphores = &_preparedSemaphore[fIndex];
 
     vkResetFences(_device, 1, &_fence[fIndex]);
 
     if (auto submitResult = vkQueueSubmit(_gameQueue, 1, &submitInfo, _fence[fIndex]); submitResult != VK_SUCCESS)
     {
         LOG_ERROR("vkQueueSubmit error: {}", magic_enum::enum_name(submitResult));
-        return VK_NULL_HANDLE;
+        return false;
     }
 
-    UiUnblendSubmitted(fIndex, unblended);
-
-    return _preparedSemaphore[fIndex];
+    return result == FFX_API_RETURN_OK;
 }
 
 ffxReturnCode_t FSRFG_Vk::DispatchCallback(ffxDispatchDescFrameGeneration* params)
@@ -1018,7 +932,7 @@ ffxReturnCode_t FSRFG_Vk::DispatchCallback(ffxDispatchDescFrameGeneration* param
 
     params->reset = !config->FGSkipReset.value_or_default() && _reset[fIndex] != 0;
 
-    // Async needs consecutive frame ids unless resetting, they skip after pauses
+                                                                                 
     if (params->frameID != _lastDispatchedFrameId + 1 && !params->reset)
     {
         LOG_DEBUG("Frame id {} after {}, resetting", params->frameID, _lastDispatchedFrameId);
@@ -1075,8 +989,8 @@ void FSRFG_Vk::DispatchHudShaders(ffxDispatchDescFrameGeneration* params)
         if (_hudCopy == nullptr)
             _hudCopy = std::make_unique<HudCopy_Vk>("HudCopy", _device, _physicalDevice);
 
-        // Hudless takes the present's colors where the two barely differ, so a slightly off hudless doesn't show
-        // up as UI. Unlike changing the present, the real frames stay as the game made them.
+                                                                                                                 
+                                                                                             
         if (_hudCopy->IsInit())
             _hudCopy->Dispatch(cmdBuffer, presentInfo, presentLayout, hudlessInfo, hudlessLayout, threshold.value());
     }

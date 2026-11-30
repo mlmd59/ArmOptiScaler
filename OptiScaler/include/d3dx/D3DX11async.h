@@ -16,61 +16,61 @@
 #ifdef __cplusplus
 extern "C"
 {
-#endif //__cplusplus
+#endif              
 
-    //----------------------------------------------------------------------------
-    // D3DX11Compile:
-    // ------------------
-    // Compiles an effect or shader.
-    //
-    // Parameters:
-    //  pSrcFile
-    //      Source file name.
-    //  hSrcModule
-    //      Module handle. if NULL, current module will be used.
-    //  pSrcResource
-    //      Resource name in module.
-    //  pSrcData
-    //      Pointer to source code.
-    //  SrcDataLen
-    //      Size of source code, in bytes.
-    //  pDefines
-    //      Optional NULL-terminated array of preprocessor macro definitions.
-    //  pInclude
-    //      Optional interface pointer to use for handling #include directives.
-    //      If this parameter is NULL, #includes will be honored when compiling
-    //      from file, and will error when compiling from resource or memory.
-    //  pFunctionName
-    //      Name of the entrypoint function where execution should begin.
-    //  pProfile
-    //      Instruction set to be used when generating code.  Currently supported
-    //      profiles are "vs_1_1",  "vs_2_0", "vs_2_a", "vs_2_sw", "vs_3_0",
-    //                   "vs_3_sw", "vs_4_0", "vs_4_1",
-    //                   "ps_2_0",  "ps_2_a", "ps_2_b", "ps_2_sw", "ps_3_0",
-    //                   "ps_3_sw", "ps_4_0", "ps_4_1",
-    //                   "gs_4_0",  "gs_4_1",
-    //                   "tx_1_0",
-    //                   "fx_4_0",  "fx_4_1"
-    //      Note that this entrypoint does not compile fx_2_0 targets, for that
-    //      you need to use the D3DX9 function.
-    //  Flags1
-    //      See D3D10_SHADER_xxx flags.
-    //  Flags2
-    //      See D3D10_EFFECT_xxx flags.
-    //  ppShader
-    //      Returns a buffer containing the created shader.  This buffer contains
-    //      the compiled shader code, as well as any embedded debug and symbol
-    //      table info.  (See D3D10GetShaderConstantTable)
-    //  ppErrorMsgs
-    //      Returns a buffer containing a listing of errors and warnings that were
-    //      encountered during the compile.  If you are running in a debugger,
-    //      these are the same messages you will see in your debug output.
-    //  pHResult
-    //      Pointer to a memory location to receive the return value upon completion.
-    //      Maybe NULL if not needed.
-    //      If pPump != NULL, pHResult must be a valid memory location until the
-    //      the asynchronous execution completes.
-    //----------------------------------------------------------------------------
+                                                                                  
+                     
+                         
+                                    
+      
+                  
+                
+                             
+                  
+                                                                
+                    
+                                    
+                
+                                   
+                  
+                                          
+                
+                                                                             
+                
+                                                                               
+                                                                               
+                                                                             
+                     
+                                                                         
+                
+                                                                                 
+                                                                            
+                                                       
+                                                                            
+                                                       
+                                             
+                                  
+                                            
+                                                                               
+                                               
+              
+                                       
+              
+                                       
+                
+                                                                                 
+                                                                              
+                                                          
+                   
+                                                                                  
+                                                                              
+                                                                          
+                
+                                                                                     
+                                     
+                                                                                
+                                                 
+                                                                                  
 
     HRESULT WINAPI D3DX11CompileFromFileA(LPCSTR pSrcFile, CONST D3D10_SHADER_MACRO* pDefines, LPD3D10INCLUDE pInclude,
                                           LPCSTR pFunctionName, LPCSTR pProfile, UINT Flags1, UINT Flags2,
@@ -145,9 +145,9 @@ extern "C"
 #define D3DX11PreprocessShaderFromResource D3DX11PreprocessShaderFromResourceA
 #endif
 
-    //----------------------------------------------------------------------------
-    // Async processors
-    //----------------------------------------------------------------------------
+                                                                                  
+                       
+                                                                                  
 
     HRESULT WINAPI D3DX11CreateAsyncCompilerProcessor(LPCSTR pFileName, CONST D3D10_SHADER_MACRO* pDefines,
                                                       LPD3D10INCLUDE pInclude, LPCSTR pFunctionName, LPCSTR pProfile,
@@ -159,9 +159,9 @@ extern "C"
                                                               ID3D10Blob** ppErrorBuffer,
                                                               ID3DX11DataProcessor** ppProcessor);
 
-    //----------------------------------------------------------------------------
-    // D3DX11 Asynchronous texture I/O (advanced mode)
-    //----------------------------------------------------------------------------
+                                                                                  
+                                                      
+                                                                                  
 
     HRESULT WINAPI D3DX11CreateAsyncFileLoaderW(LPCWSTR pFileName, ID3DX11DataLoader** ppDataLoader);
     HRESULT WINAPI D3DX11CreateAsyncFileLoaderA(LPCSTR pFileName, ID3DX11DataLoader** ppDataLoader);
@@ -189,6 +189,6 @@ extern "C"
 
 #ifdef __cplusplus
 }
-#endif //__cplusplus
+#endif              
 
-#endif //__D3DX11ASYNC_H__
+#endif                    

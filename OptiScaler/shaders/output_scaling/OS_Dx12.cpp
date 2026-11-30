@@ -6,7 +6,7 @@
 using Microsoft::WRL::ComPtr;
 
 #define A_CPU
-// FSR compute shader is from : https://github.com/fholger/vrperfkit/
+                                                                     
 
 #include "precompile/BCDS_bicubic_Shader.h"
 #include "precompile/BCDS_catmull_Shader.h"
@@ -33,11 +33,10 @@ bool OS_Dx12::CreateBufferResource(ID3D12Device* InDevice, ID3D12Resource* InSou
 {
     auto resourceFlags = D3D12_RESOURCE_FLAG_ALLOW_UNORDERED_ACCESS;
 
-    auto oldBuffer = _buffer;
     auto result =
         Shader_Dx12::CreateBufferResource(InDevice, InSource, InState, &_buffer, resourceFlags, InWidth, InHeight);
 
-    if (result && _buffer != oldBuffer)
+    if (result)
     {
         _buffer->SetName(L"OS_Buffer");
         _bufferState = InState;
@@ -72,25 +71,21 @@ bool OS_Dx12::Dispatch(ID3D12GraphicsCommandList* InCmdList, ID3D12Resource* InR
                State::Instance().currentFeature->TargetWidth(), State::Instance().currentFeature->TargetHeight(),
                State::Instance().currentFeature->DisplayWidth(), State::Instance().currentFeature->DisplayHeight());
 
-    // EASU only upscales, downscaling stays on the shader's bilinear path
-    fsr1Constants.squaredRadius =
-        State::Instance().currentFeature->TargetWidth() < State::Instance().currentFeature->DisplayWidth() ? UINT32_MAX
-                                                                                                           : 0;
-
     constants.srcWidth = State::Instance().currentFeature->TargetWidth();
     constants.srcHeight = State::Instance().currentFeature->TargetHeight();
     constants.destWidth = State::Instance().currentFeature->DisplayWidth();
     constants.destHeight = State::Instance().currentFeature->DisplayHeight();
 
-    // fsr upscaling
+                    
     bool createdConstantsBuffer = false;
     if (Config::Instance()->OutputScalingDownscaler.value_or_default() == Scaler::FSR1)
     {
-        createdConstantsBuffer = CreateConstantsBuffer(_device, currentHeap, fsr1Constants, currentHeap.GetCbvCPU(0));
+        createdConstantsBuffer =
+            CreateConstantsBuffer(_device, _constantBuffer, fsr1Constants, currentHeap.GetCbvCPU(0));
     }
     else
     {
-        createdConstantsBuffer = CreateConstantsBuffer(_device, currentHeap, constants, currentHeap.GetCbvCPU(0));
+        createdConstantsBuffer = CreateConstantsBuffer(_device, _constantBuffer, constants, currentHeap.GetCbvCPU(0));
     }
 
     if (!createdConstantsBuffer)
@@ -132,13 +127,18 @@ OS_Dx12::OS_Dx12(std::string InName, ID3D12Device* InDevice, bool InUpsample)
 
     CD3DX12_STATIC_SAMPLER_DESC sampler(0);
     sampler.Filter = D3D12_FILTER_MIN_MAG_LINEAR_MIP_POINT;
-    sampler.AddressU = sampler.AddressV = D3D12_TEXTURE_ADDRESS_MODE_CLAMP; // no sampler.AddressW ???
+    sampler.AddressU = sampler.AddressV = D3D12_TEXTURE_ADDRESS_MODE_CLAMP;                           
 
     if (!SetupRootSignature(InDevice, 1, 1, 1, 0, 0, 1, &sampler))
     {
         LOG_ERROR("Failed to setup root signature");
         return;
     }
+
+    D3D12_RESOURCE_DESC desc = CD3DX12_RESOURCE_DESC::Buffer(sizeof(Constants));
+    auto heapProps = CD3DX12_HEAP_PROPERTIES(D3D12_HEAP_TYPE_UPLOAD);
+    InDevice->CreateCommittedResource(&heapProps, D3D12_HEAP_FLAG_NONE, &desc, D3D12_RESOURCE_STATE_GENERIC_READ,
+                                      nullptr, IID_PPV_ARGS(&_constantBuffer));
 
     auto downscalerConfig = Config::Instance()->OutputScalingDownscaler.value_or_default();
 
@@ -152,7 +152,7 @@ OS_Dx12::OS_Dx12(std::string InName, ID3D12Device* InDevice, bool InUpsample)
     {
         csoData = fsr_easu_cso;
         csoSize = sizeof(fsr_easu_cso);
-        sourceCode = nullptr; // FSR1 is precompiled only
+        sourceCode = nullptr;                            
         name += "FSR1";
     }
     else if (_upsample)

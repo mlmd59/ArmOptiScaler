@@ -34,8 +34,8 @@ LRESULT CALLBACK ExternalRawInputSinkWndProc(HWND hwnd, UINT msg, WPARAM wParam,
             }
         }
 
-        // WM_INPUT documentation expects DefWindowProc to be called so the
-        // system can perform raw-input cleanup. Do this even after consuming it.
+                                                                           
+                                                                                 
         return DefWindowProcW(hwnd, msg, wParam, lParam);
     }
 
@@ -77,7 +77,7 @@ bool IsExternalRawInputSinkOnCurrentThreadLocked()
 {
     return _state.ExternalRawInputSinkHwnd != nullptr && _state.ExternalRawInputSinkThreadId == GetCurrentThreadId();
 }
-} // namespace
+}             
 
 void RemoveExternalRawInputSinkLocked()
 {
@@ -261,7 +261,7 @@ RawSanitizeAction GetRawKeyboardSanitizeActionLocked(const RAWKEYBOARD& keyboard
 
     const int vk = NormalizeRawKeyboardVirtualKey(keyboard);
 
-    // Unknown key while menu is open: safest is to hide it from the game.
+                                                                          
     if (vk <= 0 || vk >= 256)
         return RawSanitizeAction::SanitizeAll;
 
@@ -269,8 +269,8 @@ RawSanitizeAction GetRawKeyboardSanitizeActionLocked(const RAWKEYBOARD& keyboard
 
     if (!released)
     {
-        // A repeat arriving after the menu opens is not a blocked press if the key was already held.
-        // In that case the game saw the original press and must still receive the matching release.
+                                                                                                     
+                                                                                                    
         if (!_state.Keys[vk].Down)
             _state.RawKeyboardBlockedDown[vk] = true;
 
@@ -581,8 +581,8 @@ void UpdateStateFromRawMouseLocked(const RAWMOUSE& mouse)
 
     if (mouse.usButtonFlags & RI_MOUSE_HWHEEL)
     {
-        // Optional later:
-        // Add horizontal wheel state if you want to feed ImGui AddMouseWheelEvent(x, y).
+                          
+                                                                                         
     }
 }
 
@@ -694,13 +694,13 @@ bool HandleRawInputLocked(HRAWINPUT rawInputHandle)
 
     const RAWINPUT* input = reinterpret_cast<const RAWINPUT*>(buffer.data());
 
-    // Decide before updating aggregate state: the blocked-down bookkeeping describes the state
-    // before this packet. The same decision is cached by HRAWINPUT and reused by GetRawInputData.
+                                                                                               
+                                                                                                  
     const RawInputSanitizeDecision decision = GetRawInputSanitizeDecisionLocked(rawInputHandle, *input);
 
-    // A fully-passed keyboard packet can contain an owed key-up. A partially-sanitized mouse packet
-    // can contain owed button-up(s) while movement/new presses are removed. In both cases WM_INPUT
-    // must reach the game so it gets a chance to call GetRawInputData and receive the sanitized data.
+                                                                                                    
+                                                                                                   
+                                                                                                      
     const bool mustReachGame =
         (input->header.dwType == RIM_TYPEKEYBOARD && decision.Action == RawSanitizeAction::Pass) ||
         (input->header.dwType == RIM_TYPEMOUSE &&
@@ -763,22 +763,22 @@ void SanitizeRawMouseKeepAllowedButtonUpsLocked(RAWINPUT& input, USHORT allowedB
 {
     RAWMOUSE& mouse = input.data.mouse;
 
-    // Preserve input.header.hDevice and input.header.wParam here.
-    // This packet is intentionally still visible to the game as a real raw
-    // mouse packet so it can receive the release that prevents stuck state.
+                                                                  
+                                                                           
+                                                                            
 
     mouse.usFlags = 0;
 
-    // Preserve only button-up flags that are needed to prevent stuck game state.
+                                                                                 
     mouse.ulButtons = allowedButtonUpFlags;
     mouse.usButtonFlags = allowedButtonUpFlags;
 
-    // Button-up flags do not need wheel data.
+                                              
     mouse.usButtonData = 0;
 
     mouse.ulRawButtons = 0;
 
-    // Block camera movement.
+                             
     mouse.lLastX = 0;
     mouse.lLastY = 0;
 
@@ -826,8 +826,8 @@ UINT WINAPI hkGetRawInputData(HRAWINPUT rawInput, UINT command, LPVOID data, PUI
 
         if (bypassHookDepth == 0)
         {
-            // A game may query the same HRAWINPUT more than once. Reuse the
-            // first decision so key/button release passthrough stays stable.
+                                                                            
+                                                                             
             const RawInputSanitizeDecision decision = GetRawInputSanitizeDecisionLocked(rawInput, *input);
 
             OPTIINPUT_LOG_VERBOSE("GetRawInputData sanitize handle:{} type:{} action:{} allowedUp:{:#x}",
@@ -880,6 +880,7 @@ UINT WINAPI hkGetRawInputBuffer(PRAWINPUT data, PUINT size, UINT headerSize)
             if (!IsRawInputPacketReadable(*current, static_cast<UINT>(remainingSize)))
                 break;
 
+            const DWORD packetSize = current->header.dwSize;
             USHORT allowedMouseButtonUpFlags = 0;
             const RawSanitizeAction action = GetRawInputSanitizeActionLocked(*current, &allowedMouseButtonUpFlags);
 
@@ -889,9 +890,7 @@ UINT WINAPI hkGetRawInputBuffer(PRAWINPUT data, PUINT size, UINT headerSize)
             RecordRawInputSanitizeCounterLocked(*current, action);
             ApplyRawInputSanitizeActionLocked(*current, action, allowedMouseButtonUpFlags);
 
-            // Packets start 8-byte aligned like NEXTRAWINPUTBLOCK steps, a HID packet's size doesn't have to be
-            const std::uintptr_t next = reinterpret_cast<std::uintptr_t>(currentBytes) + current->header.dwSize;
-            current = reinterpret_cast<PRAWINPUT>((next + 7) & ~std::uintptr_t { 7 });
+            current = reinterpret_cast<PRAWINPUT>(currentBytes + packetSize);
         }
     }
 
@@ -921,4 +920,4 @@ BOOL WINAPI hkRegisterRawInputDevices(PCRAWINPUTDEVICE devices, UINT deviceCount
     return result;
 }
 
-} // namespace OptiInput
+}                       

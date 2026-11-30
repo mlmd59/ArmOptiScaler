@@ -31,7 +31,7 @@ OS_Vk::OS_Vk(std::string InName, VkDevice InDevice, VkPhysicalDevice InPhysicalD
 
     LOG_FUNC();
 
-    // 1. Create Base Resources
+                               
     CreateSampler(VK_FILTER_LINEAR, VK_SAMPLER_ADDRESS_MODE_CLAMP_TO_EDGE);
 
     uint32_t constantSize = (Config::Instance()->OutputScalingDownscaler.value_or_default() == Scaler::FSR1)
@@ -39,7 +39,7 @@ OS_Vk::OS_Vk(std::string InName, VkDevice InDevice, VkPhysicalDevice InPhysicalD
                                 : sizeof(Constants);
     CreateConstantBuffer(constantSize);
 
-    // 2. Setup Layouts & Pools
+                               
     std::vector<VkDescriptorSetLayoutBinding> bindings = { CreateBinding(0, VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER),
                                                            CreateBinding(1, VK_DESCRIPTOR_TYPE_SAMPLED_IMAGE),
                                                            CreateBinding(2, VK_DESCRIPTOR_TYPE_STORAGE_IMAGE),
@@ -54,7 +54,7 @@ OS_Vk::OS_Vk(std::string InName, VkDevice InDevice, VkPhysicalDevice InPhysicalD
     CreateDescriptorPool(poolSizes, _maxFramesInFlight);
     CreateDescriptorSets(_descriptorSetLayout, _descriptorPool, _descriptorSets);
 
-    // 3. Load Pipeline
+                       
     std::vector<char> shaderCode;
     if (Config::Instance()->OutputScalingDownscaler.value_or_default() == Scaler::FSR1)
     {
@@ -115,31 +115,31 @@ bool OS_Vk::Dispatch(VkCommandBuffer InCmdList, const VkImageInfo& InResourceVie
 
     ScopedGpuTime_Vk scopedGpuTime(GpuTime.get(), InCmdList);
 
-    // Update Constants
+                       
     FsrEasuCon(fsr1Constants.const0, fsr1Constants.const1, fsr1Constants.const2, fsr1Constants.const3,
                State::Instance().currentFeature->TargetWidth(), State::Instance().currentFeature->TargetHeight(),
                State::Instance().currentFeature->TargetWidth(), State::Instance().currentFeature->TargetHeight(),
                State::Instance().currentFeature->DisplayWidth(), State::Instance().currentFeature->DisplayHeight());
-
-    // EASU only upscales, downscaling stays on the shader's bilinear path
-    fsr1Constants.squaredRadius =
-        State::Instance().currentFeature->TargetWidth() < State::Instance().currentFeature->DisplayWidth() ? UINT32_MAX
-                                                                                                           : 0;
 
     constants.srcWidth = State::Instance().currentFeature->TargetWidth();
     constants.srcHeight = State::Instance().currentFeature->TargetHeight();
     constants.destWidth = State::Instance().currentFeature->DisplayWidth();
     constants.destHeight = State::Instance().currentFeature->DisplayHeight();
 
-    // Advance Frame Index
+    if (_mappedConstantBuffer)
+    {
+        if (Config::Instance()->OutputScalingDownscaler.value_or_default() == Scaler::FSR1)
+            memcpy(_mappedConstantBuffer, &fsr1Constants, sizeof(UpscaleShaderConstants));
+        else
+            memcpy(_mappedConstantBuffer, &constants, sizeof(Constants));
+    }
+
+                          
     _currentSetIndex = (_currentSetIndex + 1) % _maxFramesInFlight;
     VkDescriptorSet currentSet = _descriptorSets[_currentSetIndex];
 
-    const auto bufferInfo = Config::Instance()->OutputScalingDownscaler.value_or_default() == Scaler::FSR1
-                                ? WriteConstants(&fsr1Constants, sizeof(UpscaleShaderConstants))
-                                : WriteConstants(&constants, sizeof(Constants));
-
-    // Build Descriptor Writes
+                              
+    VkDescriptorBufferInfo bufferInfo { _constantBuffer, 0, sizeof(Constants) };
     VkDescriptorImageInfo sourceInfo { VK_NULL_HANDLE, InResourceView.ImageView,
                                        VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL };
     VkDescriptorImageInfo destInfo { VK_NULL_HANDLE, OutResourceView.ImageView, VK_IMAGE_LAYOUT_GENERAL };
@@ -159,7 +159,7 @@ bool OS_Vk::Dispatch(VkCommandBuffer InCmdList, const VkImageInfo& InResourceVie
     vkCmdBindPipeline(InCmdList, VK_PIPELINE_BIND_POINT_COMPUTE, _pipeline);
     vkCmdBindDescriptorSets(InCmdList, VK_PIPELINE_BIND_POINT_COMPUTE, _pipelineLayout, 0, 1, &currentSet, 0, nullptr);
 
-    // Dispatch
+               
     if (Config::Instance()->OutputScalingDownscaler.value_or_default() == Scaler::FSR1 || _upsample)
     {
         uint32_t groupX = (OutResourceView.Width + 15) / 16;

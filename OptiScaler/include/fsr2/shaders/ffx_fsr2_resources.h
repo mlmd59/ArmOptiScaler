@@ -52,7 +52,7 @@
 #define FFX_FSR2_RESOURCE_IDENTIFIER_INTERNAL_DEFAULT_TRANSPARENCY_AND_COMPOSITION 26
 #define FFX_FSR2_RESOURCE_IDENTITIER_UPSAMPLE_MAXIMUM_BIAS_LUT 27
 #define FFX_FSR2_RESOURCE_IDENTIFIER_DILATED_REACTIVE_MASKS 28
-#define FFX_FSR2_RESOURCE_IDENTIFIER_SCENE_LUMINANCE 29 // same as FFX_FSR2_RESOURCE_IDENTIFIER_SCENE_LUMINANCE_MIPMAP_0
+#define FFX_FSR2_RESOURCE_IDENTIFIER_SCENE_LUMINANCE 29                                                                 
 #define FFX_FSR2_RESOURCE_IDENTIFIER_SCENE_LUMINANCE_MIPMAP_0 29
 #define FFX_FSR2_RESOURCE_IDENTIFIER_SCENE_LUMINANCE_MIPMAP_1 30
 #define FFX_FSR2_RESOURCE_IDENTIFIER_SCENE_LUMINANCE_MIPMAP_2 31
@@ -84,8 +84,8 @@
 #define FFX_FSR2_RESOURCE_IDENTIFIER_LUMA_HISTORY_2 56
 #define FFX_FSR2_RESOURCE_IDENTIFIER_LOCK_INPUT_LUMA 57
 
-// Shading change detection mip level setting, value must be in the range
-// [FFX_FSR2_RESOURCE_IDENTIFIER_SCENE_LUMINANCE_MIPMAP_0, FFX_FSR2_RESOURCE_IDENTIFIER_SCENE_LUMINANCE_MIPMAP_12]
+                                                                         
+                                                                                                                  
 #define FFX_FSR2_RESOURCE_IDENTIFIER_SCENE_LUMINANCE_MIPMAP_SHADING_CHANGE                                             \
     FFX_FSR2_RESOURCE_IDENTIFIER_SCENE_LUMINANCE_MIPMAP_4
 #define FFX_FSR2_SHADING_CHANGE_MIP_LEVEL                                                                              \
@@ -103,6 +103,6 @@
 #define FFX_FSR2_AUTOREACTIVEFLAGS_APPLY_THRESHOLD 4
 #define FFX_FSR2_AUTOREACTIVEFLAGS_USE_COMPONENTS_MAX 8
 
-#endif // #if defined(FFX_CPU) || defined(FFX_GPU)
+#endif                                            
 
-#endif //! defined( FFX_FSR2_RESOURCES_H )
+#endif                                    

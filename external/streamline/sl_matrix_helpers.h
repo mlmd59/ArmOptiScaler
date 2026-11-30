@@ -30,7 +30,7 @@ namespace sl
 
 inline void matrixMul(float4x4& result, const float4x4& a, const float4x4& b)
 {
-    // Alias raw pointers over the input matrices
+                                                 
     const float* pA = &a[0].x;
     const float* pB = &b[0].x;
 
@@ -57,8 +57,8 @@ inline void matrixMul(float4x4& result, const float4x4& a, const float4x4& b)
 
 inline void matrixFullInvert(float4x4& result, const float4x4& mat)
 {
-    // Matrix inversion code from https://stackoverflow.com/questions/1148309/inverting-a-4x4-matrix
-    // Alias raw pointers over the input matrix and the result
+                                                                                                    
+                                                              
     const float* pMat = &mat[0].x;
     float* pResult = &result[0].x;
 
@@ -91,10 +91,10 @@ inline void matrixFullInvert(float4x4& result, const float4x4& mat)
     }
 }
 
-// Specialised lightweight matrix invert when the matrix is known to be orthonormal
+                                                                                   
 inline void matrixOrthoNormalInvert(float4x4& result, const float4x4& mat)
 {
-    // Transpose the first 3x3
+                              
     result[0].x = mat[0].x;
     result[0].y = mat[1].x;
     result[0].z = mat[2].x;
@@ -105,12 +105,12 @@ inline void matrixOrthoNormalInvert(float4x4& result, const float4x4& mat)
     result[2].y = mat[1].z;
     result[2].z = mat[2].z;
 
-    // Invert the translation
+                             
     result[3].x = -((mat[3].x * mat[0].x) + (mat[3].y * mat[0].y) + (mat[3].z * mat[0].z));
     result[3].y = -((mat[3].x * mat[1].x) + (mat[3].y * mat[1].y) + (mat[3].z * mat[1].z));
     result[3].z = -((mat[3].x * mat[2].x) + (mat[3].y * mat[2].y) + (mat[3].z * mat[2].z));
 
-    // Fill in the remaining constants
+                                      
     result[0].w = 0.0f;
     result[1].w = 0.0f;
     result[2].w = 0.0f;
@@ -132,30 +132,30 @@ inline void vectorCrossProduct(float3& result, const float3& a, const float3& b)
     result.z = a.x * b.y - a.y * b.x;
 }
 
-// Calculate a cameraToPrevCamera matrix from cameraToWorld and cameraToWorldPrev matrices
-// but do so in such a way as to avoid precision issues.
-//
-// Traditionally, you might go something like this...
-//
-//    worldToCameraPrev = invert(cameraToWorldPrev)
-//    cameraToPrevCamera = cameraToWorld * worldToCameraPrev
-//
-// But if you do that, you will subject yourself to fp32 precision issues if the camera is
-// any kind of reasonable distance from the origin, because you'll end up adding small
-// numbers to large numbers due to the large translations.
-//
-// But the camera's absolute position in the world doesn't matter at all to the result.
-// What we're interested in is the camera's motion.
-// So if we add the same thing to the translations of cameraToWorld and cameraToWorldPrev
-// then we should get the same result.
-// If we choose to subtract the current camera's translation in world space, then we will
-// change a potentially very large translation value into a very small one - thereby
-// sidestepping the precision issues.
+                                                                                          
+                                                        
+  
+                                                     
+  
+                                                   
+                                                            
+  
+                                                                                          
+                                                                                      
+                                                          
+  
+                                                                                       
+                                                   
+                                                                                         
+                                      
+                                                                                         
+                                                                                    
+                                     
 inline void calcCameraToPrevCamera(float4x4& outCameraToPrevCamera, const float4x4& cameraToWorld, const float4x4& cameraToWorldPrev)
 {
-    // Create translated versions of cameraToWorld and cameraToWorldPrev, translated to
-    // so that the current camera is effectively at the world origin.
-    // CC == 'Camera-Centred'
+                                                                                       
+                                                                     
+                             
     float4x4 cameraToCcWorld = cameraToWorld;
     cameraToCcWorld[3] = float4(0, 0, 0, 1);
     float4x4 cameraToCcWorldPrev = cameraToWorldPrev;
@@ -163,21 +163,21 @@ inline void calcCameraToPrevCamera(float4x4& outCameraToPrevCamera, const float4
     cameraToCcWorldPrev[3].y -= cameraToWorld[3].y;
     cameraToCcWorldPrev[3].z -= cameraToWorld[3].z;
 
-    // We can use an optimised invert if we assume that the camera matrix is orthonormal
+                                                                                        
     float4x4 ccWorldToCameraPrev;
     matrixOrthoNormalInvert(ccWorldToCameraPrev, cameraToCcWorldPrev);
     matrixMul(outCameraToPrevCamera, cameraToCcWorld, ccWorldToCameraPrev);
 }
 
-// Calculate some of the matrix fields in Constants
-// This can be used to validate what the app is providing, or tease out precision issues
-// The matrices that are recalculated are...
-// - clipToCameraView
-// - clipToPrevClip
-// - prevClipToClip
+                                                   
+                                                                                        
+                                            
+                     
+                   
+                   
 inline void recalculateCameraMatrices(Constants& values)
 {
-    // Form a camera-to-world matrix from the camera fields
+                                                           
     vectorNormalize(values.cameraRight);
     vectorNormalize(values.cameraFwd);
     vectorCrossProduct(values.cameraUp, values.cameraFwd, values.cameraRight);
@@ -188,9 +188,9 @@ inline void recalculateCameraMatrices(Constants& values)
         float4(values.cameraFwd.x,   values.cameraFwd.y,   values.cameraFwd.z,   0.f),
         float4(values.cameraPos.x,   values.cameraPos.y,   values.cameraPos.z, 1.f)
     };
-    // ********* DO NOT USE THIS IN ANYTHING PROPER *********
-    // Crap storage of cameraViewToWorldPrev and cameraViewToClipPrev
-    // These should be provided by the app, or stored by association with the view index.
+                                                             
+                                                                     
+                                                                                         
     static float4x4 cameraViewToWorldPrev = {
         float4(1, 0, 0, 0),
         float4(0, 1, 0, 0),
@@ -213,7 +213,7 @@ inline void recalculateCameraMatrices(Constants& values)
     matrixMul(values.clipToPrevClip, clipToPrevCameraView, cameraViewToClipPrev);
     matrixFullInvert(values.prevClipToClip, values.clipToPrevClip);
 
-    // ********* DO NOT USE THIS IN ANYTHING PROPER *********
+                                                             
     cameraViewToWorldPrev = cameraViewToWorld;
     cameraViewToClipPrev = values.cameraViewToClip;
 }

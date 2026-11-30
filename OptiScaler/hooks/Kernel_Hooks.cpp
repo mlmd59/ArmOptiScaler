@@ -41,7 +41,7 @@ static inline bool IsInsideWindowsDirectory(const std::string& path)
     to_lower_in_place(pathToCheck);
     to_lower_in_place(windowsPath);
 
-    // Check if pathToCheck starts with windowsPath, while having a slash after that
+                                                                                    
     if (pathToCheck.compare(0, windowsPath.size(), windowsPath) == 0 &&
         (pathToCheck.size() == windowsPath.size() || pathToCheck[windowsPath.size()] == '\\' ||
          pathToCheck[windowsPath.size()] == '/'))
@@ -50,31 +50,11 @@ static inline bool IsInsideWindowsDirectory(const std::string& path)
     return false;
 }
 
-static inline bool IsDataFileLoad(DWORD dwFlags)
-{
-    return (dwFlags &
-            (LOAD_LIBRARY_AS_DATAFILE | LOAD_LIBRARY_AS_DATAFILE_EXCLUSIVE | LOAD_LIBRARY_AS_IMAGE_RESOURCE)) != 0;
-}
-
-// Kernel32 loads end up in the hooked KernelBase ones, the same load is checked only once
-static thread_local const std::wstring* _checkedName = nullptr;
-
-struct CheckedLoadScope
-{
-    const std::wstring* _previous;
-
-    explicit CheckedLoadScope(const std::wstring& name) : _previous(_checkedName) { _checkedName = &name; }
-    ~CheckedLoadScope() { _checkedName = _previous; }
-};
-
 static inline HMODULE CheckLoad(const std::wstring& name)
 {
     do
     {
         if (State::Instance().isShuttingDown || LibraryLoadHooks::IsApiSetName(name))
-            break;
-
-        if (_checkedName != nullptr && *_checkedName == name)
             break;
 
         if (State::SkipDllChecks())
@@ -91,12 +71,9 @@ static inline HMODULE CheckLoad(const std::wstring& name)
 
         auto moduleHandle = LibraryLoadHooks::LoadLibraryCheckW(name.data(), name.data());
 
-        // skip loading of dll
+                              
         if (moduleHandle == (HMODULE) 1337)
-        {
-            SetLastError(ERROR_MOD_NOT_FOUND);
-            return moduleHandle;
-        }
+            break;
 
         if (moduleHandle != nullptr)
         {
@@ -120,15 +97,15 @@ FARPROC WINAPI KernelHooks::hk_K32_GetProcAddress(HMODULE hModule, LPCSTR lpProc
         return o_K32_GetProcAddress(hModule, lpProcName);
     }
 
-    // if (hModule == dllModule && lpProcName != nullptr)
-    //{
-    //     LOG_TRACE("Trying to get process address of {}, caller: {}", lpProcName,
-    //               Util::WhoIsTheCaller(_ReturnAddress()));
-    // }
+                                                         
+       
+                                                                                   
+                                                             
+        
 
-    // FSR 4 Init in case of missing amdxc64.dll
-    // 2nd check is amdxcffx64.dll trying to queue amdxc64 but amdxc64 not being loaded.
-    // Also skip the internal call of amdxc64
+                                                
+                                                                                        
+                                             
     if (lpProcName != nullptr && (hModule == amdxc64Mark || hModule == nullptr) &&
         lstrcmpA(lpProcName, "AmdExtD3DCreateInterface") == 0 &&
         IdentifyGpu::getPrimaryGpu().fsr4Support != FSR4Support::None &&
@@ -158,13 +135,13 @@ HMODULE WINAPI KernelHooks::hk_K32_GetModuleHandleA(LPCSTR lpModuleName)
         }
         else if (strcmp(lpModuleName, "amdxc64.dll") == 0)
         {
-            // Libraries like FFX SDK or AntiLag 2 SDK do not load amdxc64 themselves
-            // so most likely amdxc64 is getting loaded by the driver itself.
-            // Therefore it should be safe for us to return a custom implementation when it's not loaded
-            // This can get removed if Proton starts to ship amdxc64
+                                                                                     
+                                                                             
+                                                                                                        
+                                                                    
 
-            // For system with amdxc64 loaded - we should've caught the load and hooked it
-            // For systems without - we provide that app with a fake handle and track the usage that way
+                                                                                          
+                                                                                                        
 
             auto original = o_K32_GetModuleHandleA(lpModuleName);
 
@@ -192,7 +169,7 @@ HMODULE WINAPI KernelHooks::hk_K32_GetModuleHandleW(LPCWSTR lpModuleName)
         {
             LOG_TRACE("amdxc64.dll call");
 
-            // See comments in hk_K32_GetModuleHandleA
+                                                      
 
             auto original = o_K32_GetModuleHandleW(lpModuleName);
 
@@ -207,8 +184,8 @@ HMODULE WINAPI KernelHooks::hk_K32_GetModuleHandleW(LPCWSTR lpModuleName)
             return original;
         }
 
-        // The driver dlls only hand out their providers when they see signed FFX SDK dlls loaded,
-        // when Opti uses its own FFX dlls the driver dll stands in for them
+                                                                                                  
+                                                                            
         if (_wcsnicmp(lpModuleName, L"amd_fidelityfx_", 15) == 0)
         {
             if (auto original = o_K32_GetModuleHandleW(lpModuleName); original != nullptr)
@@ -241,14 +218,7 @@ BOOL WINAPI KernelHooks::hk_K32_GetModuleHandleExW(DWORD dwFlags, LPCWSTR lpModu
     {
         LOG_TRACE("Suspected SpecialK call for nvapi64");
         *phModule = LibraryLoadHooks::LoadNvApi();
-
-        if (*phModule == nullptr)
-        {
-            SetLastError(ERROR_MOD_NOT_FOUND);
-            return FALSE;
-        }
-
-        return TRUE;
+        return true;
     }
 
     return o_K32_GetModuleHandleExW(dwFlags, lpModuleName, phModule);
@@ -265,11 +235,11 @@ FARPROC WINAPI KernelHooks::hk_KB_GetProcAddress(HMODULE hModule, LPCSTR lpProcN
         return o_KB_GetProcAddress(hModule, lpProcName);
     }
 
-    // if (hModule == dllModule && lpProcName != nullptr)
-    //{
-    //     LOG_TRACE("Trying to get process address of {}, caller: {}", lpProcName,
-    //               Util::WhoIsTheCaller(_ReturnAddress()));
-    // }
+                                                         
+       
+                                                                                   
+                                                             
+        
 
     return o_KB_GetProcAddress(hModule, lpProcName);
 }
@@ -285,7 +255,7 @@ DWORD WINAPI KernelHooks::hk_K32_GetFileAttributesW(LPCWSTR lpFileName)
         to_lower_in_place(path);
 
         if (path.contains("nvngx.dll") && !path.contains("_nvngx.dll") &&
-            !IsInsideWindowsDirectory(path)) // apply the override to just one path
+            !IsInsideWindowsDirectory(path))                                       
         {
             LOG_DEBUG("Overriding GetFileAttributesW for nvngx");
             return FILE_ATTRIBUTE_ARCHIVE;
@@ -307,7 +277,7 @@ HANDLE WINAPI KernelHooks::hk_K32_CreateFileW(LPCWSTR lpFileName, DWORD dwDesire
         auto path = wstring_to_string(std::wstring(lpFileName));
         to_lower_in_place(path);
 
-        if (path.contains("nvngx.dll") && !path.contains("_nvngx.dll") && // apply the override to just one path
+        if (path.contains("nvngx.dll") && !path.contains("_nvngx.dll") &&                                       
             !IsInsideWindowsDirectory(path))
         {
             static auto& signedDll = State::Instance().nvngxReplacement;
@@ -355,7 +325,7 @@ VOID WINAPI KernelHooks::hk_K32_OutputDebugStringA(LPCSTR lpOutputString)
     LOG_TRACE("{}", result);
 }
 
-// Load Library checks
+                      
 
 VALIDATE_HOOK(hk_K32_LoadLibraryW, Kernel32Proxy::PFN_LoadLibraryW)
 HMODULE KernelHooks::hk_K32_LoadLibraryW(LPCWSTR lpLibFileName)
@@ -366,15 +336,14 @@ HMODULE KernelHooks::hk_K32_LoadLibraryW(LPCWSTR lpLibFileName)
     std::wstring name(lpLibFileName);
 
 #ifdef _DEBUG
-    // LOG_TRACE("{}, caller: {}", wstring_to_string(name.data()), Util::WhoIsTheCaller(_ReturnAddress()));
+                                                                                                           
 #endif
 
     auto result = CheckLoad(name);
 
     if (result != nullptr)
-        return result != (HMODULE) 1337 ? result : nullptr;
+        return result;
 
-    CheckedLoadScope scope(name);
     return o_K32_LoadLibraryW(lpLibFileName);
 }
 
@@ -388,15 +357,14 @@ HMODULE KernelHooks::hk_K32_LoadLibraryA(LPCSTR lpLibFileName)
     std::wstring name = string_to_wstring(nameA);
 
 #ifdef _DEBUG
-    // LOG_TRACE("{}, caller: {}", nameA.data(), Util::WhoIsTheCaller(_ReturnAddress()));
+                                                                                         
 #endif
 
     auto result = CheckLoad(name);
 
     if (result != nullptr)
-        return result != (HMODULE) 1337 ? result : nullptr;
+        return result;
 
-    CheckedLoadScope scope(name);
     return o_K32_LoadLibraryA(lpLibFileName);
 }
 
@@ -406,21 +374,17 @@ HMODULE KernelHooks::hk_K32_LoadLibraryExW(LPCWSTR lpLibFileName, HANDLE hFile, 
     if (lpLibFileName == nullptr)
         return NULL;
 
-    if (IsDataFileLoad(dwFlags))
-        return o_K32_LoadLibraryExW(lpLibFileName, hFile, dwFlags);
-
     std::wstring name(lpLibFileName);
 
 #ifdef _DEBUG
-    // LOG_TRACE("{}, caller: {}", wstring_to_string(name.data()), Util::WhoIsTheCaller(_ReturnAddress()));
+                                                                                                           
 #endif
 
     auto result = CheckLoad(name);
 
     if (result != nullptr)
-        return result != (HMODULE) 1337 ? result : nullptr;
+        return result;
 
-    CheckedLoadScope scope(name);
     return o_K32_LoadLibraryExW(lpLibFileName, hFile, dwFlags);
 }
 
@@ -430,22 +394,18 @@ HMODULE KernelHooks::hk_K32_LoadLibraryExA(LPCSTR lpLibFileName, HANDLE hFile, D
     if (lpLibFileName == nullptr)
         return NULL;
 
-    if (IsDataFileLoad(dwFlags))
-        return o_K32_LoadLibraryExA(lpLibFileName, hFile, dwFlags);
-
     std::string nameA(lpLibFileName);
     std::wstring name = string_to_wstring(nameA);
 
 #ifdef _DEBUG
-    // LOG_TRACE("{}, caller: {}", nameA.data(), Util::WhoIsTheCaller(_ReturnAddress()));
+                                                                                         
 #endif
 
     auto result = CheckLoad(name);
 
     if (result != nullptr)
-        return result != (HMODULE) 1337 ? result : nullptr;
+        return result;
 
-    CheckedLoadScope scope(name);
     return o_K32_LoadLibraryExA(lpLibFileName, hFile, dwFlags);
 }
 
@@ -455,21 +415,17 @@ HMODULE KernelHooks::hk_KB_LoadLibraryExW(LPCWSTR lpLibFileName, HANDLE hFile, D
     if (lpLibFileName == nullptr)
         return NULL;
 
-    if (IsDataFileLoad(dwFlags))
-        return o_KB_LoadLibraryExW(lpLibFileName, hFile, dwFlags);
-
     std::wstring name(lpLibFileName);
 
 #ifdef _DEBUG
-    // LOG_TRACE("{}, caller: {}", wstring_to_string(name.data()), Util::WhoIsTheCaller(_ReturnAddress()));
+                                                                                                           
 #endif
 
     auto result = CheckLoad(name);
 
     if (result != nullptr)
-        return result != (HMODULE) 1337 ? result : nullptr;
+        return result;
 
-    CheckedLoadScope scope(name);
     return o_KB_LoadLibraryExW(lpLibFileName, hFile, dwFlags);
 }
 
@@ -483,7 +439,7 @@ BOOL KernelHooks::hk_K32_FreeLibrary(HMODULE lpLibrary)
     }
 
 #ifdef _DEBUG
-    // LOG_TRACE("{:X}", (size_t) lpLibrary);
+                                             
 #endif
 
     if (!State::Instance().isShuttingDown)

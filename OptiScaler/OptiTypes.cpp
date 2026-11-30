@@ -2,6 +2,7 @@
 
 #include "OptiTypes.h"
 #include <misc/IdentifyGpu.h>
+#include <unordered_map>
 
 std::string ApiUpscalerInputName(ApiUpscalerInput upscaler)
 {
@@ -11,9 +12,6 @@ std::string ApiUpscalerInputName(ApiUpscalerInput upscaler)
     case ApiUpscalerInput::DLSS_DX12:
     case ApiUpscalerInput::DLSS_VK:
         return "DLSS";
-    case ApiUpscalerInput::DLSSD_DX12:
-    case ApiUpscalerInput::DLSSD_VK:
-        return "DLSSD";
     case ApiUpscalerInput::XeSS_DX11:
     case ApiUpscalerInput::XeSS_DX12:
     case ApiUpscalerInput::XeSS_VK:
@@ -52,8 +50,7 @@ std::string UpscalerDisplayName(Upscaler upscaler, API api)
         return "FSR 3.1";
 
     case Upscaler::FFX:
-        // Native Vulkan gets FSR 4 from the driver
-        if (fsr4Capable && (api == API::DX12 || api == API::Vulkan))
+        if (fsr4Capable && api == API::DX12)
             return "FSR 3.X/4";
         else
             return "FSR 3.X";
@@ -85,6 +82,9 @@ std::string UpscalerDisplayName(Upscaler upscaler, API api)
     case Upscaler::DLSSD:
         return "DLSSD";
 
+    case Upscaler::NSS:
+        return "NSS";
+
     case Upscaler::ASR:
         return "Arm ASR";
 
@@ -93,9 +93,6 @@ std::string UpscalerDisplayName(Upscaler upscaler, API api)
 
     case Upscaler::SGSR2:
         return "Snapdragon GSR 2";
-
-    case Upscaler::NSS:
-        return "Arm NSS";
     }
 
     return "????";
@@ -136,16 +133,91 @@ std::string UpscalerShortName(Upscaler upscaler)
     case Upscaler::DLSSD:
         return "DLSSD";
 
+    case Upscaler::NSS:
+        return "NSS";
+
     case Upscaler::ASR:
         return "ASR";
 
     case Upscaler::SGSR1:
     case Upscaler::SGSR2:
         return "SGSR";
-
-    case Upscaler::NSS:
-        return "NSS";
     }
 
     return "????";
+}
+
+                                               
+std::string UpscalerToCode(Upscaler upscaler)
+{
+    switch (upscaler)
+    {
+    case Upscaler::XeSS:
+        return "xess";
+    case Upscaler::XeSS_on12:
+        return "xess_12";
+    case Upscaler::FSR21:
+        return "fsr21";
+    case Upscaler::FSR21_on12:
+        return "fsr21_12";
+    case Upscaler::FSR22:
+        return "fsr22";
+    case Upscaler::FSR22_on12:
+        return "fsr22_12";
+    case Upscaler::FFX:
+        return "ffx";
+    case Upscaler::FFX_on12:
+        return "ffx_12";
+    case Upscaler::DLSS:
+        return "dlss";
+    case Upscaler::DLSS_on12:
+        return "dlss_12";
+    case Upscaler::DLSSD:
+        return "dlssd";
+    case Upscaler::NSS:
+        return "nss";
+    case Upscaler::ASR:
+        return "asr";
+    case Upscaler::SGSR1:
+        return "sgsr1";
+    case Upscaler::SGSR2:
+        return "sgsr2";
+    case Upscaler::FSR31:             
+        return "fsr31";
+    default:                               
+        return "";
+    }
+}
+
+                                             
+Upscaler CodeToUpscaler(const std::string& code)
+{
+    static const std::unordered_map<std::string, Upscaler> mapping = {
+        { "xess", Upscaler::XeSS },         { "xess_12", Upscaler::XeSS_on12 },
+        { "fsr21", Upscaler::FSR21 },       { "fsr21_12", Upscaler::FSR21_on12 },
+        { "fsr22", Upscaler::FSR22 },       { "fsr22_12", Upscaler::FSR22_on12 },
+        { "ffx", Upscaler::FFX },           { "ffx_12", Upscaler::FFX_on12 },
+        { "dlss", Upscaler::DLSS },         { "dlss_12", Upscaler::DLSS_on12 },
+        { "dlssd", Upscaler::DLSSD },       { "fsr31", Upscaler::FSR31 },
+        { "fsr31_12", Upscaler::FFX_on12 },                      
+        { "nss", Upscaler::NSS },
+        { "asr", Upscaler::ASR },           { "sgsr1", Upscaler::SGSR1 },
+        { "sgsr2", Upscaler::SGSR2 },
+    };
+
+    auto it = mapping.find(code);
+    return (it != mapping.end()) ? it->second : Upscaler::Reset;
+}
+
+                                                       
+                                                
+                                           
+                     
+                                         
+Upscaler CodeToUpscalerFfx(const std::string& code)
+{
+    if (code == "fsr31")
+        return Upscaler::FFX;
+
+    return CodeToUpscaler(code);
 }

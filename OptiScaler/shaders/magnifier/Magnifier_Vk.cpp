@@ -15,7 +15,7 @@ Magnifier_Vk::Magnifier_Vk(std::string InName, VkDevice InDevice, VkPhysicalDevi
 
     LOG_DEBUG("{0} start!", _name);
 
-    // Setup descriptor layouts
+                               
     CreateSampler(VK_FILTER_NEAREST, VK_SAMPLER_ADDRESS_MODE_CLAMP_TO_EDGE);
     CreateConstantBuffer(sizeof(InternalMagnifierParams));
 
@@ -24,14 +24,14 @@ Magnifier_Vk::Magnifier_Vk(std::string InName, VkDevice InDevice, VkPhysicalDevi
                                                            CreateBinding(2, VK_DESCRIPTOR_TYPE_STORAGE_IMAGE) };
     CreateLayouts(bindings);
 
-    // Setup descriptor pool sizes and allocate sets
+                                                    
     std::vector<VkDescriptorPoolSize> poolSizes = { { VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER, _maxFramesInFlight },
                                                     { VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER, _maxFramesInFlight },
                                                     { VK_DESCRIPTOR_TYPE_STORAGE_IMAGE, _maxFramesInFlight } };
     CreateDescriptorPool(poolSizes, _maxFramesInFlight);
     CreateDescriptorSets(_descriptorSetLayout, _descriptorPool, _descriptorSets);
 
-    // Load precompiled shader and create compute pipeline
+                                                          
     std::vector<char> shaderCode(Magnifier_spv, Magnifier_spv + sizeof(Magnifier_spv));
     if (!CreateComputePipeline(_device, _pipelineLayout, &_pipeline, shaderCode))
     {
@@ -77,9 +77,12 @@ bool Magnifier_Vk::Dispatch(VkCommandBuffer InCmdList, const VkImageInfo& InReso
 
     FilloutStruct((float) OutResourceInfo.Width, (float) OutResourceInfo.Height, constants);
 
+    if (_mappedConstantBuffer)
+        memcpy(_mappedConstantBuffer, &constants, sizeof(InternalMagnifierParams));
+
     VkDescriptorSet descriptorSet = _descriptorSets[_currentSetIndex];
 
-    const auto bufferInfo = WriteConstants(&constants, sizeof(InternalMagnifierParams));
+    VkDescriptorBufferInfo bufferInfo { _constantBuffer, 0, sizeof(InternalMagnifierParams) };
     VkDescriptorImageInfo sourceInfo { _textureSampler, InResourceInfo.ImageView,
                                        VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL };
     VkDescriptorImageInfo destInfo { VK_NULL_HANDLE, OutResourceInfo.ImageView, VK_IMAGE_LAYOUT_GENERAL };

@@ -22,13 +22,9 @@ class IFGNvngx
     virtual FGNvngxReplacement getType() = 0;
     virtual bool isDx12Available() = 0;
     virtual bool isVulkanAvailable() = 0;
-    virtual feature_version extraVersion() { return {}; }; // extra version the provider may want to report
+    virtual feature_version extraVersion() { return {}; };                                                 
 
-    // Whether the provider takes the DLSSG.DispatchFlags of DLSS Enabler's frame generation: antighosting, HUD handling
-    // and debug views
-    virtual bool supportsDispatchFlags() { return false; }
-
-    // D3D12
+            
     virtual NVSDK_NGX_Result D3D12_Init(unsigned long long InApplicationId, const wchar_t* InApplicationDataPath,
                                         ID3D12Device* InDevice, const NVSDK_NGX_FeatureCommonInfo* InFeatureInfo,
                                         NVSDK_NGX_Version InSDKVersion) = 0;
@@ -52,7 +48,7 @@ class IFGNvngx
                                                    PFN_NVSDK_NGX_ProgressCallback InCallback) = 0;
     virtual NVSDK_NGX_Result D3D12_PopulateParameters_Impl(NVSDK_NGX_Parameter* InParameters) = 0;
 
-    // Vulkan
+             
     virtual NVSDK_NGX_Result VULKAN_Init(unsigned long long InApplicationId, const wchar_t* InApplicationDataPath,
                                          VkInstance InInstance, VkPhysicalDevice InPD, VkDevice InDevice,
                                          PFN_vkGetInstanceProcAddr InGIPA, PFN_vkGetDeviceProcAddr InGDPA,

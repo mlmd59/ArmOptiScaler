@@ -51,7 +51,7 @@ bool DLSSFeatureDx12::InitDLSS(ID3D12GraphicsCommandList* InCommandList, NVSDK_N
         if (!_dlssInited)
             return false;
 
-        // LoadCustom already checked the functions of a custom runtime
+                                                                           
         if (_custom == nullptr)
         {
             _moduleLoaded =
@@ -62,7 +62,7 @@ bool DLSSFeatureDx12::InitDLSS(ID3D12GraphicsCommandList* InCommandList, NVSDK_N
                 NVNGXProxy::D3D12_ReleaseFeature() != nullptr && NVNGXProxy::D3D12_EvaluateFeature() != nullptr;
         }
 
-        // delay between init and create feature
+                                                
         std::this_thread::sleep_for(std::chrono::milliseconds(500));
     }
 
@@ -84,7 +84,6 @@ bool DLSSFeatureDx12::InitDLSS(ID3D12GraphicsCommandList* InCommandList, NVSDK_N
         if (nvResult != NVSDK_NGX_Result_Success)
         {
             LOG_ERROR("_CreateFeature result: {0:X}", (unsigned int) nvResult);
-            _p_dlssHandle = nullptr; // NGX never issued it
             return false;
         }
         else
@@ -142,22 +141,11 @@ void DLSSFeatureDx12::Shutdown(ID3D12Device* InDevice)
     if (_dlssInited)
     {
         if (_custom != nullptr)
-        {
             NVNGXProxy::ShutdownCustomDx12(*_custom, InDevice);
-        }
-        // Inputs share the same NGX instance, it is shut down once. Skipped on exit like the inputs do
-        else if (NVNGXProxy::IsDx12Inited() && !State::Instance().isShuttingDown)
-        {
-            if (NVNGXProxy::D3D12_Shutdown() != nullptr)
-                NVNGXProxy::D3D12_Shutdown()();
-            else if (NVNGXProxy::D3D12_Shutdown1() != nullptr)
-            {
-                unsigned int remaining = 0;
-                NVNGXProxy::D3D12_Shutdown1()(InDevice, &remaining);
-            }
-
-            NVNGXProxy::SetDx12Inited(false);
-        }
+        else if (NVNGXProxy::D3D12_Shutdown() != nullptr)
+            NVNGXProxy::D3D12_Shutdown()();
+        else if (NVNGXProxy::D3D12_Shutdown1() != nullptr)
+            NVNGXProxy::D3D12_Shutdown1()(InDevice);
     }
 
     DLSSFeature::Shutdown();
@@ -169,7 +157,7 @@ DLSSFeatureDx12::DLSSFeatureDx12(unsigned int InHandleId, NVSDK_NGX_Parameter* I
 {
     if (!customUpscaler.empty())
     {
-        _custom = NVNGXProxy::LoadCustom(customUpscaler, API::DX12);
+        _custom = NVNGXProxy::LoadCustomDx12(customUpscaler);
         _moduleLoaded = _custom != nullptr;
 
         if (!_moduleLoaded)

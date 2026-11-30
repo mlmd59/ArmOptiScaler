@@ -13,6 +13,25 @@
 
 #include <vulkan/vulkan_core.h>
 
+                                                                                                                      
+                                                                                             
+#ifndef VK_EXT_cooperative_matrix_maintenance1
+#define VK_EXT_cooperative_matrix_maintenance1 1
+#define VK_EXT_COOPERATIVE_MATRIX_MAINTENANCE_1_EXTENSION_NAME "VK_EXT_cooperative_matrix_maintenance1"
+static constexpr VkStructureType VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_COOPERATIVE_MATRIX_MAINTENANCE_1_FEATURES_EXT =
+    static_cast<VkStructureType>(1000659000);
+typedef struct VkPhysicalDeviceCooperativeMatrixMaintenance1FeaturesEXT
+{
+    VkStructureType sType;
+    void* pNext;
+    VkBool32 cooperativeMatrixProperties2;
+    VkBool32 cooperativeMatrixReductions;
+    VkBool32 cooperativeMatrixConversions;
+    VkBool32 cooperativeMatrixPerElementOperations;
+    VkBool32 cooperativeMatrixGetCoordinate;
+} VkPhysicalDeviceCooperativeMatrixMaintenance1FeaturesEXT;
+#endif
+
 static std::map<std::string, bool> vkInstanceExtensions;
 
 typedef struct VkDummyProps
@@ -31,6 +50,7 @@ static PFN_vkEnumerateDeviceExtensionProperties o_vkEnumerateDeviceExtensionProp
 static PFN_vkEnumerateInstanceExtensionProperties o_vkEnumerateInstanceExtensionProperties = nullptr;
 
 static uint32_t vkEnumerateInstanceExtensionPropertiesCount = 0;
+static uint32_t vkEnumerateDeviceExtensionPropertiesCount = 0;
 static bool vkEnumerateDeviceExtensionPropertiesListed = false;
 static bool vkEnumerateInstanceExtensionPropertiesListed = false;
 
@@ -188,7 +208,7 @@ inline static void hkvkGetPhysicalDeviceMemoryProperties(VkPhysicalDevice physic
     {
         if (pMemoryProperties->memoryHeaps[i].flags & VK_MEMORY_HEAP_DEVICE_LOCAL_BIT)
         {
-            uint64_t newMemSize = (uint64_t) Config::Instance()->VulkanVRAM.value() * 1073741824; // 1024 * 1024 * 1024
+            uint64_t newMemSize = (uint64_t) Config::Instance()->VulkanVRAM.value() * 1073741824;                      
             pMemoryProperties->memoryHeaps[i].size = newMemSize;
         }
     }
@@ -207,7 +227,7 @@ inline static void hkvkGetPhysicalDeviceMemoryProperties2(VkPhysicalDevice physi
     {
         if (pMemoryProperties->memoryProperties.memoryHeaps[i].flags & VK_MEMORY_HEAP_DEVICE_LOCAL_BIT)
         {
-            uint64_t newMemSize = (uint64_t) Config::Instance()->VulkanVRAM.value() * 1073741824; // 1024 * 1024 * 1024
+            uint64_t newMemSize = (uint64_t) Config::Instance()->VulkanVRAM.value() * 1073741824;                      
             pMemoryProperties->memoryProperties.memoryHeaps[i].size = newMemSize;
         }
     }
@@ -216,7 +236,7 @@ inline static void hkvkGetPhysicalDeviceMemoryProperties2(VkPhysicalDevice physi
 inline static void hkvkGetPhysicalDeviceMemoryProperties2KHR(VkPhysicalDevice physicalDevice,
                                                              VkPhysicalDeviceMemoryProperties2* pMemoryProperties)
 {
-    o_vkGetPhysicalDeviceMemoryProperties2KHR(physicalDevice, pMemoryProperties);
+    o_vkGetPhysicalDeviceMemoryProperties2(physicalDevice, pMemoryProperties);
 
     if (pMemoryProperties == nullptr ||
         pMemoryProperties->sType != VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_MEMORY_PROPERTIES_2_KHR)
@@ -226,7 +246,7 @@ inline static void hkvkGetPhysicalDeviceMemoryProperties2KHR(VkPhysicalDevice ph
     {
         if (pMemoryProperties->memoryProperties.memoryHeaps[i].flags & VK_MEMORY_HEAP_DEVICE_LOCAL_BIT)
         {
-            uint64_t newMemSize = (uint64_t) Config::Instance()->VulkanVRAM.value() * 1073741824; // 1024 * 1024 * 1024
+            uint64_t newMemSize = (uint64_t) Config::Instance()->VulkanVRAM.value() * 1073741824;                      
             pMemoryProperties->memoryProperties.memoryHeaps[i].size = newMemSize;
         }
     }
@@ -243,12 +263,12 @@ inline static void hkvkGetPhysicalDeviceProperties(VkPhysicalDevice physical_dev
     auto targetDeviceIdMatches = !Config::Instance()->TargetDeviceId.has_value() ||
                                  Config::Instance()->TargetDeviceId.value() == properties->deviceID;
 
-    // Spoof
+            
     if (Config::Instance()->VulkanSpoofing.value_or_default() && !SkipVulkanSpoofing() && targetVendorIdMatches &&
         targetDeviceIdMatches)
     {
         auto deviceName = wstring_to_string(Config::Instance()->SpoofedGPUName.value_or_default());
-        strncpy_s(properties->deviceName, deviceName.c_str(), _TRUNCATE);
+        std::strcpy(properties->deviceName, deviceName.c_str());
 
         properties->vendorID = Config::Instance()->SpoofedVendorId.value_or_default();
         properties->deviceID = Config::Instance()->SpoofedDeviceId.value_or_default();
@@ -272,17 +292,17 @@ inline static void hkvkGetPhysicalDeviceProperties2(VkPhysicalDevice phys_dev, V
     auto targetDeviceIdMatches = !Config::Instance()->TargetDeviceId.has_value() ||
                                  Config::Instance()->TargetDeviceId.value() == properties2->properties.deviceID;
 
-    // Spoof
+            
     if (Config::Instance()->VulkanSpoofing.value_or_default() && !SkipVulkanSpoofing() && targetVendorIdMatches &&
         targetDeviceIdMatches)
     {
         auto deviceName = wstring_to_string(Config::Instance()->SpoofedGPUName.value_or_default());
-        strncpy_s(properties2->properties.deviceName, deviceName.c_str(), _TRUNCATE);
+        std::strcpy(properties2->properties.deviceName, deviceName.c_str());
         properties2->properties.vendorID = Config::Instance()->SpoofedVendorId.value_or_default();
         properties2->properties.deviceID = Config::Instance()->SpoofedDeviceId.value_or_default();
         properties2->properties.driverVersion = VK_MAKE_API_VERSION(999, 99, 0, 0);
 
-        // If spoofing Nvidia
+                             
         if (Config::Instance()->SpoofedVendorId.value_or_default() == VendorId::Nvidia)
         {
             auto next = (VkDummyProps*) properties2->pNext;
@@ -320,17 +340,17 @@ inline static void hkvkGetPhysicalDeviceProperties2KHR(VkPhysicalDevice phys_dev
     auto targetDeviceIdMatches = !Config::Instance()->TargetDeviceId.has_value() ||
                                  Config::Instance()->TargetDeviceId.value() == properties2->properties.deviceID;
 
-    // Spoof
+            
     if (Config::Instance()->VulkanSpoofing.value_or_default() && !SkipVulkanSpoofing() && targetVendorIdMatches &&
         targetDeviceIdMatches)
     {
         auto deviceName = wstring_to_string(Config::Instance()->SpoofedGPUName.value_or_default());
-        strncpy_s(properties2->properties.deviceName, deviceName.c_str(), _TRUNCATE);
+        std::strcpy(properties2->properties.deviceName, deviceName.c_str());
         properties2->properties.vendorID = Config::Instance()->SpoofedVendorId.value_or_default();
         properties2->properties.deviceID = Config::Instance()->SpoofedDeviceId.value_or_default();
         properties2->properties.driverVersion = VK_MAKE_API_VERSION(999, 99, 0, 0);
 
-        // If spoofing Nvidia
+                             
         if (Config::Instance()->SpoofedVendorId.value_or_default() == VendorId::Nvidia)
         {
             auto next = (VkDummyProps*) properties2->pNext;
@@ -362,7 +382,7 @@ inline static VKAPI_ATTR VkBool32 VKAPI_CALL VulkanDebugCallback(
     const VkDebugUtilsMessengerCallbackDataEXT* pCallbackData, void* pUserData)
 {
     LOG_TRACE("{}", pCallbackData->pMessage);
-    return VK_FALSE; // return VK_TRUE to abort calls that triggered validation errors
+    return VK_FALSE;                                                                  
 }
 
 VkResult VulkanSpoofing::hkvkCreateInstance(VkInstanceCreateInfo* pCreateInfo, const VkAllocationCallbacks* pAllocator,
@@ -489,7 +509,7 @@ VkResult VulkanSpoofing::hkvkCreateInstance(VkInstanceCreateInfo* pCreateInfo, c
         next = (VkDummyProps*) next->pNext;
     }
 
-    // Driver provided FG calls into the ICD directly, it can't resolve handles wrapped by the layer
+                                                                                                    
     static const VkValidationFeatureDisableEXT disabledFeatures[] = {
         VK_VALIDATION_FEATURE_DISABLE_UNIQUE_HANDLES_EXT
     };
@@ -560,11 +580,12 @@ struct VulkanDeviceFeatureState::Impl
     VkPhysicalDeviceComputeShaderDerivativesFeaturesKHR computeShaderDerivatives {
         VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_COMPUTE_SHADER_DERIVATIVES_FEATURES_KHR
     };
-    VkPhysicalDeviceShaderIntegerDotProductFeatures integerDotProduct {
+                                                                                                             
+    VkPhysicalDeviceShaderIntegerDotProductFeatures shaderIntegerDotProduct {
         VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_SHADER_INTEGER_DOT_PRODUCT_FEATURES
     };
-    VkPhysicalDevicePresentModeFifoLatestReadyFeaturesKHR fifoLatestReady {
-        VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_PRESENT_MODE_FIFO_LATEST_READY_FEATURES_KHR
+    VkPhysicalDeviceCooperativeMatrixMaintenance1FeaturesEXT cooperativeMatrixMaintenance1 {
+        VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_COOPERATIVE_MATRIX_MAINTENANCE_1_FEATURES_EXT
     };
 
     Impl(VkDeviceCreateInfo* pCreateInfo, PFN_vkGetPhysicalDeviceFeatures2 getFeatures2)
@@ -585,7 +606,8 @@ struct VulkanDeviceFeatureState::Impl
             CopyFeatureChain(pCreateInfo->pNext, features2, vulkan12Features, vulkan13Features, shaderFloat16Int8,
                              storage8Bit, descriptorIndexing, bufferDeviceAddress, vulkanMemoryModel, synchronization2,
                              subgroupSizeControl, timelineSemaphore, descriptorBuffer, shaderFloat8, cooperativeMatrix,
-                             cooperativeMatrix2, computeShaderDerivatives, integerDotProduct, fifoLatestReady);
+                             cooperativeMatrix2, computeShaderDerivatives, shaderIntegerDotProduct,
+                             cooperativeMatrixMaintenance1);
     }
 
     bool CanUpgradeExtBufferDeviceAddress(VkPhysicalDevice physicalDevice)
@@ -781,10 +803,6 @@ struct VulkanDeviceFeatureState::Impl
                 return;
             }
 
-            EnableSupportedFeature(pCreateInfo, modifiedFeatures, integerDotProduct,
-                                   &VkPhysicalDeviceShaderIntegerDotProductFeatures::shaderIntegerDotProduct,
-                                   supported.shaderIntegerDotProduct);
-
             EnableSupportedFeature(pCreateInfo, modifiedFeatures, synchronization2,
                                    &VkPhysicalDeviceSynchronization2Features::synchronization2,
                                    supported.synchronization2);
@@ -794,6 +812,9 @@ struct VulkanDeviceFeatureState::Impl
             EnableSupportedFeature(pCreateInfo, modifiedFeatures, subgroupSizeControl,
                                    &VkPhysicalDeviceSubgroupSizeControlFeatures::computeFullSubgroups,
                                    supported.computeFullSubgroups);
+            EnableSupportedFeature(pCreateInfo, modifiedFeatures, shaderIntegerDotProduct,
+                                   &VkPhysicalDeviceShaderIntegerDotProductFeatures::shaderIntegerDotProduct,
+                                   supported.shaderIntegerDotProduct);
             return;
         }
 
@@ -806,9 +827,8 @@ struct VulkanDeviceFeatureState::Impl
                                 &VkPhysicalDeviceSubgroupSizeControlFeatures::subgroupSizeControl,
                                 &VkPhysicalDeviceSubgroupSizeControlFeatures::computeFullSubgroups);
 
-        // Added for XeSS, its DP4a path and DLSSG replacements running D3D12 on Vulkan use it
         if (HasExtension(pCreateInfo, VK_KHR_SHADER_INTEGER_DOT_PRODUCT_EXTENSION_NAME))
-            EnableFeatureStruct(pCreateInfo, getFeatures2, physicalDevice, modifiedFeatures, integerDotProduct,
+            EnableFeatureStruct(pCreateInfo, getFeatures2, physicalDevice, modifiedFeatures, shaderIntegerDotProduct,
                                 &VkPhysicalDeviceShaderIntegerDotProductFeatures::shaderIntegerDotProduct);
     }
 
@@ -828,7 +848,7 @@ struct VulkanDeviceFeatureState::Impl
                               &VkPhysicalDeviceVulkan14Features::pushDescriptor, supported.pushDescriptor);
     }
 
-    // FG and Reflex use timeline semaphores; enable them when supported.
+                                                                         
     bool EnableTimelineSemaphores(VkPhysicalDevice physicalDevice)
     {
         if (getFeatures2 == nullptr)
@@ -880,6 +900,15 @@ struct VulkanDeviceFeatureState::Impl
             EnableFeatureStruct(pCreateInfo, getFeatures2, physicalDevice, modifiedFeatures, cooperativeMatrix2,
                                 &VkPhysicalDeviceCooperativeMatrix2FeaturesNV::cooperativeMatrixConversions);
 
+        if (HasExtension(pCreateInfo, VK_EXT_COOPERATIVE_MATRIX_MAINTENANCE_1_EXTENSION_NAME))
+            EnableFeatureStruct(pCreateInfo, getFeatures2, physicalDevice, modifiedFeatures,
+                                cooperativeMatrixMaintenance1,
+                                &VkPhysicalDeviceCooperativeMatrixMaintenance1FeaturesEXT::cooperativeMatrixProperties2,
+                                &VkPhysicalDeviceCooperativeMatrixMaintenance1FeaturesEXT::cooperativeMatrixReductions,
+                                &VkPhysicalDeviceCooperativeMatrixMaintenance1FeaturesEXT::cooperativeMatrixConversions,
+                                &VkPhysicalDeviceCooperativeMatrixMaintenance1FeaturesEXT::cooperativeMatrixPerElementOperations,
+                                &VkPhysicalDeviceCooperativeMatrixMaintenance1FeaturesEXT::cooperativeMatrixGetCoordinate);
+
         if (HasExtension(pCreateInfo, VK_KHR_COMPUTE_SHADER_DERIVATIVES_EXTENSION_NAME))
             EnableFeatureStruct(pCreateInfo, getFeatures2, physicalDevice, modifiedFeatures, computeShaderDerivatives,
                                 &VkPhysicalDeviceComputeShaderDerivativesFeaturesKHR::computeDerivativeGroupQuads,
@@ -887,11 +916,6 @@ struct VulkanDeviceFeatureState::Impl
 
         if (HasExtension(pCreateInfo, VK_NV_LOW_LATENCY_2_EXTENSION_NAME))
             EnableTimelineSemaphores(physicalDevice);
-
-        if (HasExtension(pCreateInfo, VK_KHR_PRESENT_MODE_FIFO_LATEST_READY_EXTENSION_NAME) ||
-            HasExtension(pCreateInfo, VK_EXT_PRESENT_MODE_FIFO_LATEST_READY_EXTENSION_NAME))
-            EnableFeatureStruct(pCreateInfo, getFeatures2, physicalDevice, modifiedFeatures, fifoLatestReady,
-                                &VkPhysicalDevicePresentModeFifoLatestReadyFeaturesKHR::presentModeFifoLatestReady);
     }
 
     void EnableFeatures(VkPhysicalDevice physicalDevice)
@@ -929,7 +953,7 @@ VkResult VulkanSpoofing::hkvkCreateDevice(VkPhysicalDevice physicalDevice, VkDev
     {
         LOG_INFO("Skipping because DXVK/VKD3D is creating a D3D device");
 
-        // DXVK/VKD3D also see the spoofed extensions, enabling them fails with VK_ERROR_EXTENSION_NOT_PRESENT
+                                                                                                              
         if (Config::Instance()->VulkanExtensionSpoofing.value_or_default() &&
             o_vkEnumerateDeviceExtensionProperties != nullptr)
         {
@@ -1050,9 +1074,8 @@ VkResult VulkanSpoofing::hkvkCreateDevice(VkPhysicalDevice physicalDevice, VkDev
             auto nvLowLatency = std::strcmp(extName, VK_NV_LOW_LATENCY_EXTENSION_NAME) == 0;
             auto nvOpticalFlow = std::strcmp(extName, VK_NV_OPTICAL_FLOW_EXTENSION_NAME) == 0;
             auto nvPresentMeter = std::strcmp(extName, VK_NV_PRESENT_METERING_EXTENSION_NAME) == 0;
-            auto pushDescriptor = std::strcmp(extName, VK_KHR_PUSH_DESCRIPTOR_EXTENSION_NAME) == 0;
             const bool spoofedExtension = binaryImport || imgViewHandle || bufferDeviceAddr || mvPerViewAttr ||
-                                          nvLowLatency || nvOpticalFlow || nvPresentMeter || pushDescriptor;
+                                          nvLowLatency || nvOpticalFlow || nvPresentMeter;
 
             if (spoofedExtension && supportedDeviceExtensionsValid &&
                 !SupportsExtension(supportedDeviceExtensions, extName))
@@ -1062,7 +1085,7 @@ VkResult VulkanSpoofing::hkvkCreateDevice(VkPhysicalDevice physicalDevice, VkDev
             }
         }
 
-        // LOG_DEBUG("Adding {}", extName);
+                                           
         newExtensionList.push_back(extName);
     }
 
@@ -1164,7 +1187,7 @@ VkResult VulkanSpoofing::hkvkCreateDevice(VkPhysicalDevice physicalDevice, VkDev
         effectiveApiVersion < VK_API_VERSION_1_2 && !addExtension(VK_KHR_BUFFER_DEVICE_ADDRESS_EXTENSION_NAME))
         addExtension(VK_EXT_BUFFER_DEVICE_ADDRESS_EXTENSION_NAME);
 
-    // For the Reflex output, games with Vulkan Reflex already have it
+                                                                      
     if (featureState != nullptr && supportedDeviceExtensionsValid &&
         !HasExtension(newExtensionList, VK_NV_LOW_LATENCY_2_EXTENSION_NAME) &&
         HasExtension(newExtensionList, VK_KHR_SWAPCHAIN_EXTENSION_NAME) &&
@@ -1199,6 +1222,7 @@ VkResult VulkanSpoofing::hkvkCreateDevice(VkPhysicalDevice physicalDevice, VkDev
         static constexpr const char* ffxFeatureExtensions[] = {
             VK_EXT_DESCRIPTOR_BUFFER_EXTENSION_NAME,          VK_EXT_SHADER_FLOAT8_EXTENSION_NAME,
             VK_KHR_COOPERATIVE_MATRIX_EXTENSION_NAME,         VK_NV_COOPERATIVE_MATRIX_2_EXTENSION_NAME,
+            VK_EXT_COOPERATIVE_MATRIX_MAINTENANCE_1_EXTENSION_NAME,
             VK_KHR_COMPUTE_SHADER_DERIVATIVES_EXTENSION_NAME,
         };
 
@@ -1242,12 +1266,6 @@ VkResult VulkanSpoofing::hkvkCreateDevice(VkPhysicalDevice physicalDevice, VkDev
     addExtension(VK_KHR_SYNCHRONIZATION_2_EXTENSION_NAME);
 #endif
 
-    // For the Vulkan present mode override, it can be picked after the device is created
-    if (featureState != nullptr && HasExtension(newExtensionList, VK_KHR_SWAPCHAIN_EXTENSION_NAME) &&
-        !HasExtension(newExtensionList, VK_EXT_PRESENT_MODE_FIFO_LATEST_READY_EXTENSION_NAME) &&
-        !addExtension(VK_KHR_PRESENT_MODE_FIFO_LATEST_READY_EXTENSION_NAME))
-        addExtension(VK_EXT_PRESENT_MODE_FIFO_LATEST_READY_EXTENSION_NAME);
-
     if (State::Instance().vkAntiLagSupported)
     {
         LOG_INFO("Adding AntiLag extension");
@@ -1265,7 +1283,7 @@ VkResult VulkanSpoofing::hkvkCreateDevice(VkPhysicalDevice physicalDevice, VkDev
 
     LOG_DEBUG("Final extension count: {0}", pCreateInfo->enabledExtensionCount);
 
-    // We already listing extensions above, no need for this
+                                                            
     LOG_DEBUG("Extensions:");
 
     for (size_t i = 0; i < pCreateInfo->enabledExtensionCount; i++)
@@ -1296,59 +1314,61 @@ inline static VkResult hkvkEnumerateDeviceExtensionProperties(VkPhysicalDevice p
         return result;
     }
 
-    if (pLayerName == nullptr && pPropertyCount != nullptr &&
-        Config::Instance()->VulkanExtensionSpoofing.value_or_default() && !SkipVulkanSpoofing())
+    if (Config::Instance()->VulkanExtensionSpoofing.value_or_default() && !SkipVulkanSpoofing())
     {
-        std::vector<VkExtensionProperties> spoofed = {
-            { VK_NVX_BINARY_IMPORT_EXTENSION_NAME, VK_NVX_BINARY_IMPORT_SPEC_VERSION },
-            { VK_NVX_IMAGE_VIEW_HANDLE_EXTENSION_NAME, VK_NVX_IMAGE_VIEW_HANDLE_SPEC_VERSION },
-            { VK_NVX_MULTIVIEW_PER_VIEW_ATTRIBUTES_EXTENSION_NAME, VK_NVX_MULTIVIEW_PER_VIEW_ATTRIBUTES_SPEC_VERSION },
-            { VK_NV_LOW_LATENCY_EXTENSION_NAME, VK_NV_LOW_LATENCY_SPEC_VERSION },
-            { VK_EXT_BUFFER_DEVICE_ADDRESS_EXTENSION_NAME, VK_EXT_BUFFER_DEVICE_ADDRESS_SPEC_VERSION },
-        };
-
-        if (State::Instance().activeFgInput == FGInput::DLSSG || State::Instance().activeFgInput == FGInput::NvngxFG)
+                                                       
+        if (pProperties == nullptr && pPropertyCount != nullptr && count == 0)
         {
-            spoofed.push_back({ VK_NV_OPTICAL_FLOW_EXTENSION_NAME, VK_NV_OPTICAL_FLOW_SPEC_VERSION });
-            spoofed.push_back({ VK_NV_PRESENT_METERING_EXTENSION_NAME, VK_NV_PRESENT_METERING_SPEC_VERSION });
-        }
+            if (State::Instance().activeFgInput == FGInput::DLSSG ||
+                State::Instance().activeFgInput == FGInput::NvngxFG)
+                *pPropertyCount += 7;
+            else
+                *pPropertyCount += 5;
 
-        // Count query doesn't return the list, it's needed to skip the ones device already has
-        std::vector<VkExtensionProperties> realList;
-        auto realCount = *pPropertyCount;
-        auto real = pProperties;
-
-        if (pProperties == nullptr)
-        {
-            realList.resize(realCount);
-            o_vkEnumerateDeviceExtensionProperties(physicalDevice, nullptr, &realCount, realList.data());
-            real = realList.data();
-        }
-
-        std::erase_if(spoofed,
-                      [&](const VkExtensionProperties& extension)
-                      {
-                          return std::any_of(real, real + realCount, [&](const VkExtensionProperties& existing)
-                                             { return strcmp(existing.extensionName, extension.extensionName) == 0; });
-                      });
-
-        if (pProperties == nullptr)
-        {
-            *pPropertyCount += static_cast<uint32_t>(spoofed.size());
+            vkEnumerateDeviceExtensionPropertiesCount = *pPropertyCount;
             LOG_TRACE("vkEnumerateDeviceExtensionProperties count: {}", *pPropertyCount);
             return result;
         }
 
-        // count is the caller's capacity
-        for (const auto& extension : spoofed)
+                                                                                                              
+        if (pProperties != nullptr && pPropertyCount != nullptr && *pPropertyCount > 0 &&
+            count == vkEnumerateDeviceExtensionPropertiesCount)
         {
-            if (*pPropertyCount >= count)
-            {
-                result = VK_INCOMPLETE;
-                break;
-            }
+                                                
+            *pPropertyCount = count;
 
-            pProperties[(*pPropertyCount)++] = extension;
+                                                 
+            VkExtensionProperties bi { VK_NVX_BINARY_IMPORT_EXTENSION_NAME, VK_NVX_BINARY_IMPORT_SPEC_VERSION };
+            memcpy(&pProperties[*pPropertyCount - 1], &bi, sizeof(VkExtensionProperties));
+
+            VkExtensionProperties ivh { VK_NVX_IMAGE_VIEW_HANDLE_EXTENSION_NAME,
+                                        VK_NVX_IMAGE_VIEW_HANDLE_SPEC_VERSION };
+            memcpy(&pProperties[*pPropertyCount - 2], &ivh, sizeof(VkExtensionProperties));
+
+            VkExtensionProperties mpva { VK_NVX_MULTIVIEW_PER_VIEW_ATTRIBUTES_EXTENSION_NAME,
+                                         VK_NVX_MULTIVIEW_PER_VIEW_ATTRIBUTES_SPEC_VERSION };
+            memcpy(&pProperties[*pPropertyCount - 3], &mpva, sizeof(VkExtensionProperties));
+
+            VkExtensionProperties ll { VK_NV_LOW_LATENCY_EXTENSION_NAME, VK_NV_LOW_LATENCY_SPEC_VERSION };
+            memcpy(&pProperties[*pPropertyCount - 4], &ll, sizeof(VkExtensionProperties));
+
+            VkExtensionProperties bda { VK_EXT_BUFFER_DEVICE_ADDRESS_EXTENSION_NAME,
+                                        VK_EXT_BUFFER_DEVICE_ADDRESS_SPEC_VERSION };
+            memcpy(&pProperties[*pPropertyCount - 5], &bda, sizeof(VkExtensionProperties));
+
+            if (State::Instance().activeFgInput == FGInput::DLSSG ||
+                State::Instance().activeFgInput == FGInput::NvngxFG)
+            {
+                VkExtensionProperties of { VK_NV_OPTICAL_FLOW_EXTENSION_NAME, VK_NV_OPTICAL_FLOW_SPEC_VERSION };
+                memcpy(&pProperties[*pPropertyCount - 6], &of, sizeof(VkExtensionProperties));
+
+                VkExtensionProperties pm { VK_NV_PRESENT_METERING_EXTENSION_NAME, VK_NV_PRESENT_METERING_SPEC_VERSION };
+                memcpy(&pProperties[*pPropertyCount - 7], &pm, sizeof(VkExtensionProperties));
+            }
+        }
+        else
+        {
+            LOG_DEBUG("Not adding any extensions!");
         }
     }
 
@@ -1388,7 +1408,7 @@ inline static VkResult hkvkEnumerateInstanceExtensionProperties(const char* pLay
     {
         if (pLayerName == nullptr && pProperties == nullptr && count == 0)
         {
-            LOG_TRACE("hkvkEnumerateInstanceExtensionProperties count: {}", *pPropertyCount);
+            LOG_TRACE("hkvkEnumerateDeviceExtensionProperties count: {}", vkEnumerateDeviceExtensionPropertiesCount);
             return result;
         }
     }

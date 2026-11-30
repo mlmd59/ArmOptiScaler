@@ -6,7 +6,7 @@
 
 class FrameDescriptorHeap
 {
-    ID3D12DescriptorHeap* heapCSU = nullptr; // Cbv + Srv + Uav
+    ID3D12DescriptorHeap* heapCSU = nullptr;                   
     ID3D12DescriptorHeap* heapRtv = nullptr;
 
     UINT descriptorSizeCSU = 0;
@@ -18,9 +18,6 @@ class FrameDescriptorHeap
     UINT uavOffset = 0;
     UINT cbvOffset = 0;
 
-    // Own constants per heap, the GPU can still read the previous ones
-    ID3D12Resource* constantBuffer = nullptr;
-
     static inline CD3DX12_CPU_DESCRIPTOR_HANDLE getEmpty()
     {
         LOG_ERROR("Trying to get a handle outside the range");
@@ -29,7 +26,7 @@ class FrameDescriptorHeap
     }
 
   public:
-    // Initialize the heap based on counts
+                                          
     bool Initialize(ID3D12Device* device, UINT numSrv, UINT numUav, UINT numCbv, UINT numRtv = 0)
     {
         totalDescriptorsCSU = numSrv + numUav + numCbv;
@@ -68,7 +65,7 @@ class FrameDescriptorHeap
         return true;
     }
 
-    // Get CPU Handle by specific index (e.g., SRV[0], SRV[1])
+                                                              
     CD3DX12_CPU_DESCRIPTOR_HANDLE GetSrvCPU(UINT index)
     {
         if (srvOffset + index >= uavOffset)
@@ -109,30 +106,10 @@ class FrameDescriptorHeap
         return handle;
     }
 
-    // Get the GPU handle for the ENTIRE table (starts at SRV 0), only CSU
+                                                                          
     CD3DX12_GPU_DESCRIPTOR_HANDLE GetTableGPUStart()
     {
         return CD3DX12_GPU_DESCRIPTOR_HANDLE(heapCSU->GetGPUDescriptorHandleForHeapStart());
-    }
-
-    ID3D12Resource* GetConstantBuffer(ID3D12Device* device, UINT64 size)
-    {
-        if (constantBuffer != nullptr && constantBuffer->GetDesc().Width >= size)
-            return constantBuffer;
-
-        DeferredRelease::Release(constantBuffer);
-
-        auto desc = CD3DX12_RESOURCE_DESC::Buffer(size);
-        auto heapProps = CD3DX12_HEAP_PROPERTIES(D3D12_HEAP_TYPE_UPLOAD);
-
-        if (FAILED(device->CreateCommittedResource(&heapProps, D3D12_HEAP_FLAG_NONE, &desc,
-                                                   D3D12_RESOURCE_STATE_GENERIC_READ, nullptr,
-                                                   IID_PPV_ARGS(&constantBuffer))))
-        {
-            constantBuffer = nullptr;
-        }
-
-        return constantBuffer;
     }
 
     ID3D12DescriptorHeap* GetHeapCSU() { return heapCSU; }
@@ -140,10 +117,9 @@ class FrameDescriptorHeap
 
     void ReleaseHeaps()
     {
-        // Command lists in flight can still reference these
+                                                            
         DeferredRelease::Release(heapCSU);
         DeferredRelease::Release(heapRtv);
-        DeferredRelease::Release(constantBuffer);
     }
 
     ~FrameDescriptorHeap() { ReleaseHeaps(); }
@@ -153,9 +129,9 @@ template <typename T>
 bool CreateConstantsBuffer(ID3D12Device* device, ID3D12Resource* constantBuffer, const T& constants,
                            D3D12_CPU_DESCRIPTOR_HANDLE destDescriptor)
 {
-    // Copy the updated constant buffer data to the constant buffer resource
+                                                                            
     UINT8* pCBDataBegin;
-    CD3DX12_RANGE readRange(0, 0); // We do not intend to read from this resource on the CPU
+    CD3DX12_RANGE readRange(0, 0);                                                          
     auto result = constantBuffer->Map(0, &readRange, reinterpret_cast<void**>(&pCBDataBegin));
 
     if (result != S_OK)
@@ -172,7 +148,7 @@ bool CreateConstantsBuffer(ID3D12Device* device, ID3D12Resource* constantBuffer,
     constexpr UINT alignTo = D3D12_CONSTANT_BUFFER_DATA_PLACEMENT_ALIGNMENT - 1;
     UINT alignedSize = (sizeof(constants) + alignTo) & ~alignTo;
 
-    // Create CBV for Constants
+                               
     D3D12_CONSTANT_BUFFER_VIEW_DESC cbvDesc = {};
     cbvDesc.BufferLocation = constantBuffer->GetGPUVirtualAddress();
     cbvDesc.SizeInBytes = alignedSize;
@@ -180,17 +156,4 @@ bool CreateConstantsBuffer(ID3D12Device* device, ID3D12Resource* constantBuffer,
     device->CreateConstantBufferView(&cbvDesc, destDescriptor);
 
     return true;
-}
-
-template <typename T>
-bool CreateConstantsBuffer(ID3D12Device* device, FrameDescriptorHeap& heap, const T& constants,
-                           D3D12_CPU_DESCRIPTOR_HANDLE destDescriptor)
-{
-    constexpr UINT alignTo = D3D12_CONSTANT_BUFFER_DATA_PLACEMENT_ALIGNMENT - 1;
-    auto constantBuffer = heap.GetConstantBuffer(device, (sizeof(constants) + alignTo) & ~alignTo);
-
-    if (constantBuffer == nullptr)
-        return false;
-
-    return CreateConstantsBuffer(device, constantBuffer, constants, destDescriptor);
 }

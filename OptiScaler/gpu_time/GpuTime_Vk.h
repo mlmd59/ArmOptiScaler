@@ -19,8 +19,8 @@ class GpuTime_Vk
     int _currentFrameIndex = 0;
     bool _init = false;
 
-    // The Vulkan w/Dx12 path records the start in the game's CB and the end in a copy-back CB.
-    // A slot cannot be reused until that copy-back submit signals its timeline semaphore.
+                                                                                               
+                                                                                          
     enum class InteropSlotState : uint8_t
     {
         Free,
@@ -60,7 +60,7 @@ class GpuTime_Vk
 
     std::optional<double> ReadGpuTime();
 
-    // Vulkan w/Dx12-only timing API. The ordinary Start/End/ReadGpuTime path is unchanged.
+                                                                                           
     bool StartInterop(VkCommandBuffer cmdBuffer);
     void EndInterop(VkCommandBuffer cmdBuffer);
     void SubmitInterop(VkSemaphore copyBackSemaphore, uint64_t copyBackValue);

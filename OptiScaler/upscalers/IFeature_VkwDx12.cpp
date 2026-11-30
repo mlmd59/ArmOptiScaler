@@ -18,8 +18,8 @@
 #include <detours/detours.h>
 #include <imgui/ImGuiNotify.hpp>
 
-// Used Nukem's VKToDX as a base
-// https://github.com/Nukem9/dlssg-to-fsr3/blob/eca4a79b4d23339a1dcf02e30b9f3bafe7901513/source/maindll/FFFrameInterpolatorVKToDX.cpp
+                                
+                                                                                                                                     
 
 #define ASSIGN_VK_DESC(dest, src, width, height, format)                                                               \
     dest.Width = width;                                                                                                \
@@ -75,6 +75,7 @@ static bool HasStencil(VkFormat format)
 {
     switch (format)
     {
+    case VK_FORMAT_X8_D24_UNORM_PACK32:
     case VK_FORMAT_D16_UNORM_S8_UINT:
     case VK_FORMAT_D24_UNORM_S8_UINT:
     case VK_FORMAT_D32_SFLOAT_S8_UINT:
@@ -85,12 +86,12 @@ static bool HasStencil(VkFormat format)
     }
 }
 
-// Helper function to convert Vulkan formats to DXGI formats
+                                                            
 static DXGI_FORMAT VkFormatToDxgiFormat(VkFormat vkFormat)
 {
     switch (vkFormat)
     {
-    // 8-bit formats
+                    
     case VK_FORMAT_R8_UNORM:
         return DXGI_FORMAT_R8_UNORM;
     case VK_FORMAT_R8_SNORM:
@@ -120,11 +121,11 @@ static DXGI_FORMAT VkFormatToDxgiFormat(VkFormat vkFormat)
     case VK_FORMAT_B8G8R8A8_UNORM:
         return DXGI_FORMAT_B8G8R8A8_UNORM;
     case VK_FORMAT_B8G8R8A8_SNORM:
-        return DXGI_FORMAT_UNKNOWN; // Not directly supported
+        return DXGI_FORMAT_UNKNOWN;                          
     case VK_FORMAT_B8G8R8A8_UINT:
-        return DXGI_FORMAT_UNKNOWN; // Not directly supported
+        return DXGI_FORMAT_UNKNOWN;                          
     case VK_FORMAT_B8G8R8A8_SINT:
-        return DXGI_FORMAT_UNKNOWN; // Not directly supported
+        return DXGI_FORMAT_UNKNOWN;                          
     case VK_FORMAT_B8G8R8A8_SRGB:
         return DXGI_FORMAT_B8G8R8A8_UNORM_SRGB;
     case VK_FORMAT_A8B8G8R8_UNORM_PACK32:
@@ -138,7 +139,7 @@ static DXGI_FORMAT VkFormatToDxgiFormat(VkFormat vkFormat)
     case VK_FORMAT_A8B8G8R8_SRGB_PACK32:
         return DXGI_FORMAT_R8G8B8A8_UNORM_SRGB;
 
-    // 16-bit formats
+                     
     case VK_FORMAT_R16_UNORM:
         return DXGI_FORMAT_R16_UNORM;
     case VK_FORMAT_R16_SNORM:
@@ -170,7 +171,7 @@ static DXGI_FORMAT VkFormatToDxgiFormat(VkFormat vkFormat)
     case VK_FORMAT_R16G16B16A16_SFLOAT:
         return DXGI_FORMAT_R16G16B16A16_FLOAT;
 
-    // 32-bit formats
+                     
     case VK_FORMAT_R32_UINT:
         return DXGI_FORMAT_R32_UINT;
     case VK_FORMAT_R32_SINT:
@@ -196,7 +197,7 @@ static DXGI_FORMAT VkFormatToDxgiFormat(VkFormat vkFormat)
     case VK_FORMAT_R32G32B32A32_SFLOAT:
         return DXGI_FORMAT_R32G32B32A32_FLOAT;
 
-    // Packed formats
+                     
     case VK_FORMAT_B10G11R11_UFLOAT_PACK32:
         return DXGI_FORMAT_R11G11B10_FLOAT;
     case VK_FORMAT_A2R10G10B10_UNORM_PACK32:
@@ -210,7 +211,7 @@ static DXGI_FORMAT VkFormatToDxgiFormat(VkFormat vkFormat)
     case VK_FORMAT_E5B9G9R9_UFLOAT_PACK32:
         return DXGI_FORMAT_R9G9B9E5_SHAREDEXP;
 
-    // Depth/Stencil formats
+                            
     case VK_FORMAT_D16_UNORM:
         return DXGI_FORMAT_D16_UNORM;
     case VK_FORMAT_D32_SFLOAT:
@@ -220,9 +221,9 @@ static DXGI_FORMAT VkFormatToDxgiFormat(VkFormat vkFormat)
     case VK_FORMAT_D32_SFLOAT_S8_UINT:
         return DXGI_FORMAT_D32_FLOAT_S8X24_UINT;
     case VK_FORMAT_X8_D24_UNORM_PACK32:
-        return DXGI_FORMAT_D24_UNORM_S8_UINT; // Closest match
+        return DXGI_FORMAT_D24_UNORM_S8_UINT;                 
 
-    // Compressed formats - BC
+                              
     case VK_FORMAT_BC1_RGB_UNORM_BLOCK:
         return DXGI_FORMAT_BC1_UNORM;
     case VK_FORMAT_BC1_RGB_SRGB_BLOCK:
@@ -256,7 +257,7 @@ static DXGI_FORMAT VkFormatToDxgiFormat(VkFormat vkFormat)
     case VK_FORMAT_BC7_SRGB_BLOCK:
         return DXGI_FORMAT_BC7_UNORM_SRGB;
 
-    // Special formats
+                      
     case VK_FORMAT_B4G4R4A4_UNORM_PACK16:
         return DXGI_FORMAT_B4G4R4A4_UNORM;
     case VK_FORMAT_B5G6R5_UNORM_PACK16:
@@ -264,7 +265,7 @@ static DXGI_FORMAT VkFormatToDxgiFormat(VkFormat vkFormat)
     case VK_FORMAT_B5G5R5A1_UNORM_PACK16:
         return DXGI_FORMAT_B5G5R5A1_UNORM;
     case VK_FORMAT_A4R4G4B4_UNORM_PACK16:
-        return DXGI_FORMAT_B4G4R4A4_UNORM; // Swizzled equivalent
+        return DXGI_FORMAT_B4G4R4A4_UNORM;                       
 
     default:
         LOG_WARN("Unknown Vulkan format mapping: {} ({})", (int) vkFormat, magic_enum::enum_name(vkFormat));
@@ -456,7 +457,7 @@ bool IFeature_VkwDx12::CreateSharedTexture(const VkImageCreateInfo& ImageInfo, V
         .MemoryPoolPreference = D3D12_MEMORY_POOL_UNKNOWN,
     };
 
-    // Convert Vulkan format to DXGI format
+                                           
     DXGI_FORMAT dxgiFormat = VkFormatToDxgiFormat(ImageInfo.format);
     if (dxgiFormat == DXGI_FORMAT_UNKNOWN)
     {
@@ -503,11 +504,11 @@ bool IFeature_VkwDx12::CreateSharedTexture(const VkImageCreateInfo& ImageInfo, V
         return false;
     }
 
-    // Vulkan makes us create an image and allocate its backing memory by hand...
-    //
-    // "A VkExternalMemoryImageCreateInfo structure with a non-zero handleTypes field must
-    // be included in the creation parameters for an image that will be bound to memory that
-    // is either exported or imported."
+                                                                                 
+      
+                                                                                          
+                                                                                            
+                                       
     const VkExternalMemoryImageCreateInfo externalMemoryImageCreateInfo = {
         .sType = VK_STRUCTURE_TYPE_EXTERNAL_MEMORY_IMAGE_CREATE_INFO,
         .handleTypes = VK_EXTERNAL_MEMORY_HANDLE_TYPE_D3D12_RESOURCE_BIT,
@@ -541,8 +542,8 @@ bool IFeature_VkwDx12::CreateSharedTexture(const VkImageCreateInfo& ImageInfo, V
         return false;
     }
 
-    // "To import memory from a Windows handle, add a VkImportMemoryWin32HandleInfoKHR structure
-    // to the pNext chain of the VkMemoryAllocateInfo structure."
+                                                                                                
+                                                                 
     const VkMemoryDedicatedAllocateInfo dedicatedAllocInfo = {
         .sType = VK_STRUCTURE_TYPE_MEMORY_DEDICATED_ALLOCATE_INFO,
         .image = createdResourceVK,
@@ -611,7 +612,7 @@ bool IFeature_VkwDx12::CopyTextureFromVkToDx12(VkCommandBuffer InCmdBuffer, NVSD
                                                VK_TEXTURE2D_RESOURCE_C* OutResource, ResourceCopy_Vk* InCopyShader,
                                                bool InCopy, bool InDepth)
 {
-    // Convert VkFormat to DXGI_FORMAT early for validation
+                                                           
     DXGI_FORMAT dxgiFormat = VkFormatToDxgiFormat(InParam->Resource.ImageViewInfo.Format);
     if (dxgiFormat == DXGI_FORMAT_UNKNOWN)
     {
@@ -620,20 +621,42 @@ bool IFeature_VkwDx12::CopyTextureFromVkToDx12(VkCommandBuffer InCmdBuffer, NVSD
         return false;
     }
 
-    // Check if this is a depth format
-    bool isDepthFormat = InDepth; // IsDepthFormat(InParam->Resource.ImageViewInfo.Format);
+                                      
+    bool isDepthFormat = InDepth;                                                          
 
-    // Check if we need to create a new shared resource
+                                                       
     if (OutResource->Width != InParam->Resource.ImageViewInfo.Width ||
         OutResource->Height != InParam->Resource.ImageViewInfo.Height ||
         OutResource->Format != InParam->Resource.ImageViewInfo.Format || OutResource->VkSharedImage == VK_NULL_HANDLE)
     {
-        ReleaseSharedResource(*OutResource);
+                                                                                           
+        DeferredRelease::Enqueue(
+            [device = VulkanDevice, image = OutResource->VkSharedImage, view = OutResource->VkSharedImageView,
+             memory = OutResource->VkSharedMemory]()
+            {
+                if (view != VK_NULL_HANDLE)
+                    vkDestroyImageView(device, view, nullptr);
+
+                if (image != VK_NULL_HANDLE)
+                    vkDestroyImage(device, image, nullptr);
+
+                if (memory != VK_NULL_HANDLE)
+                    vkFreeMemory(device, memory, nullptr);
+            },
+            (uint64_t) VulkanDevice);
+
+        OutResource->VkSharedImage = VK_NULL_HANDLE;
+        OutResource->VkSharedImageView = VK_NULL_HANDLE;
+        OutResource->VkSharedMemory = VK_NULL_HANDLE;
+
+        SAFE_CLOSE_HANDLE(OutResource->SharedHandle);
+
+        DeferredRelease::Release(OutResource->Dx12Resource);
 
         ASSIGN_VK_DESC((*OutResource), (*OutResource), InParam->Resource.ImageViewInfo.Width,
                        InParam->Resource.ImageViewInfo.Height, InParam->Resource.ImageViewInfo.Format);
 
-        // Create image info for shared texture
+                                               
         VkImageCreateInfo imageCreateInfo = {};
         imageCreateInfo.sType = VK_STRUCTURE_TYPE_IMAGE_CREATE_INFO;
         imageCreateInfo.imageType = VK_IMAGE_TYPE_2D;
@@ -667,24 +690,7 @@ bool IFeature_VkwDx12::CopyTextureFromVkToDx12(VkCommandBuffer InCmdBuffer, NVSD
         OutResource->VkSharedImageLayout = VK_IMAGE_LAYOUT_UNDEFINED;
         OutResource->VkSharedImageAccess = VK_ACCESS_NONE;
 
-        // Output is written by D3D12 first, a later transition from UNDEFINED could discard it
-        if (!InCopy)
-        {
-            VkImageMemoryBarrier imageBarrier {};
-            imageBarrier.sType = VK_STRUCTURE_TYPE_IMAGE_MEMORY_BARRIER;
-            imageBarrier.oldLayout = VK_IMAGE_LAYOUT_UNDEFINED;
-            imageBarrier.newLayout = VK_IMAGE_LAYOUT_GENERAL;
-            imageBarrier.srcQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED;
-            imageBarrier.dstQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED;
-            imageBarrier.image = OutResource->VkSharedImage;
-            imageBarrier.subresourceRange = { VK_IMAGE_ASPECT_COLOR_BIT, 0, 1, 0, 1 };
-            vkCmdPipelineBarrier(InCmdBuffer, VK_PIPELINE_STAGE_TOP_OF_PIPE_BIT, VK_PIPELINE_STAGE_BOTTOM_OF_PIPE_BIT,
-                                 0, 0, nullptr, 0, nullptr, 1, &imageBarrier);
-
-            OutResource->VkSharedImageLayout = VK_IMAGE_LAYOUT_GENERAL;
-        }
-
-        // Verify the resource descriptor
+                                         
         D3D12_RESOURCE_DESC actualDesc = OutResource->Dx12Resource->GetDesc();
         LOG_DEBUG("Successfully created shared D3D12 resource: {}x{}, format={} ({}) (VK: {}x{}, {} ({}))",
                   actualDesc.Width, actualDesc.Height, magic_enum::enum_name(actualDesc.Format),
@@ -704,7 +710,7 @@ bool IFeature_VkwDx12::CopyTextureFromVkToDx12(VkCommandBuffer InCmdBuffer, NVSD
         OutResource->VkSourceImageAccess = VK_ACCESS_SHADER_READ_BIT | VK_ACCESS_SHADER_WRITE_BIT;
     }
 
-    // Copy from source to shared image if requested
+                                                    
     if (InCopy && InParam->Resource.ImageViewInfo.Image != VK_NULL_HANDLE)
     {
         if (isDepthFormat)
@@ -751,7 +757,7 @@ bool IFeature_VkwDx12::CopyTextureFromVkToDx12(VkCommandBuffer InCmdBuffer, NVSD
             vkCmdPipelineBarrier(InCmdBuffer, VK_PIPELINE_STAGE_ALL_COMMANDS_BIT, VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT,
                                  0, 0, nullptr, 0, nullptr, 2, imageBarriers);
 
-            // Create image views for depth transfer
+                                                    
             if (OutResource->VkSharedImageView == VK_NULL_HANDLE)
             {
                 VkImageViewCreateInfo dstViewInfo = {};
@@ -773,7 +779,7 @@ bool IFeature_VkwDx12::CopyTextureFromVkToDx12(VkCommandBuffer InCmdBuffer, NVSD
                 }
             }
 
-            // Dispatch depth transfer compute shader
+                                                     
             VkExtent2D extent = { InParam->Resource.ImageViewInfo.Width, InParam->Resource.ImageViewInfo.Height };
             if (!DT->Dispatch(VulkanDevice, InCmdBuffer, InParam->Resource.ImageViewInfo.ImageView,
                               OutResource->VkSharedImageView, extent))
@@ -808,7 +814,7 @@ bool IFeature_VkwDx12::CopyTextureFromVkToDx12(VkCommandBuffer InCmdBuffer, NVSD
                 return false;
             }
 
-            // Create image views for depth transfer
+                                                    
             if (OutResource->VkSharedImageView == VK_NULL_HANDLE)
             {
                 VkImageViewCreateInfo dstViewInfo = {};
@@ -887,7 +893,7 @@ bool IFeature_VkwDx12::CopyTextureFromVkToDx12(VkCommandBuffer InCmdBuffer, NVSD
                     imageBarriers[1].srcAccessMask = OutResource->VkSharedImageAccess;
                     imageBarriers[1].dstAccessMask = VK_ACCESS_TRANSFER_WRITE_BIT;
 
-                    // Single batched barrier call for pre-copy transitions
+                                                                           
                     vkCmdPipelineBarrier(InCmdBuffer, VK_PIPELINE_STAGE_ALL_COMMANDS_BIT,
                                          VK_PIPELINE_STAGE_TRANSFER_BIT, 0, 0, nullptr, 0, nullptr, 2, imageBarriers);
 
@@ -908,13 +914,13 @@ bool IFeature_VkwDx12::CopyTextureFromVkToDx12(VkCommandBuffer InCmdBuffer, NVSD
                     vkCmdCopyImage(InCmdBuffer, imageBarriers[0].image, imageBarriers[0].newLayout,
                                    imageBarriers[1].image, imageBarriers[1].newLayout, 1, &copyRegion);
 
-                    // Restore source image to read layout
+                                                          
                     imageBarriers[0].oldLayout = VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL;
                     imageBarriers[0].newLayout = VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL;
                     imageBarriers[0].srcAccessMask = VK_ACCESS_TRANSFER_READ_BIT;
                     imageBarriers[0].dstAccessMask = VK_ACCESS_SHADER_READ_BIT;
 
-                    // Pass shared image to general layout for D3D12 access
+                                                                           
                     imageBarriers[1].oldLayout = VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL;
                     imageBarriers[1].newLayout = VK_IMAGE_LAYOUT_GENERAL;
                     imageBarriers[1].srcAccessMask = VK_ACCESS_TRANSFER_WRITE_BIT;
@@ -951,8 +957,6 @@ bool IFeature_VkwDx12::ProcessVulkanTextures(VkCommandBuffer InCmdList, const NV
     auto frame = _frameCount % VKDX12_BUFFER_COUNT;
     LOG_DEBUG("frame: {}", frame);
 
-    registeredVirtualCommandBuffer = VK_NULL_HANDLE;
-
     auto commandBufferLevel = Vulkan_wDx12::cmdBufferStateTracker.GetCommandBufferLevel(InCmdList);
     if (!commandBufferLevel.has_value())
     {
@@ -961,9 +965,9 @@ bool IFeature_VkwDx12::ProcessVulkanTextures(VkCommandBuffer InCmdList, const NV
         return false;
     }
 
-    // This interop path splits execution at a queue-submit command-buffer boundary. A secondary command buffer
-    // executes inside its parent primary, so promoting it to the parent would move post-Evaluate work to the wrong
-    // execution point. Supporting secondary Evaluate requires parent command-stream splitting; fail closed for now.
+                                                                                                               
+                                                                                                                   
+                                                                                                                    
     if (*commandBufferLevel != VK_COMMAND_BUFFER_LEVEL_PRIMARY)
     {
         LOG_ERROR("Vulkan w/Dx12 Evaluate on secondary command buffer {:X} is unsupported; refusing unsafe submit "
@@ -1002,46 +1006,17 @@ bool IFeature_VkwDx12::ProcessVulkanTextures(VkCommandBuffer InCmdList, const NV
 
     LOG_DEBUG("Upscaling command buffer: {:X}, frame: {}", (size_t) InCmdList, frame);
 
-    // Only wait if we're more than 1 frame behind (triple buffering protection)
+                                                                                
     uint64_t lastFrameToWaitFor = (_frameCount > 1) ? (_frameCount - 1) : 0;
-    bool waitAborted = false;
     if (Dx12Fence->GetCompletedValue() < lastFrameToWaitFor)
     {
-        // Only wait for N-1 frame, not current frame
+                                                     
         Dx12Fence->SetEventOnCompletion(lastFrameToWaitFor, Dx12FenceEvent);
-        if (WaitForSingleObject(Dx12FenceEvent, 1000) != WAIT_OBJECT_0)
-        {
-            // Its command buffer wasn't submitted, D3D12 is still waiting for it
-            size_t aborted = 0;
-            for (auto fence : dx12FenceTextureCopy)
-                aborted += Vulkan_wDx12::AbortPendingSubmissions(fence);
-
-            LOG_WARN("Previous upscale didn't complete, aborted {} pending submits", aborted);
-            waitAborted = aborted > 0;
-
-            // Engine records the next upscale before submitting the previous one, every frame would stall
-            // Nothing to abort means GPU is just slow (shader compiles etc.)
-            if ((waitAborted && ++_abortedWaits >= 3) ||
-                WaitForSingleObject(Dx12FenceEvent, waitAborted ? 1000 : INFINITE) != WAIT_OBJECT_0)
-            {
-                LOG_ERROR("Previous upscale is stuck, changing upscaler");
-                State::Instance().changeBackend[Handle()->Id] = true;
-                return false;
-            }
-        }
+        WaitForSingleObject(Dx12FenceEvent, INFINITE);
     }
 
-    if (!waitAborted)
-        _abortedWaits = 0;
-
-    if (Dx12CommandAllocator[frame]->Reset() != S_OK ||
-        Dx12CommandList[frame]->Reset(Dx12CommandAllocator[frame], nullptr) != S_OK)
-    {
-        LOG_ERROR("Can't reset D3D12 command list");
-        return false;
-    }
-
-    commandListOpen = true;
+    Dx12CommandAllocator[frame]->Reset();
+    Dx12CommandList[frame]->Reset(Dx12CommandAllocator[frame], nullptr);
 
 #pragma region Extract Vulkan Resources
 
@@ -1109,8 +1084,8 @@ bool IFeature_VkwDx12::ProcessVulkanTextures(VkCommandBuffer InCmdList, const NV
     if (!AutoExposure())
     {
         if (InParameters->Get(NVSDK_NGX_Parameter_ExposureTexture, (void**) &paramExposure) !=
-                NVSDK_NGX_Result_Success ||
-            NvVkResourceNotValid(paramExposure))
+                NVSDK_NGX_Result_Success &&
+            !NvVkResourceNotValid(paramExposure))
         {
             LOG_WARN("AutoExposure disabled but ExposureTexture is not exist, it may cause problems!!");
             State::Instance().autoExposure = true;
@@ -1128,8 +1103,8 @@ bool IFeature_VkwDx12::ProcessVulkanTextures(VkCommandBuffer InCmdList, const NV
     if (!Config::Instance()->DisableReactiveMask.value_or(false))
     {
         if (InParameters->Get(NVSDK_NGX_Parameter_DLSS_Input_Bias_Current_Color_Mask, (void**) &paramReactiveMask) !=
-                NVSDK_NGX_Result_Success ||
-            NvVkResourceNotValid(paramReactiveMask) || MaskInput(paramReactiveMask) == nullptr)
+                NVSDK_NGX_Result_Success &&
+            !NvVkResourceNotValid(paramReactiveMask))
         {
             paramReactiveMask = nullptr;
         }
@@ -1144,7 +1119,7 @@ bool IFeature_VkwDx12::ProcessVulkanTextures(VkCommandBuffer InCmdList, const NV
 
 #pragma region Copy Vulkan Textures to Shared Resources
 
-    // Now process all textures - they will record their copy commands into the same command buffer
+                                                                                                   
     if (paramColor != nullptr)
     {
         LOG_DEBUG("Color: {}x{}, format: {} ({})", paramColor->Resource.ImageViewInfo.Width,
@@ -1263,11 +1238,6 @@ bool IFeature_VkwDx12::ProcessVulkanTextures(VkCommandBuffer InCmdList, const NV
 #endif
         }
     }
-    else
-    {
-        // Evaluate passes the copy to the backend, last frame's must not be used
-        ReleaseSharedResource(vkExp);
-    }
 
     if (paramReactiveMask != nullptr)
     {
@@ -1292,17 +1262,13 @@ bool IFeature_VkwDx12::ProcessVulkanTextures(VkCommandBuffer InCmdList, const NV
 #endif
         }
     }
-    else
-    {
-        ReleaseSharedResource(vkReactive);
-    }
 
 #pragma endregion
 
 #pragma region Vulkan to D3D12 Synchronization
 
-    // Create shared fence/semaphore if needed. D3D12 queue waits are intentionally deferred until CopyBackOutput,
-    // after both the D3D12 and Vulkan copy-back command buffers have been recorded successfully.
+                                                                                                                  
+                                                                                                 
     if (!CreateSharedFenceSemaphore())
     {
         LOG_ERROR("Failed to create shared fence/semaphore");
@@ -1323,9 +1289,6 @@ bool IFeature_VkwDx12::ProcessVulkanTextures(VkCommandBuffer InCmdList, const NV
         }
 
         auto& b = VulkanQueueCommandBuffers[ActiveQueueFamilyIndex];
-
-        // An aborted upscale from two frames ago can still use it
-        Vulkan_wDx12::DropPendingSubmissions(b.VulkanBarrierCommandBuffer[frame]);
 
         auto vkResult = vkResetCommandBuffer(b.VulkanBarrierCommandBuffer[frame], 0);
         if (vkResult != VK_SUCCESS)
@@ -1351,8 +1314,6 @@ bool IFeature_VkwDx12::ProcessVulkanTextures(VkCommandBuffer InCmdList, const NV
             vkEndCommandBuffer(b.VulkanBarrierCommandBuffer[frame]);
             return false;
         }
-
-        registeredVirtualCommandBuffer = b.VulkanBarrierCommandBuffer[frame];
 
         vk_state::ReplayParams params {};
         params.ReplayGraphicsPipeline = true;
@@ -1414,7 +1375,7 @@ bool IFeature_VkwDx12::ProcessVulkanTextures(VkCommandBuffer InCmdList, const NV
         }
     };
 
-    // Batch all input transitions
+                                  
     AddBarrier(vkColor.Dx12Resource, D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE);
     AddBarrier(vkMv.Dx12Resource, D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE);
     AddBarrier(vkDepth.Dx12Resource, D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE);
@@ -1422,7 +1383,7 @@ bool IFeature_VkwDx12::ProcessVulkanTextures(VkCommandBuffer InCmdList, const NV
     AddBarrier(vkReactive.Dx12Resource, D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE);
     AddBarrier(vkOut.Dx12Resource, D3D12_RESOURCE_STATE_UNORDERED_ACCESS);
 
-    // Single batched barrier call instead of 6 individual ones
+                                                               
     if (!barriers.empty())
         Dx12CommandList[frame]->ResourceBarrier(static_cast<UINT>(barriers.size()), barriers.data());
 
@@ -1431,13 +1392,9 @@ bool IFeature_VkwDx12::ProcessVulkanTextures(VkCommandBuffer InCmdList, const NV
     return true;
 }
 
-bool IFeature_VkwDx12::CopyBackOutput(VkCommandBuffer InCmdBuffer, const Subrect* InView)
+bool IFeature_VkwDx12::CopyBackOutput(VkCommandBuffer InCmdBuffer)
 {
     LOG_FUNC();
-
-    const VkOffset2D viewOffset = InView ? VkOffset2D { (int32_t) InView->X, (int32_t) InView->Y } : VkOffset2D {};
-    const VkExtent2D viewExtent =
-        InView ? VkExtent2D { InView->Width, InView->Height } : VkExtent2D { vkOut.Width, vkOut.Height };
 
     auto frame = _frameCount % VKDX12_BUFFER_COUNT;
     LOG_DEBUG("frame: {}", frame);
@@ -1486,8 +1443,8 @@ bool IFeature_VkwDx12::CopyBackOutput(VkCommandBuffer InCmdBuffer, const Subrect
 
     auto& b = VulkanQueueCommandBuffers[ActiveQueueFamilyIndex];
 
-    // Record every fallible Vulkan copy-back operation before placing a wait on the D3D12 queue. This makes
-    // Evaluate failures rollback-safe: an abandoned frame cannot leave the D3D12 queue permanently waiting.
+                                                                                                            
+                                                                                                            
     VkResult vkResult = vkResetCommandBuffer(b.VulkanCopyCommandBuffer[frame], 0);
     if (vkResult != VK_SUCCESS)
     {
@@ -1596,8 +1553,9 @@ bool IFeature_VkwDx12::CopyBackOutput(VkCommandBuffer InCmdBuffer, const Subrect
             }
         }
 
+        VkExtent2D extent = { vkOut.Width, vkOut.Height };
         if (!OutCopy->Dispatch(VulkanDevice, b.VulkanCopyCommandBuffer[frame], vkOut.VkSharedImageView,
-                               vkOut.VkSourceImageView, viewExtent, viewOffset, viewOffset))
+                               vkOut.VkSourceImageView, extent))
         {
             LOG_ERROR("Failed to dispatch resource copy!");
             return false;
@@ -1638,10 +1596,9 @@ bool IFeature_VkwDx12::CopyBackOutput(VkCommandBuffer InCmdBuffer, const Subrect
         vkCmdPipelineBarrier(b.VulkanCopyCommandBuffer[frame], VK_PIPELINE_STAGE_ALL_COMMANDS_BIT,
                              VK_PIPELINE_STAGE_TRANSFER_BIT, 0, 0, nullptr, 0, nullptr, 2, copyBarriers);
 
+        VkExtent3D extent = { vkOut.Width, vkOut.Height, 1 };
         VkImageCopy copyRegion = {};
-        copyRegion.extent = { viewExtent.width, viewExtent.height, 1 };
-        copyRegion.srcOffset = { viewOffset.x, viewOffset.y, 0 };
-        copyRegion.dstOffset = copyRegion.srcOffset;
+        copyRegion.extent = extent;
         copyRegion.dstSubresource.aspectMask = copyBarriers[0].subresourceRange.aspectMask;
         copyRegion.dstSubresource.mipLevel = copyBarriers[0].subresourceRange.baseMipLevel;
         copyRegion.dstSubresource.baseArrayLayer = copyBarriers[0].subresourceRange.baseArrayLayer;
@@ -1680,7 +1637,6 @@ bool IFeature_VkwDx12::CopyBackOutput(VkCommandBuffer InCmdBuffer, const Subrect
     }
 
     HRESULT result = Dx12CommandList[frame]->Close();
-    commandListOpen = false;
     if (result != S_OK)
     {
         LOG_ERROR("Dx12CommandList->Close failed: {0:x}", result);
@@ -1707,7 +1663,7 @@ bool IFeature_VkwDx12::CopyBackOutput(VkCommandBuffer InCmdBuffer, const Subrect
         return false;
     }
 
-    // Queue D3D12 work only after the complete Vulkan/D3D12 transaction has been prepared and registered.
+                                                                                                          
     result = Dx12CommandQueue->Wait(dx12FenceTextureCopy[frame], pendingResourceCopyValue);
     if (result != S_OK)
     {
@@ -1723,10 +1679,10 @@ bool IFeature_VkwDx12::CopyBackOutput(VkCommandBuffer InCmdBuffer, const Subrect
     {
         Vulkan_wDx12::CancelPendingSubmission(InCmdBuffer);
 
-        // The queue wait has already been accepted. If a later queue operation fails, removing the Vulkan-side
-        // transaction without releasing this wait would permanently strand the D3D12 queue. CPU-signaling the
-        // resource-copy fence is safe for the abort path: only OptiScaler's private shared-copy resources can be
-        // consumed by the queued D3D12 work, and no Vulkan copy-back submit will be injected afterwards.
+                                                                                                               
+                                                                                                              
+                                                                                                                 
+                                                                                                         
         HRESULT unblockResult = dx12FenceTextureCopy[frame]->Signal(pendingResourceCopyValue);
         if (unblockResult != S_OK)
         {
@@ -1750,7 +1706,7 @@ bool IFeature_VkwDx12::CopyBackOutput(VkCommandBuffer InCmdBuffer, const Subrect
         return false;
     }
 
-    // Publish the query completion marker only after the whole transaction was prepared successfully.
+                                                                                                      
     UpscalerTime->SubmitInterop(vkSemaphoreCopyBack[frame], copyBackValue);
 
     LOG_DEBUG("Prepared Vulkan w/Dx12 transaction: resource={}, d3d12={}, copyBack={}", pendingResourceCopyValue,
@@ -1763,79 +1719,83 @@ void IFeature_VkwDx12::AbortPendingInterop(VkCommandBuffer InCmdBuffer, uint32_t
 {
     if (UpscalerTime)
         UpscalerTime->AbortInterop();
+    Vulkan_wDx12::CancelPendingSubmission(InCmdBuffer);
 
-    // Left open when Evaluate failed between ProcessVulkanTextures and CopyBackOutput
-    if (commandListOpen && Dx12CommandList[InFrame] != nullptr)
+                                                                                                                        
+                                                                                                                      
+    if (Dx12CommandList[InFrame] != nullptr)
         Dx12CommandList[InFrame]->Close();
 
-    commandListOpen = false;
-
-    // Another Evaluate on the same command buffer can own the mapping, CopyBackOutput cancels its own submission
-    if (registeredVirtualCommandBuffer != VK_NULL_HANDLE &&
-        Vulkan_wDx12::RemoveVirtualCommandBuffer(InCmdBuffer) == registeredVirtualCommandBuffer)
-    {
-        Vulkan_wDx12::EndCmdBuffer(registeredVirtualCommandBuffer);
-    }
-
-    registeredVirtualCommandBuffer = VK_NULL_HANDLE;
+    auto virtualCommandBuffer = Vulkan_wDx12::RemoveVirtualCommandBuffer(InCmdBuffer);
+    if (virtualCommandBuffer != VK_NULL_HANDLE)
+        Vulkan_wDx12::EndCmdBuffer(virtualCommandBuffer);
 
     pendingResourceCopyValue = 0;
-}
-
-// Command buffers of previous frames can still be using its objects
-template <typename T> static void DeferDelete(std::unique_ptr<T>& object, VkDevice device)
-{
-    if (object == nullptr)
-        return;
-
-    DeferredRelease::Enqueue([raw = object.release()]() { delete raw; }, (uint64_t) device);
-}
-
-void IFeature_VkwDx12::FinishPendingWork()
-{
-    for (auto fence : dx12FenceTextureCopy)
-        Vulkan_wDx12::AbortPendingSubmissions(fence);
-
-    // Aborted upscales start running on D3D12 now
-    if (Dx12CommandQueue != nullptr && Dx12Fence != nullptr && Dx12FenceEvent != nullptr &&
-        Dx12CommandQueue->Signal(Dx12Fence, _frameCount + 1) == S_OK &&
-        Dx12Fence->SetEventOnCompletion(_frameCount + 1, Dx12FenceEvent) == S_OK)
-    {
-        WaitForSingleObject(Dx12FenceEvent, 1000);
-    }
 }
 
 void IFeature_VkwDx12::ReleaseSharedResources()
 {
     LOG_FUNC();
 
-    // The objects released below and the D3D12 upscaler destroyed after this can still be in use until then
-    FinishPendingWork();
+                               
+    SAFE_DESTROY_VK(vkDestroyImage, VulkanDevice, vkColor.VkSharedImage, nullptr);
+    SAFE_DESTROY_VK(vkDestroyImage, VulkanDevice, vkMv.VkSharedImage, nullptr);
+    SAFE_DESTROY_VK(vkDestroyImage, VulkanDevice, vkOut.VkSharedImage, nullptr);
+    SAFE_DESTROY_VK(vkDestroyImage, VulkanDevice, vkDepth.VkSharedImage, nullptr);
+    SAFE_DESTROY_VK(vkDestroyImage, VulkanDevice, vkReactive.VkSharedImage, nullptr);
+    SAFE_DESTROY_VK(vkDestroyImage, VulkanDevice, vkExp.VkSharedImage, nullptr);
 
-    ReleaseSharedResource(vkColor);
-    ReleaseSharedResource(vkMv);
-    ReleaseSharedResource(vkOut);
-    ReleaseSharedResource(vkDepth);
-    ReleaseSharedResource(vkReactive);
-    ReleaseSharedResource(vkExp);
+    SAFE_DESTROY_VK(vkDestroyImageView, VulkanDevice, vkColor.VkSharedImageView, nullptr);
+    SAFE_DESTROY_VK(vkDestroyImageView, VulkanDevice, vkMv.VkSharedImageView, nullptr);
+    SAFE_DESTROY_VK(vkDestroyImageView, VulkanDevice, vkOut.VkSharedImageView, nullptr);
+    SAFE_DESTROY_VK(vkDestroyImageView, VulkanDevice, vkDepth.VkSharedImageView, nullptr);
+    SAFE_DESTROY_VK(vkDestroyImageView, VulkanDevice, vkReactive.VkSharedImageView, nullptr);
+    SAFE_DESTROY_VK(vkDestroyImageView, VulkanDevice, vkExp.VkSharedImageView, nullptr);
 
-    // Vulkan submits of previous frames can still be using them, destroying a pool frees its command buffers
+    SAFE_DESTROY_VK(vkFreeMemory, VulkanDevice, vkColor.VkSharedMemory, nullptr);
+    SAFE_DESTROY_VK(vkFreeMemory, VulkanDevice, vkMv.VkSharedMemory, nullptr);
+    SAFE_DESTROY_VK(vkFreeMemory, VulkanDevice, vkOut.VkSharedMemory, nullptr);
+    SAFE_DESTROY_VK(vkFreeMemory, VulkanDevice, vkDepth.VkSharedMemory, nullptr);
+    SAFE_DESTROY_VK(vkFreeMemory, VulkanDevice, vkReactive.VkSharedMemory, nullptr);
+    SAFE_DESTROY_VK(vkFreeMemory, VulkanDevice, vkExp.VkSharedMemory, nullptr);
+
+                              
+    SAFE_RELEASE(vkColor.Dx12Resource);
+    SAFE_RELEASE(vkMv.Dx12Resource);
+    SAFE_RELEASE(vkOut.Dx12Resource);
+    SAFE_RELEASE(vkDepth.Dx12Resource);
+    SAFE_RELEASE(vkReactive.Dx12Resource);
+    SAFE_RELEASE(vkExp.Dx12Resource);
+
+                    
+    SAFE_CLOSE_HANDLE(vkColor.SharedHandle);
+    SAFE_CLOSE_HANDLE(vkMv.SharedHandle);
+    SAFE_CLOSE_HANDLE(vkOut.SharedHandle);
+    SAFE_CLOSE_HANDLE(vkDepth.SharedHandle);
+    SAFE_CLOSE_HANDLE(vkReactive.SharedHandle);
+    SAFE_CLOSE_HANDLE(vkExp.SharedHandle);
+
+                                         
+                                                                                                                    
     for (auto& [index, b] : VulkanQueueCommandBuffers)
     {
         for (size_t i = 0; i < VKDX12_BUFFER_COUNT; i++)
         {
-            // Game can still submit an aborted upscale, its barrier command buffer is freed with the pool
-            if (b.VulkanBarrierCommandBuffer[i] != VK_NULL_HANDLE)
-                Vulkan_wDx12::DropPendingSubmissions(b.VulkanBarrierCommandBuffer[i]);
-
-            for (auto pool : { b.VulkanBarrierCommandPool[i], b.VulkanCopyCommandPool[i] })
+            if (b.VulkanBarrierCommandBuffer[i] != VK_NULL_HANDLE && b.VulkanBarrierCommandPool[i] != VK_NULL_HANDLE)
             {
-                if (pool != VK_NULL_HANDLE)
-                {
-                    DeferredRelease::Enqueue([device = VulkanDevice, pool]()
-                                             { vkDestroyCommandPool(device, pool, nullptr); }, (uint64_t) VulkanDevice);
-                }
+                vkFreeCommandBuffers(VulkanDevice, b.VulkanBarrierCommandPool[i], 1, &b.VulkanBarrierCommandBuffer[i]);
+                b.VulkanBarrierCommandBuffer[i] = VK_NULL_HANDLE;
             }
+
+            SAFE_DESTROY_VK(vkDestroyCommandPool, VulkanDevice, b.VulkanBarrierCommandPool[i], nullptr);
+
+            if (b.VulkanCopyCommandBuffer[i] != VK_NULL_HANDLE && b.VulkanCopyCommandPool[i] != VK_NULL_HANDLE)
+            {
+                vkFreeCommandBuffers(VulkanDevice, b.VulkanCopyCommandPool[i], 1, &b.VulkanCopyCommandBuffer[i]);
+                b.VulkanCopyCommandBuffer[i] = VK_NULL_HANDLE;
+            }
+
+            SAFE_DESTROY_VK(vkDestroyCommandPool, VulkanDevice, b.VulkanCopyCommandPool[i], nullptr);
         }
     }
 
@@ -1845,28 +1805,23 @@ void IFeature_VkwDx12::ReleaseSharedResources()
 
     for (size_t i = 0; i < VKDX12_BUFFER_COUNT; i++)
     {
-        DeferredRelease::Release(Dx12CommandList[i]);
-        DeferredRelease::Release(Dx12CommandAllocator[i]);
+        SAFE_RELEASE(Dx12CommandList[i]);
+        SAFE_RELEASE(Dx12CommandAllocator[i]);
     }
 
-    DeferredRelease::Release(Dx12CommandQueue);
-    DeferredRelease::Release(Dx12Fence);
+    SAFE_RELEASE(Dx12CommandQueue);
+    SAFE_RELEASE(Dx12Fence);
 
-    // The fence can still signal it if the wait above timed out
-    if (Dx12FenceEvent != nullptr)
-    {
-        DeferredRelease::Enqueue([event = Dx12FenceEvent]() { CloseHandle(event); });
-        Dx12FenceEvent = nullptr;
-    }
+    SAFE_CLOSE_HANDLE(Dx12FenceEvent);
 
-    DeferDelete(ColorCopy, VulkanDevice);
-    DeferDelete(VelocityCopy, VulkanDevice);
-    DeferDelete(DT, VulkanDevice);
-    DeferDelete(DepthCopy, VulkanDevice);
-    DeferDelete(ReactiveCopy, VulkanDevice);
-    DeferDelete(ExpCopy, VulkanDevice);
-    DeferDelete(OutCopy, VulkanDevice);
-    DeferDelete(OutCopy2, VulkanDevice);
+    ColorCopy.reset();
+    VelocityCopy.reset();
+    DT.reset();
+    DepthCopy.reset();
+    ReactiveCopy.reset();
+    ExpCopy.reset();
+    OutCopy.reset();
+    OutCopy2.reset();
 }
 
 void IFeature_VkwDx12::ReleaseSyncResources()
@@ -1874,88 +1829,13 @@ void IFeature_VkwDx12::ReleaseSyncResources()
     LOG_FUNC();
     for (uint32_t i = 0; i < VKDX12_BUFFER_COUNT; i++)
     {
-        // Pending submits can still wait or signal them
-        if (vkSemaphoreTextureCopy[i] != VK_NULL_HANDLE || vkSemaphoreCopyBack[i] != VK_NULL_HANDLE)
-        {
-            DeferredRelease::Enqueue(
-                [device = VulkanDevice, textureCopy = vkSemaphoreTextureCopy[i], copyBack = vkSemaphoreCopyBack[i]]()
-                {
-                    if (textureCopy != VK_NULL_HANDLE)
-                        vkDestroySemaphore(device, textureCopy, nullptr);
-
-                    if (copyBack != VK_NULL_HANDLE)
-                        vkDestroySemaphore(device, copyBack, nullptr);
-                },
-                (uint64_t) VulkanDevice);
-        }
-
-        vkSemaphoreTextureCopy[i] = VK_NULL_HANDLE;
-        vkSemaphoreCopyBack[i] = VK_NULL_HANDLE;
-
-        DeferredRelease::Release(dx12FenceTextureCopy[i]);
+        SAFE_DESTROY_VK(vkDestroySemaphore, VulkanDevice, vkSemaphoreTextureCopy[i], nullptr);
+        SAFE_RELEASE(dx12FenceTextureCopy[i]);
 
         SAFE_CLOSE_HANDLE(vkSHForTextureCopy[i]);
+
+        SAFE_DESTROY_VK(vkDestroySemaphore, VulkanDevice, vkSemaphoreCopyBack[i], nullptr);
     }
-}
-
-// Previous frames on both APIs can still be using it
-void IFeature_VkwDx12::ReleaseSharedResource(VK_TEXTURE2D_RESOURCE_C& resource)
-{
-    if (resource.VkSharedImage != VK_NULL_HANDLE || resource.VkSharedImageView != VK_NULL_HANDLE ||
-        resource.VkSharedMemory != VK_NULL_HANDLE)
-    {
-        DeferredRelease::Enqueue(
-            [device = VulkanDevice, image = resource.VkSharedImage, view = resource.VkSharedImageView,
-             memory = resource.VkSharedMemory]()
-            {
-                if (view != VK_NULL_HANDLE)
-                    vkDestroyImageView(device, view, nullptr);
-
-                if (image != VK_NULL_HANDLE)
-                    vkDestroyImage(device, image, nullptr);
-
-                if (memory != VK_NULL_HANDLE)
-                    vkFreeMemory(device, memory, nullptr);
-            },
-            (uint64_t) VulkanDevice);
-    }
-
-    resource.VkSharedImage = VK_NULL_HANDLE;
-    resource.VkSharedImageView = VK_NULL_HANDLE;
-    resource.VkSharedMemory = VK_NULL_HANDLE;
-
-    SAFE_CLOSE_HANDLE(resource.SharedHandle);
-
-    DeferredRelease::Release(resource.Dx12Resource);
-}
-
-std::optional<LUID> IFeature_VkwDx12::VulkanDeviceLuid()
-{
-    auto gipa = VulkanGIPA != nullptr ? VulkanGIPA : vkGetInstanceProcAddr;
-
-    auto getProperties2 = (PFN_vkGetPhysicalDeviceProperties2) gipa(VulkanInstance, "vkGetPhysicalDeviceProperties2");
-
-    if (getProperties2 == nullptr)
-        getProperties2 = (PFN_vkGetPhysicalDeviceProperties2) gipa(VulkanInstance, "vkGetPhysicalDeviceProperties2KHR");
-
-    if (getProperties2 == nullptr)
-        return std::nullopt;
-
-    VkPhysicalDeviceIDProperties idProperties {};
-    idProperties.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_ID_PROPERTIES;
-
-    VkPhysicalDeviceProperties2 properties {};
-    properties.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_PROPERTIES_2;
-    properties.pNext = &idProperties;
-
-    getProperties2(VulkanPhysicalDevice, &properties);
-
-    if (!idProperties.deviceLUIDValid)
-        return std::nullopt;
-
-    LUID luid {};
-    std::memcpy(&luid, idProperties.deviceLUID, sizeof(luid));
-    return luid;
 }
 
 HRESULT IFeature_VkwDx12::CreateDx12Device()
@@ -1968,14 +1848,8 @@ HRESULT IFeature_VkwDx12::CreateDx12Device()
     HRESULT result;
     D3D_FEATURE_LEVEL featureLevel = D3D_FEATURE_LEVEL_12_0;
 
-    // Shared resources only work on the Vulkan device's GPU
-    const auto vkLuid = VulkanDeviceLuid();
-    auto gameDevice = State::Instance().currentD3D12Device;
-    const bool gameDeviceUsable =
-        gameDevice != nullptr && (!vkLuid.has_value() || IsEqualLUID(gameDevice->GetAdapterLuid(), vkLuid.value()));
-
-    if (_localDx11on12Device == nullptr &&
-        (!gameDeviceUsable || (State::Instance().gameQuirks & GameQuirk::ForceCreateD3D12Device)))
+    if (State::Instance().currentD3D12Device == nullptr ||
+        ((State::Instance().gameQuirks & GameQuirk::ForceCreateD3D12Device) && _localDx11on12Device == nullptr))
     {
         IDXGIFactory2* factory = nullptr;
 
@@ -1991,51 +1865,12 @@ HRESULT IFeature_VkwDx12::CreateDx12Device()
         }
 
         IDXGIAdapter* hwAdapter = nullptr;
-        bool adapterByLuid = false;
-
-        if (vkLuid.has_value())
-        {
-            IDXGIFactory4* factory4 = nullptr;
-
-            if (factory->QueryInterface(IID_PPV_ARGS(&factory4)) == S_OK)
-            {
-                adapterByLuid = factory4->EnumAdapterByLuid(vkLuid.value(), IID_PPV_ARGS(&hwAdapter)) == S_OK;
-
-                if (!adapterByLuid)
-                    hwAdapter = nullptr;
-
-                factory4->Release();
-            }
-        }
-
-        if (hwAdapter == nullptr)
-        {
-            if (vkLuid.has_value())
-                LOG_WARN("Can't find the Vulkan device's adapter, using the hardware adapter");
-
-            IdentifyGpu::getHardwareAdapter(factory, &hwAdapter, featureLevel);
-        }
+        IdentifyGpu::getHardwareAdapter(factory, &hwAdapter, featureLevel);
 
         if (hwAdapter == nullptr)
             LOG_WARN("Can't get hwAdapter, will try nullptr!");
 
-        // WithDx12 keeps or adopts an existing device without looking at the adapter
-        auto withDx12Device = WithDx12::GetD3D12Device() != nullptr ? WithDx12::GetD3D12Device() : gameDevice;
-        const bool forceCreate = static_cast<bool>(State::Instance().gameQuirks & GameQuirk::ForceCreateD3D12Device);
-
-        if (adapterByLuid && !forceCreate && withDx12Device != nullptr &&
-            !IsEqualLUID(withDx12Device->GetAdapterLuid(), vkLuid.value()))
-        {
-            ID3D12Device* device = nullptr;
-            if (CreateD3D12DeviceOnAdapter(hwAdapter, featureLevel, &device) == S_OK && device != nullptr)
-            {
-                LOG_INFO("Created a D3D12Device on the Vulkan device's GPU");
-                _localDx11on12Device = device;
-            }
-        }
-
-        if (_localDx11on12Device == nullptr)
-            _localDx11on12Device = WithDx12::RequestD3D12Device(featureLevel, hwAdapter);
+        _localDx11on12Device = WithDx12::RequestD3D12Device(featureLevel, hwAdapter);
 
         if (_localDx11on12Device == nullptr)
         {
@@ -2045,8 +1880,15 @@ HRESULT IFeature_VkwDx12::CreateDx12Device()
 
         _dx11on12Device = _localDx11on12Device;
 
-        if (vkLuid.has_value() && !IsEqualLUID(_localDx11on12Device->GetAdapterLuid(), vkLuid.value()))
-            LOG_WARN("D3D12Device is on a different GPU than the Vulkan device");
+        if (hwAdapter != nullptr)
+        {
+            DXGI_ADAPTER_DESC desc {};
+            auto primaryGpu = IdentifyGpu::getPrimaryGpu();
+            if (hwAdapter->GetDesc(&desc) == S_OK && !IsEqualLUID(desc.AdapterLuid, primaryGpu.luid))
+            {
+                LOG_WARN("D3D12Device created with non-primary GPU");
+            }
+        }
 
         if (hwAdapter != nullptr)
             hwAdapter->Release();
@@ -2099,7 +1941,7 @@ HRESULT IFeature_VkwDx12::CreateDx12Device()
 
         if (Dx12CommandList[i] == nullptr && Dx12CommandAllocator[i] != nullptr)
         {
-            // CreateCommandList
+                                
             result = _dx11on12Device->CreateCommandList(0, Dx12CommandListType, Dx12CommandAllocator[i], nullptr,
                                                         IID_PPV_ARGS(&Dx12CommandList[i]));
 
@@ -2158,60 +2000,51 @@ bool IFeature_VkwDx12::Init(VkInstance InInstance, VkPhysicalDevice InPD, VkDevi
     if (IsInited())
         return true;
 
-    // Shared resources are already in NPSR, the backends' UE barriers would declare wrong states
-    if (State::Instance().NVNGX_Engine == NVSDK_NGX_ENGINE_TYPE_UNREAL ||
-        State::Instance().gameQuirks & GameQuirk::ForceUnrealEngine)
-    {
-        LOG_INFO("Vulkan detected, disabling UE resource barrier overrides");
-        Config::Instance()->ColorResourceBarrier.set_volatile_value(D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE);
-        Config::Instance()->MVResourceBarrier.set_volatile_value(D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE);
-    }
-
     VulkanInstance = InInstance;
     VulkanPhysicalDevice = InPD;
     VulkanDevice = InDevice;
     VulkanGIPA = InGIPA;
     VulkanGDPA = InGDPA;
 
-    // Load external memory functions
+                                     
     if (!LoadVulkanExternalMemoryFunctions())
     {
         LOG_ERROR("Failed to load Vulkan external memory functions!");
         return false;
     }
 
-    // Get queue info
-    /*
-    uint32_t queueFamilyCount = 0;
-    vkGetPhysicalDeviceQueueFamilyProperties(VulkanPhysicalDevice, &queueFamilyCount, nullptr);
+                     
+      
+                                  
+                                                                                               
 
-    std::vector<VkQueueFamilyProperties> queueFamilies(queueFamilyCount);
-    vkGetPhysicalDeviceQueueFamilyProperties(VulkanPhysicalDevice, &queueFamilyCount, queueFamilies.data());
+                                                                         
+                                                                                                            
 
-    bool queueFamilyFound = false;
-    for (uint32_t i = 0; i < queueFamilyCount; i++)
-    {
+                                  
+                                                   
+     
 
-        if (queueFamilies[i].queueFlags & VK_QUEUE_COMPUTE_BIT)
-        {
-            LOG_DEBUG("Found compute queue family index: {}", i);
-            VulkanQueueFamilyIndex = i;
-            queueFamilyFound = true;
-        }
-    }
+                                                               
+         
+                                                                 
+                                       
+                                    
+         
+     
 
-    if (!queueFamilyFound)
-    {
-        LOG_ERROR("Failed to find compute queue family!");
-        return false;
-    }
+                          
+     
+                                                          
+                     
+     
 
-    vkGetDeviceQueue(VulkanDevice, VulkanQueueFamilyIndex, 0, &VulkanGraphicsQueue);
+                                                                                    
 
-    LOG_DEBUG("VulkanGraphicsQueue: {:X}", (size_t) VulkanGraphicsQueue);
-    */
+                                                                         
+      
 
-    // Create D3D12 device
+                          
     auto result = CreateDx12Device();
 
     if (result != S_OK || _dx11on12Device == nullptr)
@@ -2224,8 +2057,8 @@ bool IFeature_VkwDx12::Init(VkInstance InInstance, VkPhysicalDevice InPD, VkDevi
 
     SetInitParameters(InParameters);
 
-    // Non-DLSS upscalers don't use the cmdList during Init
-    // We have more than one cmdList so unsure how that would even work
+                                                           
+                                                                       
     SetInit(dx12Feature->Init(_dx11on12Device, Dx12CommandList[0], InParameters));
 
     return IsInited();
@@ -2233,7 +2066,7 @@ bool IFeature_VkwDx12::Init(VkInstance InInstance, VkPhysicalDevice InPD, VkDevi
 
 bool IFeature_VkwDx12::Evaluate(VkCommandBuffer InCmdBuffer, NVSDK_NGX_Parameter* InParameters)
 {
-    // Frees deferred objects even when presents aren't hooked
+                                                              
     DeferredRelease::Collect();
 
     LOG_FUNC();
@@ -2245,9 +2078,9 @@ bool IFeature_VkwDx12::Evaluate(VkCommandBuffer InCmdBuffer, NVSDK_NGX_Parameter
     auto frame = _frameCount % VKDX12_BUFFER_COUNT;
     auto cmdList = Dx12CommandList[frame];
 
-    // Ends in the copy back command buffer, covers the whole interop with D3D12 upscaling in between
-    // The start is recorded in the original CB, the end in the Vulkan copy-back CB.
-    // Query slots are guarded by copy-back timeline completion, not frame count.
+                                                                                                     
+                                                                                    
+                                                                                 
     UpscalerTime->StartInterop(InCmdBuffer);
 
     void* originalColor = nullptr;
@@ -2263,12 +2096,6 @@ bool IFeature_VkwDx12::Evaluate(VkCommandBuffer InCmdBuffer, NVSDK_NGX_Parameter
     InParameters->Get(NVSDK_NGX_Parameter_ExposureTexture, &originalExposure);
     InParameters->Get(NVSDK_NGX_Parameter_DLSS_Input_Bias_Current_Color_Mask, &originalReactiveMask);
 
-    // Vulkan structs, Dx12 backends would read them as Dx12 resources. Reactive mask is shared via the bias mask
-    void* originalFsrReactive = nullptr;
-    void* originalFsrTransparency = nullptr;
-    InParameters->Get("FSR.reactive", &originalFsrReactive);
-    InParameters->Get("FSR.transparencyAndComposition", &originalFsrTransparency);
-
     auto RestoreVulkanParameters = [&]()
     {
         InParameters->Set(NVSDK_NGX_Parameter_Color, originalColor);
@@ -2277,8 +2104,6 @@ bool IFeature_VkwDx12::Evaluate(VkCommandBuffer InCmdBuffer, NVSDK_NGX_Parameter
         InParameters->Set(NVSDK_NGX_Parameter_Depth, originalDepth);
         InParameters->Set(NVSDK_NGX_Parameter_ExposureTexture, originalExposure);
         InParameters->Set(NVSDK_NGX_Parameter_DLSS_Input_Bias_Current_Color_Mask, originalReactiveMask);
-        InParameters->Set("FSR.reactive", originalFsrReactive);
-        InParameters->Set("FSR.transparencyAndComposition", originalFsrTransparency);
     };
 
     bool dx12EvalResult = false;
@@ -2301,15 +2126,11 @@ bool IFeature_VkwDx12::Evaluate(VkCommandBuffer InCmdBuffer, NVSDK_NGX_Parameter
         InParameters->Set(NVSDK_NGX_Parameter_Output, (void*) vkOut.Dx12Resource);
         InParameters->Set(NVSDK_NGX_Parameter_Depth, (void*) vkDepth.Dx12Resource);
 
-        // Nullptr when there is no copy, the Vulkan struct must not reach the Dx12 backend
-        if (!AutoExposure())
+        if (!AutoExposure() && vkExp.Dx12Resource != nullptr)
             InParameters->Set(NVSDK_NGX_Parameter_ExposureTexture, (void*) vkExp.Dx12Resource);
 
-        if (!Config::Instance()->DisableReactiveMask.value_or(false))
+        if (!Config::Instance()->DisableReactiveMask.value_or(false) && vkReactive.Dx12Resource != nullptr)
             InParameters->Set(NVSDK_NGX_Parameter_DLSS_Input_Bias_Current_Color_Mask, (void*) vkReactive.Dx12Resource);
-
-        InParameters->Set("FSR.reactive", (void*) nullptr);
-        InParameters->Set("FSR.transparencyAndComposition", (void*) nullptr);
 
         LOG_DEBUG("Dispatch!!");
         dx12EvalResult = dx12Feature->Evaluate(cmdList, InParameters);
@@ -2324,14 +2145,7 @@ bool IFeature_VkwDx12::Evaluate(VkCommandBuffer InCmdBuffer, NVSDK_NGX_Parameter
         return false;
     }
 
-    // The D3D12 feature writes only its view to the shared output, which doesn't hold the game's output.
-    // Copying the whole image back would overwrite the other views.
-    ReadSubrects(InParameters);
-    const auto& outputRect = GetSubrect(SubrectSlot::Output);
-    const bool copyView = outputRect.IsPartOf(vkOut.Width, vkOut.Height) &&
-                          SubrectFits(SubrectSlot::Output, outputRect, vkOut.Width, vkOut.Height);
-
-    if (!CopyBackOutput(InCmdBuffer, copyView ? &outputRect : nullptr))
+    if (!CopyBackOutput(InCmdBuffer))
     {
         LOG_ERROR("Can't copy output texture back!");
         AbortPendingInterop(InCmdBuffer, frame);
@@ -2339,7 +2153,14 @@ bool IFeature_VkwDx12::Evaluate(VkCommandBuffer InCmdBuffer, NVSDK_NGX_Parameter
         return false;
     }
 
-    RestoreVulkanParameters();
+                                                                          
+                                                                                               
+    InParameters->Set(NVSDK_NGX_Parameter_Color, (void*) nullptr);
+    InParameters->Set(NVSDK_NGX_Parameter_MotionVectors, (void*) nullptr);
+    InParameters->Set(NVSDK_NGX_Parameter_Output, (void*) nullptr);
+    InParameters->Set(NVSDK_NGX_Parameter_Depth, (void*) nullptr);
+    InParameters->Set(NVSDK_NGX_Parameter_ExposureTexture, (void*) nullptr);
+    InParameters->Set(NVSDK_NGX_Parameter_DLSS_Input_Bias_Current_Color_Mask, (void*) nullptr);
 
     _frameCount++;
 
@@ -2350,15 +2171,15 @@ bool IFeature_VkwDx12::CreateSharedFenceSemaphore()
 {
     LOG_FUNC();
 
-    // Created in order, the last one exists only when all do
-    if (vkSemaphoreCopyBack[VKDX12_BUFFER_COUNT - 1] != VK_NULL_HANDLE)
+                                              
+    if (dx12FenceTextureCopy[0] != nullptr && vkSemaphoreTextureCopy[0] != VK_NULL_HANDLE)
     {
         return true;
     }
 
     for (uint32_t i = 0; i < VKDX12_BUFFER_COUNT; i++)
     {
-        // Create D3D12 fence with shared flag (only once)
+                                                          
         if (dx12FenceTextureCopy[i] == nullptr)
         {
             auto result =
@@ -2371,7 +2192,7 @@ bool IFeature_VkwDx12::CreateSharedFenceSemaphore()
             }
         }
 
-        // Create shared handle for the fence (only once)
+                                                         
         if (vkSHForTextureCopy[i] == nullptr)
         {
             auto result = _dx11on12Device->CreateSharedHandle(dx12FenceTextureCopy[i], nullptr, GENERIC_ALL, nullptr,
@@ -2384,7 +2205,7 @@ bool IFeature_VkwDx12::CreateSharedFenceSemaphore()
             }
         }
 
-        // Create Vulkan semaphore if it doesn't exist (only once)
+                                                                  
         if (vkSemaphoreTextureCopy[i] == VK_NULL_HANDLE)
         {
             const VkSemaphoreTypeCreateInfo semaphoreTypeCreateInfo = {
@@ -2405,7 +2226,7 @@ bool IFeature_VkwDx12::CreateSharedFenceSemaphore()
                 return false;
             }
 
-            // Import the D3D12 fence into the Vulkan semaphore (ONLY ONCE!)
+                                                                            
             const VkImportSemaphoreWin32HandleInfoKHR importSemaphoreInfo = {
                 .sType = VK_STRUCTURE_TYPE_IMPORT_SEMAPHORE_WIN32_HANDLE_INFO_KHR,
                 .semaphore = vkSemaphoreTextureCopy[i],
@@ -2416,7 +2237,6 @@ bool IFeature_VkwDx12::CreateSharedFenceSemaphore()
             if (vkImportSemaphoreWin32HandleKHR(VulkanDevice, &importSemaphoreInfo) != VK_SUCCESS)
             {
                 LOG_ERROR("Failed to import semaphore Win32 handle");
-                SAFE_DESTROY_VK(vkDestroySemaphore, VulkanDevice, vkSemaphoreTextureCopy[i], nullptr);
                 return false;
             }
 

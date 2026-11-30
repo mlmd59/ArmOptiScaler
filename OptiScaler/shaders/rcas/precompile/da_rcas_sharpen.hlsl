@@ -4,42 +4,43 @@ cbuffer Params : register(b0, space0)
 cbuffer Params : register(b0)
 #endif
 {
-    // Base sharpen amount
+                          
     float Sharpness;
 
-    // Depth format
-    int DepthIsLinear; // 0 = device/nonlinear, 1 = already linear
-    int DepthIsReversed; // 0 = normal Z, 1 = reversed Z
+                   
+    int DepthIsLinear;                                            
+    int DepthIsReversed;                                
 
-    // Depth rejection
+                      
     float DepthScale;
     float DepthBias;
 
-    // Nonlinear depth only.
-    // These coefficients must be generated for the non-reversed depth convention.
-    // If DepthIsReversed != 0, reversed handling is applied in shader.
+                            
+                                                                                  
+                                                                       
     float DepthLinearA;
     float DepthLinearB;
     float DepthLinearC;
 
-    // Motion adaptive
+                      
     int DynamicSharpenEnabled;
     int DisplaySizeMV;
-    int Debug; // 0=off, 1=motion, 2=depth, 3=combined
+    int Debug;                                        
 
-    float MotionSharpness; // usually negative
+    float MotionSharpness;                    
+    float MotionTextureScale;                                                                  
     float MvScaleX;
     float MvScaleY;
     float MotionThreshold;
     float MotionScaleLimit;
 
-    // Depth mapping from output pixel space to depth texel space
+                                                                 
     float DepthTextureScale;
 
-    // Output control
+                     
     int ClampOutput;
 
-    // Dimensions
+                 
     int DisplayWidth;
     int DisplayHeight;
     int MotionWidth;
@@ -70,9 +71,9 @@ RWTexture2D<float4> Dest : register(u0);
 
 static const float3 kLumaCoeff = float3(0.2126, 0.7152, 0.0722);
 
-// -----------------------------------------------------------------------------
-// Helpers
-// -----------------------------------------------------------------------------
+                                                                                
+          
+                                                                                
 
 int2 ClampCoord(int2 p)
 {
@@ -134,12 +135,12 @@ float SafeLoadDepthLinearFromOutputPixel(int2 pixelCoord)
 
 float DistanceSharpnessBoost(float linearDepth)
 {
-    // Works best if linearDepth is view-space-ish positive distance.
-    // log2 keeps the boost gradual and avoids overboosting very far depth.
+                                                                     
+                                                                           
     float d = max(linearDepth, 1e-4);
     float boost = saturate((log2(d) - 4.0) * 0.15);
 
-    // 1.0 near, up to 1.35 far
+                               
     return lerp(1.0, 1.35, boost);
 }
 
@@ -155,7 +156,7 @@ float2 EstimateDepthGradientFromTaps(
     float gyF = depthDown - centerDepth;
     float gyB = centerDepth - depthUp;
 
-    // Prefer the smoother local derivative.
+                                            
     float gx = abs(gxF) < abs(gxB) ? gxF : gxB;
     float gy = abs(gyF) < abs(gyB) ? gyF : gyB;
 
@@ -170,13 +171,13 @@ float DepthWeightGrad(float centerDepth, float sampleDepth, float2 gradient, int
 
     residual /= max(abs(centerDepth), 1e-4);
 
-    // More dead-zone before rejection starts.
+                                              
     residual = max(residual - DepthBias - 1e-5, 0.0);
 
-    // Softer falloff.
+                      
     float w = saturate(1.0 - residual * DepthScale);
 
-    // Do not fully collapse taps unless it is a strong depth break.
+                                                                    
     return lerp(0.65, 1.0, w);
 }
 
@@ -194,7 +195,7 @@ float ComputeAdaptiveSharpness(int2 pixelCoord)
         }
         else
         {
-            float2 mvf = (float2(pixelCoord) + 0.5) * (float2(MotionWidth, MotionHeight) / float2(DisplayWidth, DisplayHeight));
+            float2 mvf = (float2(pixelCoord) + 0.5) * MotionTextureScale;
             int2 mvCoord = int2(mvf);
             mv = SafeLoadMotion(mvCoord);
         }
@@ -227,7 +228,7 @@ float3 ApplyDebugTint(
     float motionBoost = max(adaptiveSharpness - baseSharpness, 0.0);
     float motionReduce = max(baseSharpness - adaptiveSharpness, 0.0);
 
-    // Blue means edge-based sharpen reduction only.
+                                                    
     float edgeReduce = max(adaptiveSharpness - edgeSharpness, 0.0);
 
     float distanceIncrease = max(distanceBoost - 1.0, 0.0);
@@ -269,15 +270,15 @@ float ComputeEdgeFactorFromTaps(
     depthEdge = min(depthEdge, DepthWeightGrad(centerDepth, depthRight, depthGrad, int2(1, 0)));
     depthEdge = min(depthEdge, DepthWeightGrad(centerDepth, depthDown, depthGrad, int2(0, 1)));
 
-    // Average visible brightness difference around this pixel.
+                                                               
     float lumaAvg = lumaSum * 0.25;
 
-    // 0 = luma does not confirm the depth edge
-    // 1 = luma strongly confirms the depth edge
+                                               
+                                                
     float lumaConfirm = saturate((lumaAvg - 0.02) * 18.0);
 
-    // Luma is confirmation, not an edge source.
-    // Even without luma confirmation, keep some depth protection.
+                                                
+                                                                  
     float depthTrust = lerp(0.40, 1.0, lumaConfirm);
 
     return lerp(1.0, depthEdge, depthTrust);
@@ -313,9 +314,9 @@ float Max3(float3 v)
     return max(v.r, max(v.g, v.b));
 }
 
-// -----------------------------------------------------------------------------
-// Main
-// -----------------------------------------------------------------------------
+                                                                                
+       
+                                                                                
 
 [numthreads(16, 16, 1)]
 void CSMain(uint3 DTid : SV_DispatchThreadID)
@@ -342,9 +343,9 @@ void CSMain(uint3 DTid : SV_DispatchThreadID)
         return;
     }
 
-    // -------------------------------------------------------------------------
-    // Shared center/cross data
-    // -------------------------------------------------------------------------
+                                                                                
+                               
+                                                                                
 
     float centerDepth = SafeLoadDepthLinearFromOutputPixel(p);
     float centerLuma = dot(c, kLumaCoeff);
@@ -354,27 +355,27 @@ void CSMain(uint3 DTid : SV_DispatchThreadID)
     int2 pRight = p + int2(1, 0);
     int2 pDown = p + int2(0, 1);
 
-    // Cached cross-neighbor colors. These replace repeated loads in edge/luma/RCAS paths.
+                                                                                          
     float3 colorUp = SafeLoadColor(pUp);
     float3 colorLeft = SafeLoadColor(pLeft);
     float3 colorRight = SafeLoadColor(pRight);
     float3 colorDown = SafeLoadColor(pDown);
 
-    // Cached cross-neighbor depths. These replace repeated depth loads and linearization.
+                                                                                          
     float depthUp = SafeLoadDepthLinearFromOutputPixel(pUp);
     float depthLeft = SafeLoadDepthLinearFromOutputPixel(pLeft);
     float depthRight = SafeLoadDepthLinearFromOutputPixel(pRight);
     float depthDown = SafeLoadDepthLinearFromOutputPixel(pDown);
 
-    // Cached lumas derived from cached colors.
+                                               
     float lumaUp = dot(colorUp, kLumaCoeff);
     float lumaLeft = dot(colorLeft, kLumaCoeff);
     float lumaRight = dot(colorRight, kLumaCoeff);
     float lumaDown = dot(colorDown, kLumaCoeff);
 
-    // -------------------------------------------------------------------------
-    // Adaptive sharpness / edge protection
-    // -------------------------------------------------------------------------
+                                                                                
+                                           
+                                                                                
 
     float2 depthGrad = EstimateDepthGradientFromTaps(centerDepth, depthUp, depthLeft, depthRight, depthDown);
 
@@ -397,20 +398,20 @@ void CSMain(uint3 DTid : SV_DispatchThreadID)
     boostedSharpness *= lerp(1.0, 0.9, unstable);
     float finalSharpness = min(boostedSharpness, 2.0);
 
-    // -------------------------------------------------------------------------
-    // RCAS 4-neighbor pattern
-    // -------------------------------------------------------------------------
+                                                                                
+                              
+                                                                                
 
     float3 e = c;
 
-    // Keep original RCAS naming convention.
+                                            
     float3 bRaw = colorUp;
     float3 dRaw = colorLeft;
     float3 fRaw = colorRight;
     float3 hRaw = colorDown;
 
-    // Normalize RCAS into a local 0..1-ish range for HDR/pre-tonemap input.
-    // Use original taps before depth rejection so the scale reflects the true local neighborhood.
+                                                                            
+                                                                                                  
     float localScale = Max3(e);
     localScale = max(localScale, Max3(bRaw));
     localScale = max(localScale, Max3(dRaw));
@@ -418,14 +419,14 @@ void CSMain(uint3 DTid : SV_DispatchThreadID)
     localScale = max(localScale, Max3(hRaw));
     localScale = max(localScale, 1e-4);
 
-    // Depth weights for cross taps.
+                                    
     float wb = DepthWeightGrad(centerDepth, depthUp, depthGrad, int2(0, -1));
     float wd = DepthWeightGrad(centerDepth, depthLeft, depthGrad, int2(-1, 0));
     float wf = DepthWeightGrad(centerDepth, depthRight, depthGrad, int2(1, 0));
     float wh = DepthWeightGrad(centerDepth, depthDown, depthGrad, int2(0, 1));
 
-    // Prevent RCAS from pulling color across depth discontinuities.
-    // Unsafe neighbors are blended back toward center.
+                                                                    
+                                                       
     float3 b = lerp(e, bRaw, wb);
     float3 d = lerp(e, dRaw, wd);
     float3 f = lerp(e, fRaw, wf);
@@ -439,19 +440,19 @@ void CSMain(uint3 DTid : SV_DispatchThreadID)
     float3 fn = max(f / localScale, 0.0);
     float3 hn = max(h / localScale, 0.0);
 
-    // RCAS min/max ring.
+                         
     float3 minRGB = min(min(bn, dn), min(fn, hn));
     float3 maxRGB = max(max(bn, dn), max(fn, hn));
 
     float2 peakC = float2(1.0, -4.0);
 
-    // Limiter.
+               
     float3 hitMin = minRGB / max(4.0 * maxRGB, 1e-5);
     float3 hitMax = (peakC.xxx - maxRGB) / max(4.0 * minRGB + peakC.yyy, -1e-5);
 
     float3 lobeRGB = max(-hitMin, hitMax);
 
-    // RCAS is happier with roughly 0..1 range.
+                                               
     float rcasSharpness = saturate(finalSharpness);
     float lobe = max(-0.1875, min(max(lobeRGB.r, max(lobeRGB.g, lobeRGB.b)), 0.0)) * rcasSharpness;
     float rcpL = rcp(4.0 * lobe + 1.0);

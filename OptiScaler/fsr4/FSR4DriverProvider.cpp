@@ -6,7 +6,6 @@
 
 #include <proxies/KernelBase_Proxy.h>
 #include <proxies/Ntdll_Proxy.h>
-#include <misc/IdentifyGpu.h>
 
 #include <detours/detours.h>
 
@@ -23,7 +22,7 @@ struct PatchedDll
 std::vector<PatchedDll> patchedDlls;
 std::mutex patchedDllsMutex;
 
-// Driver dll that gets itself for every FFX SDK dll it looks up while it sets its SDK version
+                                                                                              
 std::atomic<HMODULE> primingDll = nullptr;
 
 std::vector<FSR4DriverDll*>& DriverDlls()
@@ -42,8 +41,8 @@ HMODULE LoadDriverDll(const wchar_t* name)
         return module;
     }
 
-    // A copy next to Opti overrides the driver's. Only explicit paths are tried, a search by name can find an old copy
-    // that a previous driver left in System32
+                                                                                                                       
+                                              
     auto optiPath = std::filesystem::path(Config::Instance()->MainDllPath.value()) / name;
 
     if (std::filesystem::exists(optiPath))
@@ -57,20 +56,7 @@ HMODULE LoadDriverDll(const wchar_t* name)
         }
     }
 
-    // Systems with two GPUs of a vendor have a driver package for each, the primary GPU's goes first
-    auto primaryStore = IdentifyGpu::getPrimaryGpu().driverStore;
-    std::vector<std::filesystem::path> storePaths;
-
-    if (!primaryStore.empty())
-        storePaths.push_back(primaryStore);
-
     for (const auto& [luid, path] : Util::GetDriverStore())
-    {
-        if (path != primaryStore)
-            storePaths.push_back(path);
-    }
-
-    for (const auto& path : storePaths)
     {
         auto dllPath = path / name;
         LOG_DEBUG("Trying to load: {}", wstring_to_string(dllPath.c_str()));
@@ -88,7 +74,7 @@ HMODULE LoadDriverDll(const wchar_t* name)
     return nullptr;
 }
 
-// Only the driver dlls call it, through their patched imports
+                                                              
 HMODULE WINAPI hkGetModuleHandleW(LPCWSTR lpModuleName)
 {
     auto caller = Util::GetCallerModule(_ReturnAddress());
@@ -131,12 +117,12 @@ BOOL CALLBACK PatchGetModuleHandleW(PVOID pContext, DWORD nOrdinal, LPCSTR pszFu
     return FALSE;
 }
 
-} // namespace
+}             
 
 void AddDriverToVersionList(std::vector<uint64_t>& ids, std::vector<const char*>& names, uint64_t driverId,
                             const char* driverName, DriverListing listing)
 {
-    // FFX SDK modules can get the driver provider on their own
+                                                               
     if (std::ranges::find(ids, driverId) != ids.end())
         return;
 
@@ -192,11 +178,11 @@ HMODULE FSR4DriverDll::Load()
                                    patchedDlls.push_back(patched);
                                }
 
-                               // The driver keeps the SDK version of the first FFX dll it checks for the rest of
-                               // the process. An old one, like the legacy amd_fidelityfx_dx12.dll that struct
-                               // version 1 requests check, rules out frame generation and its swapchain. This
-                               // request runs before any other and has the driver dll check itself, its file
-                               // version counts as the newest SDK
+                                                                                                                 
+                                                                                                              
+                                                                                                              
+                                                                                                             
+                                                                  
                                ExternalProviderData data {};
                                data.structVersion = 2;
                                data.descType = FFX_API_CREATE_CONTEXT_DESC_TYPE_UPSCALE;

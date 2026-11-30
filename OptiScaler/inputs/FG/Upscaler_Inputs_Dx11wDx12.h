@@ -19,7 +19,7 @@ class UpscalerInputsDx11wDx12
     static void Reset();
     static void Shutdown();
 
-    // Input parameters are D3D11 resources. This bridge copies/prepares them through Dx11WithDx12 before FG use.
+                                                                                                                 
     static void UpscaleStart(NVSDK_NGX_Parameter* InParameters, IFeature_Dx11* feature);
     static void UpscaleEnd(NVSDK_NGX_Parameter* InParameters, IFeature_Dx11* feature);
 };

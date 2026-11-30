@@ -15,7 +15,7 @@
 #define ERROR() Error(__func__)
 #define ERROR_VALUE(status) Error(__func__, status)
 
-// #define FAKENVAPI_TRACE_LOGGING
+                                  
 
 #ifdef FAKENVAPI_TRACE_LOGGING
 #define LOG_TRACE_FAKENVAPI(msg, ...) LOG_TRACE(msg, ##__VA_ARGS__)

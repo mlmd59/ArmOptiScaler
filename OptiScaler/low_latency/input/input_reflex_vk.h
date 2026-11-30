@@ -4,7 +4,7 @@
 
 #include <vulkan/vulkan.h>
 
-// The game's Vulkan Reflex through VK_NV_low_latency2, it needs the driver's extension
+                                                                                       
 class InputReflexVk
 {
     const static inline InputContext inputContext { .caller = LowLatencyInput::Reflex,
@@ -12,8 +12,8 @@ class InputReflexVk
                                                     .markerMode = InputMarkerMode::FullMarkers,
                                                     .api = API::Vulkan };
 
-    // OptiScaler's own Streamline (DLSSG output), its sl.reflex gets these too. The input when the game has none of
-    // its own, next to the game's its sleep and frame ids would be a second set on the same swapchain.
+                                                                                                                    
+                                                                                                       
     const static inline InputContext optiScalerContext { .caller = LowLatencyInput::OptiScaler,
                                                          .noFrameId = false,
                                                          .markerMode = InputMarkerMode::FullMarkers,

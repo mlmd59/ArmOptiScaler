@@ -22,27 +22,27 @@ class IGDExtProxy
 
     struct INTCExtensionVersion
     {
-        uint32_t HWFeatureLevel; ///< HW Feature Level, based on the Intel HW Platform
-        uint32_t APIVersion;     ///< API Version
-        uint32_t Revision;       ///< Revision number
+        uint32_t HWFeatureLevel;                                                      
+        uint32_t APIVersion;                     
+        uint32_t Revision;                           
     };
 
     struct INTCExtensionInfo
     {
-        INTCExtensionVersion RequestedExtensionVersion; ///< [in] Intel Extension Framework interface version requested
+        INTCExtensionVersion RequestedExtensionVersion;                                                                
 
-        INTCDeviceInfo IntelDeviceInfo;      ///< [out] Intel Graphics Device detailed information
-        const wchar_t* pDeviceDriverDesc;    ///< [out] Intel Graphics Driver description
-        const wchar_t* pDeviceDriverVersion; ///< [out] Intel Graphics Driver version string
-        uint32_t DeviceDriverBuildNumber;    ///< [out] Intel Graphics Driver build number
+        INTCDeviceInfo IntelDeviceInfo;                                                           
+        const wchar_t* pDeviceDriverDesc;                                                
+        const wchar_t* pDeviceDriverVersion;                                                
+        uint32_t DeviceDriverBuildNumber;                                                 
     };
 
     struct INTCExtensionAppInfo
     {
-        const wchar_t* pApplicationName; ///< [in] Application name
-        uint32_t ApplicationVersion;     ///< [in] Application version
-        const wchar_t* pEngineName;      ///< [in] Engine name
-        uint32_t EngineVersion;          ///< [in] Engine version
+        const wchar_t* pApplicationName;                           
+        uint32_t ApplicationVersion;                                  
+        const wchar_t* pEngineName;                           
+        uint32_t EngineVersion;                                  
     };
 
     struct INTCAppInfoVersion
@@ -62,10 +62,10 @@ class IGDExtProxy
 
     struct INTCExtensionAppInfo1
     {
-        const wchar_t* pApplicationName;       ///< [in] Application name
-        INTCAppInfoVersion ApplicationVersion; ///< [in] Application version
-        const wchar_t* pEngineName;            ///< [in] Engine name
-        INTCAppInfoVersion EngineVersion;      ///< [in] Engine version
+        const wchar_t* pApplicationName;                                 
+        INTCAppInfoVersion ApplicationVersion;                              
+        const wchar_t* pEngineName;                                 
+        INTCAppInfoVersion EngineVersion;                              
     };
 
     enum INTC_D3D12_FEATURES
@@ -86,13 +86,13 @@ class IGDExtProxy
             D3D12_RESOURCE_DESC* pD3D12Desc;
         };
 
-        // Reserved Resources Texture2D Array with Mip Packing
+                                                              
         BOOL Texture2DArrayMipPack;
     };
 
     struct INTC_D3D12_RESOURCE_DESC_0001 : INTC_D3D12_RESOURCE_DESC
     {
-        // Emulated Typed 64bit Atomics
+                                       
         BOOL EmulatedTyped64bitAtomics;
     };
 

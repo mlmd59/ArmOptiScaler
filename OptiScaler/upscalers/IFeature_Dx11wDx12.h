@@ -26,7 +26,7 @@ class IFeature_Dx11wDx12 : public virtual IFeature_Dx11
   protected:
     std::unique_ptr<IFeature_Dx12> dx12Feature = nullptr;
 
-    // D3D11
+            
     ID3D11Device5* Dx11Device = nullptr;
     ID3D11DeviceContext4* Dx11DeviceContext = nullptr;
 
@@ -40,12 +40,12 @@ class IFeature_Dx11wDx12 : public virtual IFeature_Dx11
     UINT64 Dx12FenceValue = 0;
     UINT64 Dx12CommandAllocatorFenceValue[DX11WDX12_COMMAND_BUFFER_COUNT] = {};
 
-    // Per feature, sharing it between features makes them recreate each other's in-flight resources
+                                                                                                    
     Dx11WithDx12::D3D11_UPSCALER_RESOURCE_CACHE_C ResourceCache = {};
 
     bool CreateD3D12Objects();
     bool ProcessDx11Textures(const NVSDK_NGX_Parameter* InParameters);
-    bool CopyBackOutput(const D3D11_BOX* InView, UINT InDstX, UINT InDstY);
+    bool CopyBackOutput();
 
     void ResourceBarrier(ID3D12GraphicsCommandList* InCommandList, ID3D12Resource* InResource,
                          D3D12_RESOURCE_STATES InBeforeState, D3D12_RESOURCE_STATES InAfterState);
@@ -55,7 +55,7 @@ class IFeature_Dx11wDx12 : public virtual IFeature_Dx11
     bool BaseInit(ID3D11Device* InDevice, ID3D11DeviceContext* InContext, NVSDK_NGX_Parameter* InParameters);
 
   public:
-    // dx11 w/dx12 can't be wrapped but the IFeature_Dx11, needs its own Init and Evaluate
+                                                                                          
     bool InitInternal(ID3D11DeviceContext* InContext, NVSDK_NGX_Parameter* InParameters) final { return false; };
     bool EvaluateInternal(ID3D11DeviceContext* DeviceContext, NVSDK_NGX_Parameter* InParameters) final
     {
@@ -67,7 +67,7 @@ class IFeature_Dx11wDx12 : public virtual IFeature_Dx11
     bool IsWithDx12() final { return true; }
     API Api() const override { return API::DX12; }
 
-    // Used by DX11 FG to reuse resources this feature already shared with D3D12
+                                                                                
     const Dx11WithDx12::D3D11_UPSCALER_RESOURCE_CACHE_C& GetResourceCache() const { return ResourceCache; }
 
     std::optional<double> ReadUpscalerTime(void* deviceContextVoid) override
@@ -78,7 +78,7 @@ class IFeature_Dx11wDx12 : public virtual IFeature_Dx11
 
             feature->ReadDetailedGpuTimes(Dx12CommandQueue, detailedGpuTimes);
 
-            // Count up shader times that are included in upscalerWithInterop but not in dx12UpscalerTime
+                                                                                                         
             double deductedUpscalerTime = 0.0;
             for (const auto& time : detailedGpuTimes)
             {
@@ -103,7 +103,7 @@ class IFeature_Dx11wDx12 : public virtual IFeature_Dx11
                     }
                 }
 
-                // Dx11 timing has issue use Dx12 timing.
+                                                         
                 return dx12UpscalerTime;
             }
 
@@ -115,7 +115,7 @@ class IFeature_Dx11wDx12 : public virtual IFeature_Dx11
 
     void ReadDetailedGpuTimes(void* deviceContextVoid, std::vector<DetailedGpuTime>& detailedGpuTimes) override
     {
-        // We already queried and prepared detailedGpuTimes in ReadUpscalerTime
+                                                                               
         detailedGpuTimes = this->detailedGpuTimes;
     };
 

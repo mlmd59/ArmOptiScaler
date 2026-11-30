@@ -22,7 +22,7 @@ bool Reflex::init(IUnknown* pDevice)
     auto queryInterface = NvApiHooks::o_NvAPI_QueryInterface;
     ReflexHooks::hookReflex(queryInterface);
 
-    // A game without Reflex might never have initialized nvapi
+                                                               
     if (auto initialize = GET_INTERFACE(NvAPI_Initialize, queryInterface);
         initialize == nullptr || initialize() != NVAPI_OK)
         return false;
@@ -35,7 +35,7 @@ bool Reflex::init(IUnknown* pDevice)
         (decltype(o_SetAsyncFrameMarker)) ReflexHooks::getHookedReflex(GET_ID(NvAPI_D3D12_SetAsyncFrameMarker));
     o_GetLatency = (decltype(o_GetLatency)) ReflexHooks::getHookedReflex(GET_ID(NvAPI_D3D_GetLatency));
     o_GetSleepStatus = GET_INTERFACE(NvAPI_D3D_GetSleepStatus, queryInterface);
-    o_SetReflexSync = GET_INTERFACE(NvAPI_D3D_SetReflexSync, queryInterface); // Optional, R530+
+    o_SetReflexSync = GET_INTERFACE(NvAPI_D3D_SetReflexSync, queryInterface);                   
 
     if (o_SetSleepMode == nullptr || o_Sleep == nullptr || o_SetLatencyMarker == nullptr ||
         o_SetAsyncFrameMarker == nullptr || o_GetLatency == nullptr || o_GetSleepStatus == nullptr)
@@ -50,7 +50,7 @@ bool Reflex::init(IUnknown* pDevice)
 
 void Reflex::deinit()
 {
-    // Leave the driver without low latency for the next output
+                                                               
     if (device != nullptr)
     {
         NV_SET_SLEEP_MODE_PARAMS params {};
@@ -110,7 +110,7 @@ void Reflex::get_sleep_status(SleepParams* sleep_params)
 
 void Reflex::set_sleep_mode(SleepMode* sleep_mode)
 {
-    // Some games set the same sleep mode every frame
+                                                     
     if (sleep_mode_known && is_enabled() == applied_enabled && *sleep_mode == this->sleep_mode)
         return;
 
@@ -125,7 +125,7 @@ void Reflex::sleep(std::optional<uint32_t> frame_id)
     if (device == nullptr)
         return;
 
-    // Force State in the menu can change at any time
+                                                     
     if (sleep_mode_known && is_enabled() != applied_enabled)
         apply_sleep_mode();
 
@@ -137,7 +137,7 @@ void Reflex::set_marker(IUnknown* pDevice, const MarkerParams& marker_params)
     NV_LATENCY_MARKER_PARAMS params {};
     params.version = NV_LATENCY_MARKER_PARAMS_VER;
     params.frameID = marker_params.frame_id;
-    params.markerType = (NV_LATENCY_MARKER_TYPE) marker_params.marker_type; // Enums match
+    params.markerType = (NV_LATENCY_MARKER_TYPE) marker_params.marker_type;               
 
     if (auto target = pDevice != nullptr ? pDevice : device)
         o_SetLatencyMarker(target, &params);
@@ -159,14 +159,14 @@ void Reflex::set_reflex_sync(uint32_t frameMultiplier) const
     if (o_SetReflexSync == nullptr || device == nullptr)
         return;
 
-    // Only the multiplier, the rest stays 0 as DLSSG sends it
+                                                              
     NV_SET_REFLEX_SYNC_PARAMS params {};
     params.version = NV_SET_REFLEX_SYNC_PARAMS_VER;
     params.fgMultiplier = (NvU8) frameMultiplier;
 
     auto result = o_SetReflexSync(device, &params);
 
-    // Once per change: whether the driver knows the generated frames
+                                                                     
     static std::atomic<uint32_t> lastLogged { 0 };
 
     if (lastLogged.exchange(frameMultiplier) != frameMultiplier)

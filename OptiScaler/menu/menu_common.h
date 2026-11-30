@@ -26,7 +26,7 @@ class ScopedID
 
 struct ImGuiWindow;
 
-// Draws a group box around everything drawn while it is alive. Nothing is drawn when it stays empty
+                                                                                                    
 class ScopedCard
 {
   public:
@@ -36,10 +36,10 @@ class ScopedCard
     ScopedCard(const ScopedCard&) = delete;
     ScopedCard& operator=(const ScopedCard&) = delete;
 
-    // Turns a separator text into the title of the card when it's the first thing in it
+                                                                                        
     static bool TryTitle(const char* label);
 
-    // With a filter set, only the box with the same id is drawn
+                                                                
     static bool Shows(const char* id);
     static void SetFilter(const char* id);
 
@@ -125,14 +125,14 @@ template <typename T> struct MenuOption
 class MenuCommon
 {
   private:
-    // internal values
+                      
     inline static HWND _handle = nullptr;
-    // inline static WNDPROC _oWndProc = nullptr;
+                                                 
     inline static bool _isVisible = false;
     inline static bool _isInited = false;
     inline static bool _isUWP = false;
 
-    // mipmap calculations
+                          
     inline static bool _showMipmapCalcWindow = false;
     inline static bool _showHudlessWindow = false;
     inline static float _mipBias = 0.0f;
@@ -144,26 +144,26 @@ class MenuCommon
 
     inline static UINT64 _frameCount = 0;
 
-    // reflex
+             
     inline static float _limitFps = std::numeric_limits<float>::infinity();
 
-    // ffx
+          
     inline static int _ffxFGIndex = -1;
 
-    // output scaling
+                     
     inline static float _ssRatio = 0.0f;
     inline static bool _ssEnabled = false;
     inline static Scaler _ssDownsampler = Scaler::FSR1;
 
-    // ui scale
+               
     inline static int _selectedScale = 0;
 
-    // overlay states
+                     
     inline static bool _dx11Ready = false;
     inline static bool _dx12Ready = false;
     inline static bool _vulkanReady = false;
 
-    // Blurred game image provided by the renderer, drawn behind the main menu window
+                                                                                     
     inline static ImTextureID _bgBlurTexture = ImTextureID_Invalid;
     inline static ImVec2 _bgBlurUVScale { 1.0f, 1.0f };
     inline static bool _bgBlurUsed = false;
@@ -196,8 +196,8 @@ class MenuCommon
 
     struct RenderMenuContext;
 
-    // RenderMenu orchestration helpers. These keep the public RenderMenu() flow short
-    // while preserving the original ImGui layout and draw order.
+                                                                                      
+                                                                 
     static void UpdateRenderTiming(RenderMenuContext& ctx);
     static void UpdateMenuInputMode(RenderMenuContext& ctx);
     static void HandleMenuShortcuts(RenderMenuContext& ctx);
@@ -207,10 +207,14 @@ class MenuCommon
     static void RenderNotifications(RenderMenuContext& ctx);
     static void UpdateFrameTimeAverages(RenderMenuContext& ctx);
     static void RenderPerformanceOverlay(RenderMenuContext& ctx);
+
+                                                                                                 
+                                                                                      
+    static void RenderNrCompareTags();
     static void RenderMainMenuWindow(RenderMenuContext& ctx);
 
-    // RenderMainMenuWindow section helpers. These keep the main window flow readable
-    // without changing the existing ImGui layout, labels, or setting side effects.
+                                                                                     
+                                                                                   
     static void RenderMainMenuHeaderMessages(RenderMenuContext& ctx);
     static void RenderUpscalerStateMessage(RenderMenuContext& ctx);
     static void RenderMainMenuTabs(RenderMenuContext& ctx);
@@ -219,7 +223,7 @@ class MenuCommon
                                    float padding);
     static void RenderCard(RenderMenuContext& ctx, void (*render)(RenderMenuContext&));
 
-    // Custom tab
+                 
     struct MenuBox;
     static const MenuBox* GetMenuBoxes(size_t& count);
     static void RenderMenuBox(RenderMenuContext& ctx, const MenuBox& box);
@@ -269,7 +273,7 @@ class MenuCommon
     static bool IsVisible() { return _isVisible; }
     static HWND Handle() { return _handle; }
 
-    // Texture should cover the whole display, uvScale is the part of it matching the display
+                                                                                             
     static void SetBackgroundBlur(ImTextureID texture, ImVec2 uvScale = ImVec2(1.0f, 1.0f))
     {
         _bgBlurTexture = texture;
@@ -277,7 +281,7 @@ class MenuCommon
         _bgBlurUsed = false;
     }
 
-    // True if the last RenderMenu call drew the blur texture, so the renderer needs to update it
+                                                                                                 
     static bool BackgroundBlurUsed() { return _bgBlurUsed; }
 
     static bool RenderMenu();
@@ -287,9 +291,9 @@ class MenuCommon
     static void Present();
     static void ApplyThemeStyle();
 
-    // Vulkan FG outputs present the generated frames on their own, the game's presents only show the real ones.
-    // FGOutputPresent is called for each frame they present, FGOutputPresents says if the game's frames go through
-    // them.
+                                                                                                                
+                                                                                                                   
+            
     static void FGOutputPresent();
     static void FGOutputPresents(bool presents);
 };

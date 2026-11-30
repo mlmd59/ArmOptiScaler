@@ -14,7 +14,7 @@
 
 #pragma comment(lib, "Version.lib")
 
-// Common
+         
 typedef decltype(&xefgSwapChainGetVersion) PFN_xefgSwapChainGetVersion;
 typedef decltype(&xefgSwapChainGetProperties) PFN_xefgSwapChainGetProperties;
 typedef decltype(&xefgSwapChainTagFrameConstants) PFN_xefgSwapChainTagFrameConstants;
@@ -29,7 +29,7 @@ typedef decltype(&xefgSwapChainGetPipelineBuildStatus) PFN_xefgSwapChainGetPipel
 typedef decltype(&xefgSwapChainSetNumInterpolatedFrames) PFN_xefgSwapChainSetNumInterpolatedFrames;
 typedef decltype(&xefgSwapChainSetUiCompositionState) PFN_xefgSwapChainSetUiCompositionState;
 
-// Dx12
+       
 typedef decltype(&xefgSwapChainD3D12CreateContext) PFN_xefgSwapChainD3D12CreateContext;
 typedef decltype(&xefgSwapChainD3D12BuildPipelines) PFN_xefgSwapChainD3D12BuildPipelines;
 typedef decltype(&xefgSwapChainD3D12GetProperties) PFN_xefgSwapChainD3D12GetProperties;
@@ -41,7 +41,7 @@ typedef decltype(&xefgSwapChainD3D12SetDescriptorHeap) PFN_xefgSwapChainD3D12Set
 typedef decltype(&xefgSwapChainD3D12UpdateExternalHeapOnResize) PFN_xefgSwapChainD3D12UpdateExternalHeapOnResize;
 typedef decltype(&xefgSwapChainD3D12GetInitializationParameters) PFN_xefgSwapChainD3D12GetInitializationParameters;
 
-// Debug
+        
 typedef decltype(&xefgSwapChainEnableDebugFeature) PFN_xefgSwapChainEnableDebugFeature;
 
 class XeFGProxy
@@ -52,7 +52,7 @@ class XeFGProxy
 
     inline static xefg_swapchain_version_t _xefgVersion {};
 
-    // Common
+             
     inline static PFN_xefgSwapChainGetVersion _xefgSwapChainGetVersion = nullptr;
     inline static PFN_xefgSwapChainGetProperties _xefgSwapChainGetProperties = nullptr;
     inline static PFN_xefgSwapChainTagFrameConstants _xefgSwapChainTagFrameConstants = nullptr;
@@ -67,7 +67,7 @@ class XeFGProxy
     inline static PFN_xefgSwapChainSetNumInterpolatedFrames _xefgSwapChainSetNumInterpolatedFrames = nullptr;
     inline static PFN_xefgSwapChainSetUiCompositionState _xefgSwapChainSetUiCompositionState = nullptr;
 
-    // Dx12
+           
     inline static PFN_xefgSwapChainD3D12CreateContext _xefgSwapChainD3D12CreateContext = nullptr;
     inline static PFN_xefgSwapChainD3D12BuildPipelines _xefgSwapChainD3D12BuildPipelines = nullptr;
     inline static PFN_xefgSwapChainD3D12GetProperties _xefgSwapChainD3D12GetProperties = nullptr;
@@ -81,7 +81,7 @@ class XeFGProxy
     inline static PFN_xefgSwapChainD3D12GetInitializationParameters _xefgSwapChainD3D12GetInitializationParameters =
         nullptr;
 
-    // Debug
+            
     inline static PFN_xefgSwapChainEnableDebugFeature _xefgSwapChainEnableDebugFeature = nullptr;
 
     inline static xefg_swapchain_version_t GetDLLVersion(std::wstring dllPath)
@@ -90,7 +90,7 @@ class XeFGProxy
         version_t tempVersion {};
         auto result = Util::GetFileVersion(dllPath, &tempVersion);
 
-        // Don't assume that the structs are identical
+                                                      
         if (result)
         {
             xefgVersion.major = tempVersion.major;
@@ -162,7 +162,7 @@ class XeFGProxy
 
     static bool HookXeFG(HMODULE libxefgModule)
     {
-        // if dll already loaded
+                                
         if (_dll != nullptr && _xefgSwapChainGetVersion != nullptr)
             return true;
 
@@ -178,7 +178,7 @@ class XeFGProxy
 
             if (_dll != nullptr)
             {
-                // Common
+                         
                 _xefgSwapChainGetVersion =
                     (PFN_xefgSwapChainGetVersion) KernelBaseProxy::GetProcAddress_()(_dll, "xefgSwapChainGetVersion");
                 _xefgSwapChainGetProperties = (PFN_xefgSwapChainGetProperties) KernelBaseProxy::GetProcAddress_()(
@@ -214,7 +214,7 @@ class XeFGProxy
                     (PFN_xefgSwapChainSetUiCompositionState) KernelBaseProxy::GetProcAddress_()(
                         _dll, "xefgSwapChainSetUiCompositionState");
 
-                // Dx12
+                       
                 _xefgSwapChainD3D12CreateContext =
                     (PFN_xefgSwapChainD3D12CreateContext) KernelBaseProxy::GetProcAddress_()(
                         _dll, "xefgSwapChainD3D12CreateContext");
@@ -246,7 +246,7 @@ class XeFGProxy
                     (PFN_xefgSwapChainD3D12GetInitializationParameters) KernelBaseProxy::GetProcAddress_()(
                         _dll, "xefgSwapChainD3D12GetInitializationParameters");
 
-                // Debug
+                        
                 _xefgSwapChainEnableDebugFeature =
                     (PFN_xefgSwapChainEnableDebugFeature) KernelBaseProxy::GetProcAddress_()(
                         _dll, "xefgSwapChainEnableDebugFeature");
@@ -282,7 +282,7 @@ class XeFGProxy
         return _xefgVersion;
     }
 
-    // Common
+             
     static PFN_xefgSwapChainGetVersion GetVersion() { return _xefgSwapChainGetVersion; }
     static PFN_xefgSwapChainGetProperties GetProperties() { return _xefgSwapChainGetProperties; }
     static PFN_xefgSwapChainTagFrameConstants TagFrameConstants() { return _xefgSwapChainTagFrameConstants; }
@@ -309,7 +309,7 @@ class XeFGProxy
         return _xefgSwapChainSetUiCompositionState;
     }
 
-    // Dx12
+           
     static PFN_xefgSwapChainD3D12CreateContext D3D12CreateContext() { return _xefgSwapChainD3D12CreateContext; }
     static PFN_xefgSwapChainD3D12BuildPipelines D3D12BuildPipelines() { return _xefgSwapChainD3D12BuildPipelines; }
     static PFN_xefgSwapChainD3D12GetProperties D3D12GetProperties() { return _xefgSwapChainD3D12GetProperties; }
@@ -339,6 +339,6 @@ class XeFGProxy
         return _xefgSwapChainD3D12GetInitializationParameters;
     }
 
-    // Debug
+            
     static PFN_xefgSwapChainEnableDebugFeature EnableDebugFeature() { return _xefgSwapChainEnableDebugFeature; }
 };

@@ -17,7 +17,7 @@ struct ScopedBoolFlag
     explicit ScopedBoolFlag(bool& value) : flag(value) { flag = true; }
     ~ScopedBoolFlag() { flag = false; }
 };
-} // namespace
+}             
 
 inline static int GetFormatGroup(DXGI_FORMAT format)
 {
@@ -101,7 +101,7 @@ void Hudfix_Dx12::RemoveCaptureBuffer(ID3D12Resource** resource)
 
     LOG_DEBUG("Capture buffer removed: {:X}", (size_t) *resource);
 
-    // FG can still be reading it
+                                 
     DeferredRelease::Release(*resource);
 }
 
@@ -115,7 +115,7 @@ void Hudfix_Dx12::ReleaseBuffers()
     {
         RemoveCaptureBuffer(&_captureBuffer[i]);
 
-        // Its destructor defers the release of its buffer
+                                                          
         delete _formatTransfer[i];
         _formatTransfer[i] = nullptr;
     }
@@ -248,8 +248,8 @@ bool Hudfix_Dx12::CheckCapture(int fIndex)
 
         _captureCounter[fIndex]++;
 
-        LOG_TRACE("_captureCounter: {}, Limit: {}", _captureCounter[fIndex],
-                  Config::Instance()->FGHUDLimit.value_or_default());
+        LOG_TRACE("frameCounter: {}, _captureCounter: {}, Limit: {}", State::Instance().currentFeature->FrameCount(),
+                  _captureCounter[fIndex], Config::Instance()->FGHUDLimit.value_or_default());
 
         if (_captureCounter[fIndex] < Config::Instance()->FGHUDLimit.value_or_default())
             return false;
@@ -300,7 +300,7 @@ bool Hudfix_Dx12::CheckResource(ResourceInfo* resource)
 {
     if (resource == nullptr || resource->buffer == nullptr || State::Instance().isShuttingDown)
     {
-        // LOG_TRACE("Resource is null or shutting down!");
+                                                           
         return false;
     }
 
@@ -312,13 +312,13 @@ bool Hudfix_Dx12::CheckResource(ResourceInfo* resource)
 
     auto& s = State::Instance();
 
-    // There are all these chacks because looks like ResTracker is still missing some resources
-    // Need check more docs about D3D12 resource/heap usage
+                                                                                               
+                                                           
 
-    // Compare aganist stored info first
+                                        
     if (resource->width == 0 || resource->height == 0)
     {
-        // LOG_TRACE("Resource has invalid dimensions!");
+                                                         
         return false;
     }
 
@@ -328,7 +328,7 @@ bool Hudfix_Dx12::CheckResource(ResourceInfo* resource)
     resDesc.Format = resource->format;
     resDesc.Flags = resource->flags;
 
-    // dimensions not match
+                           
     uint32_t width = s.currentSwapchainDesc.BufferDesc.Width;
     uint32_t height = s.currentSwapchainDesc.BufferDesc.Height;
 
@@ -337,14 +337,14 @@ bool Hudfix_Dx12::CheckResource(ResourceInfo* resource)
         auto toleranceX = width / 20;
         auto toleranceY = height / 20;
 
-        // Extended size check
+                              
         if (resource->captureInfo != CaptureInfo::Upscaler &&
             !(Config::Instance()->FGRelaxedResolutionCheck.value_or_default() &&
               resDesc.Height >= height - toleranceY && resDesc.Height <= height + toleranceY &&
               resDesc.Width >= width - toleranceX && resDesc.Width <= width + toleranceX))
         {
-            // LOG_TRACE("Resource dimensions do not match! Resource: {}x{}, Swapchain: {}x{}", resDesc.Width,
-            //           resDesc.Height, width, height);
+                                                                                                              
+                                                        
 
             return false;
         }
@@ -352,13 +352,13 @@ bool Hudfix_Dx12::CheckResource(ResourceInfo* resource)
         resource->extended = true;
     }
 
-    // check for resource flags
+                               
     if ((resDesc.Flags & (D3D12_RESOURCE_FLAG_RAYTRACING_ACCELERATION_STRUCTURE |
                           D3D12_RESOURCE_FLAG_ALLOW_DEPTH_STENCIL | D3D12_RESOURCE_FLAG_VIDEO_DECODE_REFERENCE_ONLY |
                           D3D12_RESOURCE_FLAG_DENY_SHADER_RESOURCE | D3D12_RESOURCE_FLAG_VIDEO_ENCODE_REFERENCE_ONLY)) >
         0)
     {
-        // LOG_TRACE("Resource has unsupported flags! Flags: {:X}", (UINT) resDesc.Flags);
+                                                                                          
 
         return false;
     }
@@ -367,7 +367,7 @@ bool Hudfix_Dx12::CheckResource(ResourceInfo* resource)
     auto source = resource->captureInfo & 0xFF;
     auto dispatcher = resource->captureInfo & 0xFF00;
 
-    // format match
+                   
     if (CompareResourceFormats(resDesc.Format, s.currentSwapchainDesc.BufferDesc.Format))
     {
         LOG_DEBUG("{}->{} Width: {}/{}, Height: {}/{}, Format: {}/{}, Resource: {:X}, convertFormat: {} -> TRUE",
@@ -378,13 +378,13 @@ bool Hudfix_Dx12::CheckResource(ResourceInfo* resource)
         return true;
     }
 
-    // extended not active
+                          
     if (!Config::Instance()->FGHUDFixExtended.value_or_default())
     {
-        // LOG_TRACE(
-        //     "{}->{} Resource format does not match and extended check is not active! Format: {}/{}, Resource: {:X}",
-        //     GetSourceString(source), GetDispatchString(dispatcher), (UINT) resDesc.Format,
-        //     (UINT) s.currentSwapchainDesc.BufferDesc.Format, (size_t) resource->buffer);
+                     
+                                                                                                                       
+                                                                                             
+                                                                                           
 
         return false;
     }
@@ -398,12 +398,12 @@ bool Hudfix_Dx12::CheckResource(ResourceInfo* resource)
         return true;
     }
 
-    // LOG_TRACE(
-    //     "Last {}->{} Resource format does not match and extended check is not active! Format: {}/{}, Resource: {:X}",
-    //     GetSourceString(source), GetDispatchString(dispatcher), (UINT) resDesc.Format,
-    //     (UINT) s.currentSwapchainDesc.BufferDesc.Format, (size_t) resource->buffer);
+                 
+                                                                                                                        
+                                                                                         
+                                                                                       
 
-    // return false;
+                    
 }
 
 void Hudfix_Dx12::HudlessFound(UINT64 upscaleCounter)
@@ -416,10 +416,10 @@ void Hudfix_Dx12::HudlessFound(UINT64 upscaleCounter)
     if (_captureCounter[index] > 1000)
         return;
 
-    // Set it above 1000 to prevent capture
+                                           
     _captureCounter[index] = 9999;
 
-    // Increase counter
+                       
     _fgCounter.store(upscaleCounter, std::memory_order_release);
 
     _skipHudlessChecks.store(false, std::memory_order_release);
@@ -442,8 +442,6 @@ void Hudfix_Dx12::UpscaleStart()
 
         LOG_DEBUG("ClearCapturedHudlesses");
         State::Instance().clearCapturedHudlesses = false;
-
-        std::scoped_lock hudlessLock(State::Instance().capturedHudlessesMutex);
         State::Instance().capturedHudlesses.clear();
     }
 }
@@ -453,11 +451,11 @@ void Hudfix_Dx12::UpscaleEnd(UINT64 frameId, double lastFGFrameTime)
     std::lock_guard<std::mutex> checkLock(_checkMutex);
     std::lock_guard<std::mutex> counterLock(_counterMutex);
 
-    // Update counter after upscaling so _upscaleCounter == _fgCounter check at IsResourceCheckActive will work
-    const auto nextUpscaleCounter = _upscaleCounter.load(std::memory_order_relaxed) + 1; // = frameId;
+                                                                                                               
+    const auto nextUpscaleCounter = _upscaleCounter.load(std::memory_order_relaxed) + 1;              
     _frameTime = lastFGFrameTime;
 
-    // Reset the target slot before publishing the new frame number to tracking threads.
+                                                                                        
     const auto index = static_cast<int>(nextUpscaleCounter % BUFFER_COUNT);
     _captureCounter[index] = 0;
     _skipHudlessChecks.store(false, std::memory_order_release);
@@ -480,13 +478,13 @@ bool Hudfix_Dx12::IsResourceCheckActive()
 {
     if (_skipTracking.load(std::memory_order_acquire))
     {
-        // LOG_TRACK("_skipHudlessChecks");
+                                           
         return false;
     }
 
     if (State::Instance().isShuttingDown)
     {
-        // LOG_TRACK("State::Instance().isShuttingDown");
+                                                         
         return false;
     }
 
@@ -495,26 +493,26 @@ bool Hudfix_Dx12::IsResourceCheckActive()
 
     if (upscaleCounter <= fgCounter)
     {
-        // LOG_TRACK("_upscaleCounter <= _fgCounter: {} <= {}", _upscaleCounter, _fgCounter);
+                                                                                             
         return false;
     }
 
     if (!Config::Instance()->IsFGEnabled() || !Config::Instance()->FGHUDFix.value_or_default())
     {
-        // LOG_TRACK(
-        //     "!Config::Instance()->IsFGEnabled() || !Config::Instance()->FGHUDFix.value_or_default()");
+                     
+                                                                                                         
         return false;
     }
 
     if (State::Instance().currentFeature == nullptr || State::Instance().currentFG == nullptr)
     {
-        // LOG_TRACK("State::Instance().currentFeature == nullptr || State::Instance().currentFG == nullptr");
+                                                                                                              
         return false;
     }
 
     if (!State::Instance().currentFG->IsActive() || State::Instance().fgChanged)
     {
-        // LOG_TRACK("!State::Instance().currentFG->IsActive() || State::Instance().fgChanged");
+                                                                                                
         return false;
     }
 
@@ -535,11 +533,7 @@ void Hudfix_Dx12::RemoveResourceFromTracking(ID3D12Resource* resource)
     std::lock_guard<std::mutex> captureLock(_captureMutex);
 
     _hudlessList.erase(resource);
-
-    {
-        std::scoped_lock hudlessLock(State::Instance().capturedHudlessesMutex);
-        State::Instance().capturedHudlesses.erase(resource);
-    }
+    State::Instance().capturedHudlesses.erase(resource);
     _captureList.erase(resource);
     State::Instance().fgCapturedResourceCount = _captureList.size();
 }
@@ -555,10 +549,6 @@ bool Hudfix_Dx12::CheckForHudless(ID3D12GraphicsCommandList* cmdList, ResourceIn
     if (!IsResourceCheckActive())
         return false;
 
-    // Barriers and copies aren't allowed in bundles
-    if (cmdList->GetType() == D3D12_COMMAND_LIST_TYPE_BUNDLE)
-        return false;
-
     do
     {
         if (!CheckResource(resource))
@@ -571,15 +561,6 @@ bool Hudfix_Dx12::CheckForHudless(ID3D12GraphicsCommandList* cmdList, ResourceIn
         std::lock_guard<std::mutex> lock(_checkMutex);
         ScopedBoolFlag checkOwnership(_checkMutexOwned);
 
-        // Destroyed since it was looked up, a destruction from now on waits for _checkMutex
-        if (resource->lifetimeTracked)
-        {
-            std::lock_guard trackedLock(_trackedResourcesMutex);
-
-            if (!_trackedResources.contains(resource->buffer))
-                break;
-        }
-
         const auto upscaleCounter = _upscaleCounter.load(std::memory_order_acquire);
         if (upscaleCounter <= _fgCounter.load(std::memory_order_acquire))
             break;
@@ -587,20 +568,16 @@ bool Hudfix_Dx12::CheckForHudless(ID3D12GraphicsCommandList* cmdList, ResourceIn
         const auto fIndex = static_cast<int>(upscaleCounter % BUFFER_COUNT);
 
         CapturedHudlessInfo* capturedHudlessInfo = nullptr;
+        auto it = s.capturedHudlesses.find(resource->buffer);
+        if (it != s.capturedHudlesses.end())
         {
-            std::scoped_lock hudlessLock(State::Instance().capturedHudlessesMutex);
+            capturedHudlessInfo = &it->second;
+            resource->lifetimeTracked = true;
 
-            auto it = s.capturedHudlesses.find(resource->buffer);
-            if (it != s.capturedHudlesses.end())
+            if (!capturedHudlessInfo->enabled)
             {
-                capturedHudlessInfo = &it->second;
-                resource->lifetimeTracked = true;
-
-                if (!capturedHudlessInfo->enabled)
-                {
-                    LOG_DEBUG("Skipping {:X}, disabled from captured hudless list!", (size_t) resource->buffer);
-                    break;
-                }
+                LOG_DEBUG("Skipping {:X}, disabled from captured hudless list!", (size_t) resource->buffer);
+                break;
             }
         }
 
@@ -623,13 +600,13 @@ bool Hudfix_Dx12::CheckForHudless(ID3D12GraphicsCommandList* cmdList, ResourceIn
                 resource->lifetimeTracked = true;
                 auto info = &_hudlessList[resource->buffer];
 
-                // if game starts reusing the ignored resource & it's not banned
+                                                                                
                 if (info->ignore && !info->dontReuse)
                 {
-                    // check resource once per frame
+                                                    
                     if (info->lastTriedFrame != upscaleCounter)
                     {
-                        // start retry period
+                                             
                         if (info->retryStartFrame == 0)
                         {
                             LOG_WARN("Retry for {:X} as hudless, current frame: {}", (size_t) resource->buffer,
@@ -643,11 +620,11 @@ bool Hudfix_Dx12::CheckForHudless(ID3D12GraphicsCommandList* cmdList, ResourceIn
                         info->retryCount++;
                         info->lastTriedFrame = upscaleCounter;
 
-                        // If still in retry period (70 frames)
+                                                               
                         if ((upscaleCounter - info->retryStartFrame) < 69)
                         {
-                            // and used at least 20 times (around every 3rd frame)
-                            // try reusing the resource
+                                                                                  
+                                                       
                             if (info->retryCount > 19)
                             {
                                 LOG_WARN("Reusing {:X} as hudless, retry start frame: {}, current frame: {}, reuse "
@@ -665,7 +642,7 @@ bool Hudfix_Dx12::CheckForHudless(ID3D12GraphicsCommandList* cmdList, ResourceIn
                         }
                         else
                         {
-                            // Retry period ended without success, reset values
+                                                                               
 
                             LOG_WARN("Retry failed for {:X} as hudless, current frame: {}", (size_t) resource->buffer,
                                      upscaleCounter);
@@ -677,11 +654,11 @@ bool Hudfix_Dx12::CheckForHudless(ID3D12GraphicsCommandList* cmdList, ResourceIn
                     }
                 }
 
-                // directly ignore
+                                  
                 if (info->ignore)
                     break;
 
-                // if buffer is not used in last 5 frames stop using it
+                                                                       
                 if ((upscaleCounter - info->lastUsedFrame) > 6 && info->useCount < 100)
                 {
                     LOG_WARN("Blocked {:X} as hudless, last used frame: {}, current frame: {}, use count: {}",
@@ -693,14 +670,14 @@ bool Hudfix_Dx12::CheckForHudless(ID3D12GraphicsCommandList* cmdList, ResourceIn
                     info->retryStartFrame = 0;
                     info->lastUsedFrame = upscaleCounter;
 
-                    // don't reuse more than 2 times
+                                                    
                     if (info->reuseCount > 1)
                         info->dontReuse = true;
 
                     break;
                 }
 
-                // update the info
+                                  
                 info->lastUsedFrame = upscaleCounter;
                 info->useCount++;
             }
@@ -730,7 +707,7 @@ bool Hudfix_Dx12::CheckForHudless(ID3D12GraphicsCommandList* cmdList, ResourceIn
         auto scWidth = s.currentSwapchainDesc.BufferDesc.Width;
         auto scHeight = s.currentSwapchainDesc.BufferDesc.Height;
 
-        // Make a copy of resource to capture current state
+                                                           
         if (!resource->extended)
         {
             if (CreateBufferResource(s.currentD3D12Device, resource, D3D12_RESOURCE_STATE_COPY_DEST,
@@ -738,13 +715,13 @@ bool Hudfix_Dx12::CheckForHudless(ID3D12GraphicsCommandList* cmdList, ResourceIn
             {
                 LOG_DEBUG("Create a copy of resource: {:X}", (size_t) resource->buffer);
 
-                // Using state D3D12_RESOURCE_STATE_VIDEO_ENCODE_WRITE as skip flag
+                                                                                   
                 if (state != D3D12_RESOURCE_STATE_VIDEO_ENCODE_WRITE)
                     ResourceBarrier(cmdList, resource->buffer, state, D3D12_RESOURCE_STATE_COPY_SOURCE);
 
                 cmdList->CopyResource(_captureBuffer[fIndex], resource->buffer);
 
-                // Using state D3D12_RESOURCE_STATE_VIDEO_ENCODE_WRITE as skip flag
+                                                                                   
                 if (state != D3D12_RESOURCE_STATE_VIDEO_ENCODE_WRITE)
                     ResourceBarrier(cmdList, resource->buffer, D3D12_RESOURCE_STATE_COPY_SOURCE, state);
 
@@ -763,7 +740,7 @@ bool Hudfix_Dx12::CheckForHudless(ID3D12GraphicsCommandList* cmdList, ResourceIn
             {
                 LOG_DEBUG("Create a copy of resource: {:X}", (size_t) resource->buffer);
 
-                // Using state D3D12_RESOURCE_STATE_VIDEO_ENCODE_WRITE as skip flag
+                                                                                   
                 if (state != D3D12_RESOURCE_STATE_VIDEO_ENCODE_WRITE)
                     ResourceBarrier(cmdList, resource->buffer, state, D3D12_RESOURCE_STATE_COPY_SOURCE);
 
@@ -771,13 +748,13 @@ bool Hudfix_Dx12::CheckForHudless(ID3D12GraphicsCommandList* cmdList, ResourceIn
                 ZeroMemory(&srcLocation, sizeof(srcLocation));
                 srcLocation.pResource = resource->buffer;
                 srcLocation.Type = D3D12_TEXTURE_COPY_TYPE_SUBRESOURCE_INDEX;
-                srcLocation.SubresourceIndex = 0; // copy from mip 0, array slice 0
+                srcLocation.SubresourceIndex = 0;                                  
 
                 D3D12_TEXTURE_COPY_LOCATION dstLocation;
                 ZeroMemory(&dstLocation, sizeof(dstLocation));
                 dstLocation.pResource = _captureBuffer[fIndex];
                 dstLocation.Type = D3D12_TEXTURE_COPY_TYPE_SUBRESOURCE_INDEX;
-                dstLocation.SubresourceIndex = 0; // paste into mip 0, array slice 0
+                dstLocation.SubresourceIndex = 0;                                   
 
                 D3D12_BOX srcBox;
                 srcBox.left = 0;
@@ -794,7 +771,7 @@ bool Hudfix_Dx12::CheckForHudless(ID3D12GraphicsCommandList* cmdList, ResourceIn
                 const UINT top = (scHeight - copyHeight) / 2;
                 cmdList->CopyTextureRegion(&dstLocation, left, top, 0, &srcLocation, &srcBox);
 
-                // Using state D3D12_RESOURCE_STATE_VIDEO_ENCODE_WRITE as skip flag
+                                                                                   
                 if (state != D3D12_RESOURCE_STATE_VIDEO_ENCODE_WRITE)
                     ResourceBarrier(cmdList, resource->buffer, D3D12_RESOURCE_STATE_COPY_SOURCE, state);
 
@@ -809,7 +786,7 @@ bool Hudfix_Dx12::CheckForHudless(ID3D12GraphicsCommandList* cmdList, ResourceIn
 
         auto fg = s.currentFG;
 
-        // needs conversion?
+                            
         if (!CompareResourceFormats(resource->format, s.currentSwapchainDesc.BufferDesc.Format))
         {
             if (_formatTransfer[fIndex] == nullptr ||
@@ -843,28 +820,17 @@ bool Hudfix_Dx12::CheckForHudless(ID3D12GraphicsCommandList* cmdList, ResourceIn
 
                 auto fgCmdList = s.currentFG->GetUICommandList();
 
-                if (fgCmdList == nullptr)
-                    break;
-
-                // This will prevent resource tracker to check these operations
-                // Will reset after FG dispatch
+                                                                               
+                                               
                 _skipHudlessChecks.store(true, std::memory_order_release);
 
                 ResourceBarrier(fgCmdList, _captureBuffer[fIndex], D3D12_RESOURCE_STATE_COPY_DEST,
                                 D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE);
 
-                const bool dispatched = _formatTransfer[fIndex]->Dispatch(fgCmdList, _captureBuffer[fIndex],
-                                                                          _formatTransfer[fIndex]->Buffer());
+                _formatTransfer[fIndex]->Dispatch(fgCmdList, _captureBuffer[fIndex], _formatTransfer[fIndex]->Buffer());
 
                 ResourceBarrier(fgCmdList, _captureBuffer[fIndex], D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE,
                                 D3D12_RESOURCE_STATE_COPY_DEST);
-
-                // FG would get last frame's buffer
-                if (!dispatched)
-                {
-                    _skipHudlessChecks.store(false, std::memory_order_release);
-                    break;
-                }
 
                 LOG_TRACE("Using _formatTransfer->Buffer()");
 
@@ -893,8 +859,8 @@ bool Hudfix_Dx12::CheckForHudless(ID3D12GraphicsCommandList* cmdList, ResourceIn
         }
         else
         {
-            // This will prevent resource tracker to check these operations
-            // Will reset after FG dispatch
+                                                                           
+                                           
             _skipHudlessChecks.store(true, std::memory_order_release);
             LOG_DEBUG("Using _captureBuffer");
 
@@ -925,12 +891,10 @@ bool Hudfix_Dx12::CheckForHudless(ID3D12GraphicsCommandList* cmdList, ResourceIn
 
         LOG_DEBUG("Calling FG with hudless");
 
-        // This will prevent resource tracker to check these operations
-        // Will reset after FG dispatch
+                                                                       
+                                       
         _skipHudlessChecks.store(true, std::memory_order_release);
         HudlessFound(upscaleCounter);
-
-        std::scoped_lock hudlessLock(State::Instance().capturedHudlessesMutex);
 
         if (capturedHudlessInfo != nullptr)
         {

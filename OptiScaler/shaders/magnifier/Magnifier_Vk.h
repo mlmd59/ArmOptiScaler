@@ -19,7 +19,7 @@ class Magnifier_Vk : public Shader_Vk, public Magnifier_Common
 
     bool Dispatch(VkCommandBuffer InCmdList, const VkImageInfo& InResourceInfo, const VkImageInfo& OutResourceInfo);
 
-    // Wrappers to maintain the public API while leveraging base class implementation
+                                                                                     
     bool CreateImageResource(VkDevice device, VkPhysicalDevice physicalDevice, uint32_t width, uint32_t height,
                              VkFormat format, VkImageUsageFlags usage)
     {

@@ -61,13 +61,13 @@ struct Version
     {
         if (major < rhs.major) return false;
         else if (major > rhs.major) return true;
-        // major version the same
+                                 
         if (minor < rhs.minor) return false;
         else if (minor > rhs.minor) return true;
-        // minor version the same
+                                 
         if (build < rhs.build) return false;
         else if (build > rhs.build) return true;
-        // build version the same
+                                 
         return false;
     };
     inline bool operator>=(const Version& rhs) const
@@ -78,13 +78,13 @@ struct Version
     {
         if (major > rhs.major) return false;
         else if (major < rhs.major) return true;
-        // major version the same
+                                 
         if (minor > rhs.minor) return false;
         else if (minor < rhs.minor) return true;
-        // minor version the same
+                                 
         if (build > rhs.build) return false;
         else if (build < rhs.build) return true;
-        // build version the same
+                                 
         return false;
     };
     inline bool operator<=(const Version& rhs) const

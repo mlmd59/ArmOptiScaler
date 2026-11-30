@@ -30,10 +30,10 @@ VkResult VKAPI_CALL InputReflexVk::SetLatencySleepMode(VkDevice device, VkSwapch
     if (device == VK_NULL_HANDLE || swapchain == VK_NULL_HANDLE)
         return VK_ERROR_INITIALIZATION_FAILED;
 
-    // The game's swapchain has the low latency mode, the Reflex output uses it
+                                                                               
     VulkanHooks::SetLowLatencySwapchain(swapchain);
 
-    // Without the info low latency is off
+                                          
     SleepMode sleepMode {};
     sleepMode.use_markers_to_optimize = true;
 
@@ -46,8 +46,8 @@ VkResult VKAPI_CALL InputReflexVk::SetLatencySleepMode(VkDevice device, VkSwapch
 
     auto& context = Context(_ReturnAddress());
 
-    // OptiScaler's Streamline always asks for low latency with DLSSG. With only its present markers the driver's low
-    // latency sleep costs a lot of frames, its sleep still limits. Force State can enable it.
+                                                                                                                     
+                                                                                              
     if (&context == &optiScalerContext)
         sleepMode.low_latency_enabled = false;
 
@@ -65,7 +65,7 @@ VkResult VKAPI_CALL InputReflexVk::LatencySleep(VkDevice device, VkSwapchainKHR 
 
     LogResult(InputCommon::sleep(Context(_ReturnAddress()), (IUnknown*) device), "sleep");
 
-    // The game waits for it whatever the output did, the Reflex output's sleep has its own
+                                                                                           
     VkSemaphoreSignalInfo signalInfo {};
     signalInfo.sType = VK_STRUCTURE_TYPE_SEMAPHORE_SIGNAL_INFO;
     signalInfo.semaphore = pSleepInfo->signalSemaphore;
@@ -82,7 +82,7 @@ void VKAPI_CALL InputReflexVk::SetLatencyMarker(VkDevice device, VkSwapchainKHR 
 
     VulkanHooks::SetLowLatencySwapchain(swapchain);
 
-    // Out of band markers are ordinary markers here
+                                                    
     MarkerParams markerParams {};
     markerParams.frame_id = pLatencyMarkerInfo->presentID;
     markerParams.marker_type = FromVkLatencyMarker(pLatencyMarkerInfo->marker);
@@ -96,7 +96,7 @@ void VKAPI_CALL InputReflexVk::GetLatencyTimings(VkDevice device, VkSwapchainKHR
     if (device == VK_NULL_HANDLE || swapchain == VK_NULL_HANDLE || pLatencyMarkerInfo == nullptr)
         return;
 
-    // The driver's own with the Reflex output on the game's swapchain
+                                                                      
     if (auto reflex = InputCommon::reflex_vk_output(); reflex != nullptr &&
                                                        VulkanHooks::LowLatencySwapchain() == swapchain &&
                                                        reflex->get_latency(pLatencyMarkerInfo) == VK_SUCCESS)
@@ -108,7 +108,7 @@ void VKAPI_CALL InputReflexVk::GetLatencyTimings(VkDevice device, VkSwapchainKHR
     auto result = InputCommon::get_frame_reports(Context(_ReturnAddress()), (IUnknown*) device, reports);
     LogResult(result, "get_frame_reports");
 
-    // Oldest first, the empty ones are at the start
+                                                    
     uint32_t available = 0;
 
     if (result == InputResult::Ok)
@@ -123,7 +123,7 @@ void VKAPI_CALL InputReflexVk::GetLatencyTimings(VkDevice device, VkSwapchainKHR
         return;
     }
 
-    // The latest ones
+                      
     auto count = std::min(pLatencyMarkerInfo->timingCount, available);
     auto first = NVAPI_BUFFER_SIZE - count;
 
@@ -156,7 +156,7 @@ void VKAPI_CALL InputReflexVk::QueueNotifyOutOfBand(VkQueue queue, const VkOutOf
     if (queue == VK_NULL_HANDLE || pQueueTypeInfo == nullptr)
         return;
 
-    // Only the Reflex output has a use for it
+                                              
     if (auto reflex = InputCommon::reflex_vk_output())
         reflex->notify_out_of_band(queue, pQueueTypeInfo->queueType);
 }

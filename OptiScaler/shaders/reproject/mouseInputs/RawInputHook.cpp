@@ -25,11 +25,11 @@ HWND RawInputHook::FindGameWindow()
             DWORD pid = 0;
             GetWindowThreadProcessId(hWnd, &pid);
 
-            // Find the top-level main window (no owner, visible)
+                                                                 
             if (pid == pData->pid && GetWindow(hWnd, GW_OWNER) == NULL && IsWindowVisible(hWnd))
             {
                 pData->hwnd = hWnd;
-                return FALSE; // Stop enumeration
+                return FALSE;                    
             }
             return TRUE;
         },
@@ -87,7 +87,7 @@ void RawInputHook::ReadGameRegistration()
     }
 }
 
-// Must run on the hidden window's thread
+                                         
 void RawInputHook::RegisterHiddenWindow()
 {
     DWORD flags = RIDEV_INPUTSINK;
@@ -124,7 +124,7 @@ void RawInputHook::RestoreGameRegistration()
     o_RegisterRawInputDevices(rid, 1, sizeof(rid[0]));
 }
 
-// The game only gets WM_INPUT the way its own registration would have given it
+                                                                               
 bool RawInputHook::ShouldDeliverToGame(bool& foreground)
 {
     DWORD foregroundPid = 0;
@@ -147,7 +147,7 @@ LRESULT RawInputHook::HiddenWndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
 
     if (msg == WM_INPUT && instance)
     {
-        // Resolve the game window if it hasn't been set yet
+                                                            
         if (instance->gameWindow == NULL)
         {
             instance->gameWindow = instance->FindGameWindow();
@@ -173,7 +173,7 @@ LRESULT RawInputHook::HiddenWndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
                         std::lock_guard<std::mutex> lock(instance->dataMutex);
                         auto& events = instance->fakeMouseDataMap;
 
-                        // Only plain relative movement can be added up, buttons and the wheel keep their own event
+                                                                                                                   
                         auto unread = events.find(instance->unreadHandle);
                         const bool merge = unread != events.end() && unread->second.usFlags == mouse.usFlags &&
                                            unread->second.usButtonFlags == 0 && mouse.usButtonFlags == 0 &&
@@ -234,7 +234,7 @@ BOOL RawInputHook::hkRegisterRawInputDevices(PCRAWINPUTDEVICE pRawInputDevices, 
             continue;
         }
 
-        // Games commonly drop the mouse when losing focus and take it back with NOLEGACY when regaining it
+                                                                                                           
         instance->gameMouseRegistered = (device.dwFlags & RIDEV_REMOVE) == 0;
         instance->gameMouseFlags = (device.dwFlags & RIDEV_REMOVE) ? 0 : device.dwFlags;
 
@@ -291,8 +291,8 @@ UINT RawInputHook::hkGetRawInputData(HRAWINPUT hRawInput, UINT uiCommand, LPVOID
             isSpoofed = true;
             mouseData = it->second;
 
-            // Kept, the game can read it as many times as it needs, but once it got the data nothing more can be
-            // added to it
+                                                                                                                 
+                          
             if (uiCommand == RID_INPUT && pData != nullptr && pcbSize != nullptr && *pcbSize >= requiredSize &&
                 hRawInput == instance->unreadHandle)
             {
@@ -304,7 +304,7 @@ UINT RawInputHook::hkGetRawInputData(HRAWINPUT hRawInput, UINT uiCommand, LPVOID
     if (isSpoofed)
     {
 
-        // Handle header-only requests explicitly
+                                                 
         if (uiCommand == RID_HEADER)
         {
             if (pData == nullptr)
@@ -327,7 +327,7 @@ UINT RawInputHook::hkGetRawInputData(HRAWINPUT hRawInput, UINT uiCommand, LPVOID
             return sizeof(RAWINPUTHEADER);
         }
 
-        // Handle full data requests
+                                    
         if (uiCommand == RID_INPUT)
         {
             if (pData == nullptr)

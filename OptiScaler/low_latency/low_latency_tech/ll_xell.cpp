@@ -1,15 +1,15 @@
 ﻿#include "pch.h"
 #include "ll_xell.h"
 
-#include <Util.h>
 #include <magic_enum.hpp>
 #include <proxies/XeLL_Proxy.h>
 #include <nvapi/fakenvapi/log.h>
-#include <wrl/client.h>
 
 void XeLL::xell_sleep(uint32_t frame_id)
 {
-    // Don't call XeLL when trying to disable XeLL with XeFG active, or when another output does the sleeping
+    sent_sleep_frame_ids[frame_id % 64] = true;
+
+                                                                                                             
     if (!markers_only && (!forced_mode || is_enabled()))
     {
         LOG_TRACE_LOWLATENCY("Sleeping with frame_id: {}", frame_id);
@@ -19,6 +19,13 @@ void XeLL::xell_sleep(uint32_t frame_id)
 
 void XeLL::add_marker(uint32_t frame_id, xell_latency_marker_type_t marker)
 {
+    if (!markers_only && !sent_sleep_frame_ids[frame_id % 64])
+    {
+        LOG_DEBUG("Skipping reporting {} for XeLL because sleep wasn't sent for frame id: {}",
+                  magic_enum::enum_name(marker), frame_id);
+        return;
+    }
+
     if (markers_only || !forced_mode || is_enabled())
         o_xellAddMarkerData(xell_context, frame_id, marker);
 }
@@ -36,28 +43,14 @@ bool XeLL::init(IUnknown* pDevice)
         return false;
     }
 
-    // Match the ReShade layer used by Streamline and the frame-generation queues.
-    Microsoft::WRL::ComPtr<IUnknown> originalDevice;
-    if (reshadeModule == nullptr)
-        originalDevice.Attach(Util::GetReShadeOriginal(pDevice));
-
-    auto device = originalDevice != nullptr ? originalDevice.Get() : pDevice;
-    HRESULT hr = device->QueryInterface(__uuidof(ID3D12Device), reinterpret_cast<void**>(&dx12_device));
+    ID3D12Device* dx12_pDevice = nullptr;
+    HRESULT hr = pDevice->QueryInterface(__uuidof(ID3D12Device), reinterpret_cast<void**>(&dx12_pDevice));
     if (hr != S_OK)
         return false;
 
-    if (originalDevice != nullptr)
-        LOG_DEBUG("Unwrapped ReShade device: {:X} -> {:X}", (size_t) pDevice, (size_t) dx12_device);
-
-    // Created as OptiScaler's own, it goes straight to the real XeLL. Opti's XeFG gets it too.
-    auto result = InputXeLL::D3D12CreateLocalContext(dx12_device, (InputXeLL::xell_input_handle_t*) &xell_context) ==
+                                                                                               
+    auto result = InputXeLL::D3D12CreateLocalContext(dx12_pDevice, (InputXeLL::xell_input_handle_t*) &xell_context) ==
                   XELL_RESULT_SUCCESS;
-
-    if (!result)
-    {
-        dx12_device->Release();
-        dx12_device = nullptr;
-    }
 
     return result;
 }
@@ -65,14 +58,6 @@ bool XeLL::init(IUnknown* pDevice)
 void XeLL::deinit()
 {
     o_xellDestroyContext(xell_context);
-
-    // Held while the context lives
-    if (dx12_device != nullptr)
-    {
-        dx12_device->Release();
-        dx12_device = nullptr;
-    }
-
     LOG_INFO("XeLL deinitialized");
 }
 
@@ -94,7 +79,7 @@ void XeLL::set_sleep_mode(SleepMode* sleep_mode)
 
     low_latency_enabled = sleep_mode->low_latency_enabled;
 
-    // Always report XeLL as enabled when XeFG is enabled
+                                                         
     if (forced_mode)
         xell_sleep_params.bLowLatencyMode = true;
     else
@@ -103,8 +88,8 @@ void XeLL::set_sleep_mode(SleepMode* sleep_mode)
     xell_sleep_params.minimumIntervalUs = sleep_mode->minimum_interval_us;
     xell_sleep_params.bLowLatencyBoost = sleep_mode->low_latency_boost;
 
-    // With ForceXeLL we have FG enabled but not actually working
-    // but their FPS limit thinks that the FG is working
+                                                                 
+                                                        
     if (Config::Instance()->ForceXeLL.value_or_default())
         xell_sleep_params.minimumIntervalUs /= 2;
 
@@ -128,7 +113,7 @@ void XeLL::set_marker(IUnknown* pDevice, const MarkerParams& marker_params)
         return;
     }
 
-    // XeLL frame ids are uint64_t
+                                  
     auto frame_id = (uint32_t) marker_params.frame_id;
 
     switch (marker_params.marker_type)
@@ -136,7 +121,7 @@ void XeLL::set_marker(IUnknown* pDevice, const MarkerParams& marker_params)
     case MarkerType::SIMULATION_START:
         simulation_start_last_id = marker_params.frame_id;
 
-        // Call sleep just before simulation start if sleep isn't getting called
+                                                                                
         if (sleep_last_id + 10 < simulation_start_last_id)
             xell_sleep(frame_id);
 
@@ -157,9 +142,9 @@ void XeLL::set_marker(IUnknown* pDevice, const MarkerParams& marker_params)
     case MarkerType::PRESENT_END:
         add_marker(frame_id, XELL_PRESENT_END);
         break;
-    // case MarkerType::INPUT_SAMPLE:
-    //     add_marker(marker_params.frame_id, XELL_INPUT_SAMPLE);
-    // break;
+                                     
+                                                                 
+             
     default:
         break;
     }
@@ -167,9 +152,9 @@ void XeLL::set_marker(IUnknown* pDevice, const MarkerParams& marker_params)
 
 void XeLL::set_async_marker(IUnknown* pCommandQueue, const MarkerParams& marker_params)
 {
-    // The command queue isn't needed, XeLL inputs without an app queue send these too
+                                                                                      
 
-    // XeLL frame ids are uint64_t
+                                  
     auto frame_id = (uint32_t) marker_params.frame_id;
 
     switch (marker_params.marker_type)
@@ -193,8 +178,8 @@ void XeLL::sleep(std::optional<uint32_t> frame_id)
     }
     else
     {
-        // This can either be better than sleeping in XELL_SIMULATION_START
-        // or be a total mess if +1 is not correct
+                                                                           
+                                                  
         sleep_last_id = simulation_start_last_id + 1;
     }
 

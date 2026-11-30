@@ -36,21 +36,21 @@ using VkInstance = VkInstance_T*;
 namespace sl
 {
 
-//! NOTE: Adding new hooks require sl.interposer to be recompiled
-//! 
-//! IMPORTANT: Since SL interposer proxies supports many different versions of various D3D/DXGI interfaces 
-//! we use only base interface names for our hooks. 
-//! 
-//! For example if API was added in IDXGISwapChain5::FUNCTION it is still named eIDXGISwapChain_FUNCTION (there is no 5 in the name)
-//! 
+                                                                 
+    
+                                                                                                           
+                                                    
+    
+                                                                                                                                    
+    
 enum class FunctionHookID : uint32_t
 {
-    //! Mandatory - IDXGIFactory*
+                                 
     eIDXGIFactory_CreateSwapChain,
     eIDXGIFactory_CreateSwapChainForHwnd,
     eIDXGIFactory_CreateSwapChainForCoreWindow,
     
-    //! Mandatory - IDXGISwapChain*
+                                   
     eIDXGISwapChain_Present,
     eIDXGISwapChain_Present1,
     eIDXGISwapChain_GetBuffer,
@@ -59,13 +59,13 @@ enum class FunctionHookID : uint32_t
     eIDXGISwapChain_ResizeBuffers1,
     eIDXGISwapChain_GetCurrentBackBufferIndex,
     eIDXGISwapChain_SetFullscreenState,
-    //! Internal - please ignore when doing manual hooking
+                                                          
     eIDXGISwapChain_Destroyed,
 
-    //! Mandatory - ID3D12Device*
+                                 
     eID3D12Device_CreateCommandQueue,
 
-    //! Mandatory - Vulkan
+                          
     eVulkan_Present,
     eVulkan_CreateSwapchainKHR,
     eVulkan_DestroySwapchainKHR,
@@ -112,4 +112,4 @@ inline const char* getFunctionHookIDAsStr(FunctionHookID v)
     return "Unknown";
 }
 
-} // namespace sl
+}                

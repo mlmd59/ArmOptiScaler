@@ -41,6 +41,10 @@ SetWindowsHookExA_t o_SetWindowsHookExA = ::SetWindowsHookExA;
 SetWindowsHookExW_t o_SetWindowsHookExW = ::SetWindowsHookExW;
 UnhookWindowsHookEx_t o_UnhookWindowsHookEx = ::UnhookWindowsHookEx;
 GameInputCreate_t o_GameInputCreate = nullptr;
+XInputGetState_t o_XInputGetState = nullptr;
+XInputGetState_t o_XInputGetStateEx = nullptr;
+XInputGetKeystroke_t o_XInputGetKeystroke = nullptr;
+XInputSetState_t o_XInputSetState = nullptr;
 DirectInput8Create_t o_DirectInput8Create = nullptr;
 DirectInputCreateA_t o_DirectInputCreateA = nullptr;
 DirectInputCreateW_t o_DirectInputCreateW = nullptr;
@@ -91,10 +95,9 @@ void HandleBlockingFocusLossLocked()
     if (!_state.MenuVisible)
         return;
 
-    // Focus loss temporarily releases game-input blocking while the menu may remain open.
+                                                                                          
     EndCursorClipBlockLocked();
-    EndDirectInputBlockLocked();
-    ForgetTakenAsyncKeyPresses();
+    DrainDirectInputBufferedDataLocked();
     DrainXInputKeystrokesLocked();
     ResetButtonBlockedStateLocked();
     ResetRawInputBlockStateLocked();
@@ -182,7 +185,7 @@ void LogHwndIdentityLocked(const char* label, HWND hwnd)
     LOG_DEBUG("{}: hwnd:{} isWindow:{} root:{} pid:{} tid:{} currentPid:{}", label, static_cast<void*>(hwnd),
               IsWindow(hwnd) ? 1 : 0, static_cast<void*>(rootHwnd), processId, threadId, _state.CurrentProcessId);
 }
-} // namespace
+}             
 
 void LogInputHealthSnapshotLocked(const char* origin)
 {
@@ -345,8 +348,8 @@ void LogInputHealthSnapshotLocked(const char* origin)
     const bool receivedNativeInputThisFrame = _state.ReceivedWindowMessageThisFrame ||
                                               _state.ReceivedQueueMessageThisFrame || _state.ReceivedRawInputThisFrame;
 
-    // An idle frame without Win32/raw messages is normal.
-    // Only warn when polling actually observed user input while all native message paths saw none
+                                                          
+                                                                                                  
     if (_state.MenuVisible && _state.Focused && _state.InputHwnd != nullptr && _state.PolledInputUsedThisFrame &&
         !receivedNativeInputThisFrame && frameIndex - lastPollingFallbackWarnFrame >= 600)
     {
@@ -587,12 +590,12 @@ void UpdateImGuiMouseDrawCursorLocked(ImGuiIO& io)
             _state.ImGuiNoMouseCursorChangeForced = true;
         }
 
-        // Portal RTX / Remix owns a foreign HWND and continuously recenters or
-        // hides the real cursor. Do not let ImGui_ImplWin32 switch the OS cursor
-        // back to an arrow in this process. We draw an ImGui software cursor only
-        // while the OptiScaler menu owns the virtual cursor. When the menu is
-        // closed, force the software cursor off every frame instead of restoring
-        // a possibly-stale true value.
+                                                                               
+                                                                                 
+                                                                                  
+                                                                              
+                                                                                 
+                                       
         io.ConfigFlags |= ImGuiConfigFlags_NoMouseCursorChange;
         io.MouseDrawCursor = shouldDrawSoftwareCursor;
 
@@ -659,15 +662,15 @@ bool ApplyExternalVirtualMouseLocked(HWND coordinateHwnd, const POINT& absoluteC
     _state.ExternalVirtualMouseAbsoluteSuppressedCount++;
     _state.MouseClientPos = _state.ExternalVirtualMouseClient;
 
-    // Keep the virtual cursor coherent in both coordinate spaces. This matters
-    // because legacy/manual menu code may still call GetCursorPos and then
-    // ScreenToClient. When the menu is open, hkGetCursorPos returns
-    // MouseScreenPos, so MouseScreenPos must represent the virtual cursor, not
-    // the real hardware cursor that Portal RTX keeps snapping back to center.
+                                                                               
+                                                                           
+                                                                    
+                                                                               
+                                                                              
     UpdateExternalVirtualMouseScreenPosLocked(coordinateHwnd);
     return true;
 }
-} // namespace
+}             
 
 void PollInputFallbackLocked()
 {
@@ -685,10 +688,10 @@ void PollInputFallbackLocked()
         return;
     }
 
-    // Some games never dispatch normal Win32 messages to the render HWND, or they
-    // process input via DirectInput / engine polling before our WndProc/message hooks
-    // can see anything. Polling here is an input acquisition fallback for Opti's UI;
-    // it does not by itself block the game from reading input.
+                                                                                  
+                                                                                      
+                                                                                     
+                                                               
     _state.PolledInputActive = true;
 
     const DWORD time = GetTickCount();
@@ -777,18 +780,17 @@ void ApplyMenuVisibilityChangeLocked(bool visible)
     {
         EndCursorClipBlockLocked();
 
-        // Event-style controller APIs keep their own queues. Drain them before
-        // releasing the menu block so menu-time events cannot replay into the
-        // game on the first frame after closing.
-        EndDirectInputBlockLocked();
-        ForgetTakenAsyncKeyPresses();
+                                                                               
+                                                                              
+                                                 
+        DrainDirectInputBufferedDataLocked();
         DrainXInputKeystrokesLocked();
 
         _state.HasBlockedCursorScreenPos = false;
         _state.BlockedCursorScreenPos = {};
 
-        // Drop synthetic down/up suppression that only existed while the
-        // overlay owned input. New raw handles will rebuild sanitize decisions.
+                                                                         
+                                                                                
         ResetButtonBlockedStateLocked();
         ResetRawInputBlockStateLocked();
         ResetRawInputSanitizeCacheLocked();
@@ -1118,11 +1120,11 @@ void ResetStateAfterShutdown()
 
 void Shutdown()
 {
-    // Keep optional integration install/remove operations mutually exclusive.
+                                                                              
     std::unique_lock integrationLock(optionalInputIntegrationMutex);
     std::unique_lock lock(_state.Mutex);
 
-    // Restore cursor confinement and clear the blocking policy before any hook teardown
+                                                                                        
     if (_state.MenuVisible)
         ApplyMenuVisibilityChangeLocked(false);
     else if (_state.CursorClipReleasedForMenu)
@@ -1154,11 +1156,11 @@ void Shutdown()
 
 static void BeginFrameLocked(HWND targetHwnd, HWND inputHwnd, bool hasInputHwnd, bool isUwp)
 {
-    // Expected frame order:
-    //   BeginFrame() validates game/input HWNDs, subclass/focus.
-    //   Hooked WndProc/message/raw APIs accumulate state during message processing.
-    //   FeedImGui() publishes the accumulated state.
-    //   EndFrame() applies the menu block policy for the next frame and clears transients.
+                            
+                                                                 
+                                                                                    
+                                                     
+                                                                                           
 
     if (targetHwnd != nullptr && (targetHwnd != _state.TargetHwnd || isUwp != _state.IsUwp))
         SetTargetWindow(targetHwnd, isUwp, _state.UseWndProcSubclass);
@@ -1193,7 +1195,7 @@ void BeginFrame(HWND targetHwnd, bool isUwp)
 
     lock.unlock();
 
-    // Module/export resolution can wait on the loader
+                                                      
     UpdateOptionalInputIntegrations();
 }
 
@@ -1213,7 +1215,7 @@ void BeginFrame(HWND targetHwnd, HWND inputHwnd, bool isUwp)
 
     lock.unlock();
 
-    // Module/export resolution can wait on the loader
+                                                      
     UpdateOptionalInputIntegrations();
 }
 
@@ -1223,10 +1225,10 @@ void FeedImGui(bool menuVisible)
 
     ImGuiIO& io = ImGui::GetIO();
 
-    // When not visible skip feeding input to ImGui and clear the event queue
+                                                                             
     if (!menuVisible)
     {
-        // This is for virtual mouse mode
+                                         
         UpdateImGuiMouseDrawCursorLocked(io);
 
         io.ClearEventsQueue();
@@ -1288,27 +1290,27 @@ void FeedImGui(bool menuVisible)
     const bool altDown =
         _state.Keys[VK_MENU].Down || _state.Keys[VK_LMENU].Down || _state.Keys[VK_RMENU].Down || polledAltDown;
 
-    // In external/Remix virtual-mouse mode the real OS cursor may be hidden or
-    // snapped to the game center. Ask ImGui to draw its own cursor only while
-    // the menu actually owns the virtual mouse. Restore the previous setting
-    // as soon as the menu closes, focus is lost, or external virtual mode ends.
+                                                                               
+                                                                              
+                                                                             
+                                                                                
     UpdateImGuiMouseDrawCursorLocked(io);
 
-    // Legacy modifier fields for older ImGui versions.
-    // Must be set before mouse button events.
+                                                       
+                                              
     io.KeyCtrl = ctrlDown;
     io.KeyShift = shiftDown;
     io.KeyAlt = altDown;
     io.KeySuper = false;
 
-    // Required for ImGui versions using the event input queue.
-    // These must happen before mouse button events.
+                                                               
+                                                    
     io.AddKeyEvent(ImGuiMod_Ctrl, ctrlDown);
     io.AddKeyEvent(ImGuiMod_Shift, shiftDown);
     io.AddKeyEvent(ImGuiMod_Alt, altDown);
     io.AddKeyEvent(ImGuiMod_Super, false);
 
-    // Also feed side-specific modifier keys before mouse buttons.
+                                                                  
     AddKey(ImGuiKey_LeftCtrl, VK_LCONTROL);
     AddKey(ImGuiKey_RightCtrl, VK_RCONTROL);
     AddKey(ImGuiKey_LeftShift, VK_LSHIFT);
@@ -1662,9 +1664,6 @@ InputAcquisitionMode GetInputAcquisitionMode()
 
 void ResetMenuInputTransientState()
 {
-    // The window thread adds text and key events under the lock
-    std::unique_lock lock(_state.Mutex);
-
     _state.ExternalPendingMouseDeltaX = 0;
     _state.ExternalPendingMouseDeltaY = 0;
     _state.MouseWheel = 0.0f;
@@ -1683,4 +1682,4 @@ void ResetMenuInputTransientState()
     }
 }
 
-} // namespace OptiInput
+}                       

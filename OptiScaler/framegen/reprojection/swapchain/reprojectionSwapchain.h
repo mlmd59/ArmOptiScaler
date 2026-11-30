@@ -15,21 +15,21 @@ class DECLSPEC_UUID("3af622a3-82d0-49cd-994f-cce05122c267") ReprojectionDXGISwap
     ReprojectionDXGISwapChain(IDXGISwapChain* real, IUnknown* pDevice, HWND hWnd, UINT flags, bool isUWP);
     virtual ~ReprojectionDXGISwapChain();
 
-    // implement IUnknown
+                         
     HRESULT STDMETHODCALLTYPE QueryInterface(REFIID riid, void** ppvObject) override;
     ULONG STDMETHODCALLTYPE AddRef() override;
     ULONG STDMETHODCALLTYPE Release() override;
 
-    // implement IDXGIObject
+                            
     HRESULT STDMETHODCALLTYPE SetPrivateData(REFGUID Name, UINT DataSize, const void* pData) override;
     HRESULT STDMETHODCALLTYPE SetPrivateDataInterface(REFGUID Name, const IUnknown* pUnknown) override;
     HRESULT STDMETHODCALLTYPE GetPrivateData(REFGUID Name, UINT* pDataSize, void* pData) override;
     HRESULT STDMETHODCALLTYPE GetParent(REFIID riid, void** ppParent) override;
 
-    // implement IDXGIDeviceSubObject
+                                     
     HRESULT STDMETHODCALLTYPE GetDevice(REFIID riid, void** ppDevice) override;
 
-    // implement IDXGISwapChain
+                               
     HRESULT STDMETHODCALLTYPE Present(UINT SyncInterval, UINT Flags) override;
     HRESULT STDMETHODCALLTYPE GetBuffer(UINT Buffer, REFIID riid, void** ppSurface) override;
     HRESULT STDMETHODCALLTYPE SetFullscreenState(BOOL Fullscreen, IDXGIOutput* pTarget) override;
@@ -42,7 +42,7 @@ class DECLSPEC_UUID("3af622a3-82d0-49cd-994f-cce05122c267") ReprojectionDXGISwap
     HRESULT STDMETHODCALLTYPE GetFrameStatistics(DXGI_FRAME_STATISTICS* pStats) override;
     HRESULT STDMETHODCALLTYPE GetLastPresentCount(UINT* pLastPresentCount) override;
 
-    // implement IDXGISwapChain1
+                                
     HRESULT STDMETHODCALLTYPE GetDesc1(DXGI_SWAP_CHAIN_DESC1* pDesc) override;
     HRESULT STDMETHODCALLTYPE GetFullscreenDesc(DXGI_SWAP_CHAIN_FULLSCREEN_DESC* pDesc) override;
     HRESULT STDMETHODCALLTYPE GetHwnd(HWND* pHwnd) override;
@@ -56,7 +56,7 @@ class DECLSPEC_UUID("3af622a3-82d0-49cd-994f-cce05122c267") ReprojectionDXGISwap
     HRESULT STDMETHODCALLTYPE SetRotation(DXGI_MODE_ROTATION Rotation) override;
     HRESULT STDMETHODCALLTYPE GetRotation(DXGI_MODE_ROTATION* pRotation) override;
 
-    // implement IDXGISwapChain2
+                                
     HRESULT STDMETHODCALLTYPE SetSourceSize(UINT Width, UINT Height) override;
     HRESULT STDMETHODCALLTYPE GetSourceSize(UINT* pWidth, UINT* pHeight) override;
     HRESULT STDMETHODCALLTYPE SetMaximumFrameLatency(UINT MaxLatency) override;
@@ -65,7 +65,7 @@ class DECLSPEC_UUID("3af622a3-82d0-49cd-994f-cce05122c267") ReprojectionDXGISwap
     HRESULT STDMETHODCALLTYPE SetMatrixTransform(const DXGI_MATRIX_3X2_F* pMatrix) override;
     HRESULT STDMETHODCALLTYPE GetMatrixTransform(DXGI_MATRIX_3X2_F* pMatrix) override;
 
-    // implement IDXGISwapChain3
+                                
     UINT STDMETHODCALLTYPE GetCurrentBackBufferIndex(void) override;
     HRESULT STDMETHODCALLTYPE CheckColorSpaceSupport(DXGI_COLOR_SPACE_TYPE ColorSpace,
                                                      UINT* pColorSpaceSupport) override;
@@ -74,7 +74,7 @@ class DECLSPEC_UUID("3af622a3-82d0-49cd-994f-cce05122c267") ReprojectionDXGISwap
                                              UINT SwapChainFlags, const UINT* pCreationNodeMask,
                                              IUnknown* const* ppPresentQueue) override;
 
-    // implement IDXGISwapChain4
+                                
     HRESULT STDMETHODCALLTYPE SetHDRMetaData(DXGI_HDR_METADATA_TYPE Type, UINT Size, void* pMetaData) override;
 
   private:

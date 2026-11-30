@@ -41,7 +41,7 @@ bool DepthTransfer_Dx11::Dispatch(ID3D11Device* InDevice, ID3D11DeviceContext* I
     if (!InitializeViews(InResource, OutResource))
         return false;
 
-    // Set the compute shader and resources
+                                           
     InContext->CSSetShader(_computeShader, nullptr, 0);
     InContext->CSSetShaderResources(0, 1, &_srvInput);
     InContext->CSSetUnorderedAccessViews(0, 1, &_uavOutput, nullptr);
@@ -57,7 +57,7 @@ bool DepthTransfer_Dx11::Dispatch(ID3D11Device* InDevice, ID3D11DeviceContext* I
 
     InContext->Dispatch(dispatchWidth, dispatchHeight, 1);
 
-    // Unbind resources
+                       
     ID3D11UnorderedAccessView* nullUAV = nullptr;
     InContext->CSSetUnorderedAccessViews(0, 1, &nullUAV, nullptr);
     ID3D11ShaderResourceView* nullSRV = nullptr;

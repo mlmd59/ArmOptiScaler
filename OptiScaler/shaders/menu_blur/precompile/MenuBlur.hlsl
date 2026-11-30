@@ -11,8 +11,8 @@ struct BlurParams
 #else
 cbuffer Params : register(b0)
 {
-    uint Mode; // 0: 4x downsample, 1: horizontal blur, 2: vertical blur
-    float Spacing; // Tap spacing multiplier of the blur passes
+    uint Mode;                                                          
+    float Spacing;                                             
     float2 Padding;
 };
 #define PARAM(x) x
@@ -50,7 +50,7 @@ void CSMain(uint3 dispatchThreadId : SV_DispatchThreadID)
 
     if (PARAM(Mode) == 0)
     {
-        // Each output pixel covers a 4x4 block, every bilinear tap averages a 2x2 quad of it
+                                                                                             
         float2 base = float2(dispatchThreadId.xy) * 4.0f + 1.0f;
 
         color = InTexture.SampleLevel(LinearClamp, base * invInSize, 0).rgb;
@@ -61,7 +61,7 @@ void CSMain(uint3 dispatchThreadId : SV_DispatchThreadID)
     }
     else
     {
-        // 9 tap gaussian done with 5 bilinear taps
+                                                   
         const float offsets[2] = { 1.3846153846f, 3.2307692308f };
         const float weights[3] = { 0.2270270270f, 0.3162162162f, 0.0702702703f };
 

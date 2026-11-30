@@ -53,7 +53,7 @@ class NtdllHooks
         std::wstring_view name(ModuleFileName->Buffer, ModuleFileName->Length / sizeof(wchar_t));
 
 #ifdef _DEBUG
-        // LOG_DEBUG("{}, caller: {}", wstring_to_string(name.data()), Util::WhoIsTheCaller(_ReturnAddress()));
+                                                                                                               
 #endif
 
         if (State::Instance().isShuttingDown)
@@ -69,17 +69,16 @@ class NtdllHooks
             if (skip.empty() || LibraryLoadHooks::EndsWithInsensitive(name, std::wstring_view(skip)) ||
                 LibraryLoadHooks::EndsWithInsensitive(name, std::wstring(skip + L".dll")))
             {
-                LOG_TRACE("Skip checks for: {}", wstring_to_string(std::wstring(name)));
+                LOG_TRACE("Skip checks for: {}", wstring_to_string(name.data()));
                 return o_LdrLoadDll(PathToFile, Flags, ModuleFileName, ModuleHandle);
             }
         }
 
-        // if (originalModule != Util::GetCallerModule(_ReturnAddress()))
+                                                                         
         {
-            const std::wstring nameStr(name);
-            auto moduleHandle = LibraryLoadHooks::LoadLibraryCheckW(nameStr, nameStr.c_str());
+            auto moduleHandle = LibraryLoadHooks::LoadLibraryCheckW(name.data(), name.data());
 
-            // skip loading of dll
+                                  
             if (moduleHandle == (HMODULE) 1337)
             {
                 return STATUS_DLL_NOT_FOUND;
@@ -87,7 +86,7 @@ class NtdllHooks
 
             if (moduleHandle != nullptr)
             {
-                LOG_TRACE("{}, caller: {}", wstring_to_string(nameStr), Util::WhoIsTheCaller(_ReturnAddress()));
+                LOG_TRACE("{}, caller: {}", wstring_to_string(name.data()), Util::WhoIsTheCaller(_ReturnAddress()));
                 *ModuleHandle = (HANDLE) moduleHandle;
                 LibraryLoadHooks::AfterLoadLibrary(moduleHandle);
                 return (NTSTATUS) 0x00000000L;
@@ -114,7 +113,7 @@ class NtdllHooks
         std::wstring_view name(ModuleFileName->Buffer, ModuleFileName->Length / sizeof(wchar_t));
 
 #ifdef _DEBUG
-        // LOG_DEBUG("{}, caller: {}", wstring_to_string(name.data()), Util::WhoIsTheCaller(_ReturnAddress()));
+                                                                                                               
 #endif
 
         if (State::Instance().isShuttingDown)
@@ -136,19 +135,17 @@ class NtdllHooks
             if (skip.empty() || LibraryLoadHooks::EndsWithInsensitive(name, std::wstring_view(skip)) ||
                 LibraryLoadHooks::EndsWithInsensitive(name, std::wstring(skip + L".dll")))
             {
-                LOG_TRACE("Skip checks for: {}", wstring_to_string(std::wstring(name)));
+                LOG_TRACE("Skip checks for: {}", wstring_to_string(name.data()));
                 return o_NtLoadDll(PathToFile, Flags, ModuleFileName, ModuleHandle);
             }
         }
 
-        // Do not interfere with original modules calls
+                                                       
         if (originalModule != Util::GetCallerModule(_ReturnAddress()))
         {
-            const std::wstring nameStr(name);
-            const std::wstring pathStr(path);
-            auto moduleHandle = LibraryLoadHooks::LoadLibraryCheckW(nameStr, pathStr.c_str());
+            auto moduleHandle = LibraryLoadHooks::LoadLibraryCheckW(name.data(), path.data());
 
-            // skip loading of dll
+                                  
             if (moduleHandle == (HMODULE) 1337)
             {
                 return STATUS_DLL_NOT_FOUND;
@@ -156,7 +153,7 @@ class NtdllHooks
 
             if (moduleHandle != nullptr)
             {
-                LOG_TRACE("{}, caller: {}", wstring_to_string(nameStr), Util::WhoIsTheCaller(_ReturnAddress()));
+                LOG_TRACE("{}, caller: {}", wstring_to_string(name.data()), Util::WhoIsTheCaller(_ReturnAddress()));
                 *ModuleHandle = (HANDLE) moduleHandle;
                 return (NTSTATUS) 0x00000000L;
             }
@@ -171,7 +168,7 @@ class NtdllHooks
             return STATUS_INVALID_PARAMETER;
 
 #ifdef _DEBUG
-        // LOG_TRACE("{:X}", (size_t) lpLibrary);
+                                                 
 #endif
 
         if (!State::Instance().isShuttingDown)
@@ -210,8 +207,8 @@ class NtdllHooks
         if (o_RtlGetVersion == nullptr)
             o_RtlGetVersion = NtdllProxy::Hook_RtlGetVersion(hkRtlGetVersion);
 
-        // if (o_NtLoadDll == nullptr)
-        //     o_NtLoadDll = NtdllProxy::Hook_NtLoadDll(hkNtLoadDll);
+                                      
+                                                                     
 
         if (o_LdrLoadDll == nullptr)
             o_LdrLoadDll = NtdllProxy::Hook_LdrLoadDll(hkLdrLoadDll);

@@ -17,7 +17,6 @@ void Menu_Dx11::CreateRenderTarget(ID3D11Resource* out)
 
     D3D11_TEXTURE2D_DESC outDesc {};
     outTexture2D->GetDesc(&outDesc);
-    outTexture2D->Release();
 
     if (_renderTargetTexture != nullptr)
     {
@@ -32,19 +31,6 @@ void Menu_Dx11::CreateRenderTarget(ID3D11Resource* out)
         else
             return;
     }
-    // RTV holds a reference to the output, so its address can't be reused meanwhile
-    else if (_renderTargetView != nullptr && _renderTargetOutput == out)
-    {
-        return;
-    }
-
-    if (_renderTargetView != nullptr)
-    {
-        _renderTargetView->Release();
-        _renderTargetView = nullptr;
-    }
-
-    _renderTargetOutput = nullptr;
 
     if ((outDesc.BindFlags & D3D11_BIND_RENDER_TARGET) > 0)
     {
@@ -54,8 +40,7 @@ void Menu_Dx11::CreateRenderTarget(ID3D11Resource* out)
         rtvDesc.ViewDimension = D3D11_RTV_DIMENSION_TEXTURE2D;
         rtvDesc.Texture2D.MipSlice = 0;
 
-        if (_device->CreateRenderTargetView(out, &rtvDesc, &_renderTargetView) == S_OK)
-            _renderTargetOutput = out;
+        _device->CreateRenderTargetView(out, &rtvDesc, &_renderTargetView);
     }
     else
     {
@@ -95,10 +80,10 @@ bool Menu_Dx11::Render(ID3D11DeviceContext* pCmdList, ID3D11Resource* outTexture
 
     frameCounter++;
 
-    // if (!IsVisible())
-    //	return true;
+                        
+                   
 
-    // LOG_FUNC();
+                  
 
     CreateRenderTarget(outTexture);
 
@@ -113,27 +98,27 @@ bool Menu_Dx11::Render(ID3D11DeviceContext* pCmdList, ID3D11Resource* outTexture
         return false;
 
     ImGui_ImplDX11_NewFrame();
-    // ImGui_ImplWin32_NewFrame();
+                                  
 
     if (MenuDxBase::RenderMenu())
     {
-        // Create RTV for out
+                             
         pCmdList->OMSetRenderTargets(1, &_renderTargetView, nullptr);
 
         if (_renderTargetTexture == nullptr)
         {
-            // Render
+                     
             ImGui_ImplDX11_RenderDrawData(ImGui::GetDrawData());
             return true;
         }
 
-        // Copy first
+                     
         pCmdList->CopyResource(_renderTargetTexture, outTexture);
 
-        // Render
+                 
         ImGui_ImplDX11_RenderDrawData(ImGui::GetDrawData());
 
-        // Copy result
+                      
         pCmdList->CopyResource(outTexture, _renderTargetTexture);
     }
 
@@ -150,7 +135,7 @@ Menu_Dx11::~Menu_Dx11()
     ImGui_ImplDX11_Shutdown(false);
     MenuCommon::Shutdown();
 
-    // hackzor
+              
     std::this_thread::sleep_for(std::chrono::milliseconds(250));
 
     SAFE_RELEASE(_renderTargetTexture);

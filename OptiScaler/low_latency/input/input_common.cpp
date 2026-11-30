@@ -40,11 +40,11 @@ static bool marker_supported(InputMarkerMode mode, MarkerType type)
     }
 }
 
-// private
+          
 bool InputCommon::deinit_current_tech()
 {
-    // currently_active_tech becomes nullptr
-    // but we need to wait for all users of the old one to release
+                                            
+                                                                  
     auto old_tech = currently_active_tech.exchange(nullptr);
 
     if (old_tech)
@@ -122,11 +122,11 @@ bool InputCommon::init_tech(IUnknown* pDevice, API api, LowLatencyMode desiredMo
             activeOutput = current_tech->get_mode();
             output_api = api;
 
-            // XeFG needs XeLL in low latency mode, disabling it only stops sending the sleep and marker calls
+                                                                                                              
             current_tech->set_forced_mode(xefg_paced());
             current_tech->set_low_latency_override(Config::Instance()->FN_ForceReflex.value_or_default());
 
-            apply_sleep_mode(current_tech.get()); // Restore any potential sleep mode
+            apply_sleep_mode(current_tech.get());                                    
             return true;
         }
     }
@@ -136,10 +136,10 @@ bool InputCommon::init_tech(IUnknown* pDevice, API api, LowLatencyMode desiredMo
 
 LowLatencyMode InputCommon::default_output(API api)
 {
-    // TODO: add avaliableOutput, somehow ?
+                                           
     auto vendorId = IdentifyGpu::getPrimaryGpu().vendorId;
 
-    // Only the device's extensions, there's no XeLL for Vulkan
+                                                               
     if (api == API::Vulkan)
     {
         if (vendorId == VendorId::AMD && VulkanHooks::o_vkAntiLagUpdateAMD != nullptr)
@@ -151,7 +151,7 @@ LowLatencyMode InputCommon::default_output(API api)
         return LowLatencyMode::LatencyFlex;
     }
 
-    // XeLL is D3D12 only
+                         
     if (vendorId == VendorId::Intel && api != API::DX11)
         return LowLatencyMode::XeLL;
 
@@ -208,7 +208,7 @@ API InputCommon::device_api(const InputContext& inputContext, IUnknown* pDevice)
     if (inputContext.api != API::NotSelected)
         return inputContext.api;
 
-    // Reflex and UE take either D3D device
+                                           
     thread_local IUnknown* lastDevice = nullptr;
     thread_local API lastApi = API::NotSelected;
 
@@ -239,7 +239,7 @@ API InputCommon::register_call(const InputContext& inputContext, IUnknown* pDevi
 {
     auto api = device_api(inputContext, pDevice);
 
-    // Ignore context that Opti creates
+                                       
     if (!inputContext.localContext)
     {
         if (api != API::NotSelected)
@@ -264,17 +264,17 @@ API InputCommon::uses_api()
 
 std::optional<LowLatencyMode> InputCommon::forced_output()
 {
-    // The game's XeFG paces through its own XeLL (no output). OptiScaler's XeFG takes XeLL, Reflex or AntiLag 2
-    // (xefg_output), its DLSSG and FSR-FG any output, the game's own FSR-FG and DLSSG default to their own
-    // (default_input, default_output).
+                                                                                                                
+                                                                                                           
+                                       
     if (InputXeLL::IsNative())
         return LowLatencyMode::XeLL;
 
     return std::nullopt;
 }
 
-// OptiScaler's XeFG paces with XeLL, the default. The GPU's Reflex or AntiLag 2 output can do the sleeping instead,
-// XeFG then keeps an XeLL context of its own (acquire_xefg_xell).
+                                                                                                                    
+                                                                  
 LowLatencyMode InputCommon::xefg_output(LowLatencyMode configured)
 {
     if ((configured == LowLatencyMode::Reflex || configured == LowLatencyMode::AntiLag2) &&
@@ -288,29 +288,29 @@ LowLatencyMode InputCommon::xefg_output(LowLatencyMode configured)
 
 bool InputCommon::xefg_paced()
 {
-    // OptiScaler's XeFG needs XeLL in low latency mode and knows its generated frames
+                                                                                      
     return activeOutput == LowLatencyMode::XeLL && State::Instance().activeFgOutput == FGOutput::XeFG;
 }
 
 LowLatencyInput InputCommon::default_input()
 {
-    // With the XeFG input the game's own low latency for its frame generation is XeLL, Reflex markers it also sends
-    // belong to its other paths. A game that turns XeLL off uses another frame generation, The Witcher 3 its DLSSG
-    // with Reflex.
+                                                                                                                    
+                                                                                                                   
+                   
     if (State::Instance().activeFgInput == FGInput::XeFG && avaliableInputs[LowLatencyInput::XeLL] &&
         get_sleep_copy(LowLatencyInput::XeLL).low_latency_enabled)
     {
         return LowLatencyInput::XeLL;
     }
 
-    // The game's FSR-FG only reports its generated frames through AntiLag 2
+                                                                            
     if (avaliableInputs[LowLatencyInput::AntiLag2] && reports_frame_generation(LowLatencyInput::AntiLag2))
         return LowLatencyInput::AntiLag2;
 
     if (avaliableInputs[LowLatencyInput::Reflex])
         return LowLatencyInput::Reflex;
 
-    // A game can have XeLL without it being enabled in its settings, it does nothing until it is
+                                                                                                 
     if (avaliableInputs[LowLatencyInput::XeLL] && get_sleep_copy(LowLatencyInput::XeLL).low_latency_enabled)
         return LowLatencyInput::XeLL;
 
@@ -323,7 +323,7 @@ LowLatencyInput InputCommon::default_input()
     if (avaliableInputs[LowLatencyInput::XeLL])
         return LowLatencyInput::XeLL;
 
-    // OptiScaler's own Streamline (DLSSG output) when the game has nothing
+                                                                           
     if (avaliableInputs[LowLatencyInput::OptiScaler])
         return LowLatencyInput::OptiScaler;
 
@@ -332,7 +332,7 @@ LowLatencyInput InputCommon::default_input()
 
 const char* InputCommon::incompatibility(LowLatencyInput input, LowLatencyMode output)
 {
-    // Reflex and XeLL send everything, with frame ids. OptiScaler sends its sleep and present markers, with ids.
+                                                                                                                 
     if (input != LowLatencyInput::AntiLag2 && input != LowLatencyInput::UeLowLatency &&
         input != LowLatencyInput::OptiScaler)
     {
@@ -346,7 +346,7 @@ const char* InputCommon::incompatibility(LowLatencyInput input, LowLatencyMode o
                    : "XeLL needs render submit and present markers, UE only sends simulation markers";
     }
 
-    // The other modes end frames on render submit markers, Reflex ID also sleeps on simulation start markers
+                                                                                                             
     if (output == LowLatencyMode::LatencyFlex &&
         (LFXMode) Config::Instance()->FN_LatencyFlexMode.value_or_default() != LFXMode::Conservative)
     {
@@ -358,7 +358,7 @@ const char* InputCommon::incompatibility(LowLatencyInput input, LowLatencyMode o
 
 std::optional<LowLatencyInput> InputCommon::forced_input()
 {
-    // The game's XeFG (also with the XeFG passthrough) runs on the game's XeLL
+                                                                               
     if (XeFGInputs::Passthrough() || InputXeLL::IsNative())
         return LowLatencyInput::XeLL;
 
@@ -367,20 +367,20 @@ std::optional<LowLatencyInput> InputCommon::forced_input()
 
 bool InputCommon::update_low_latency_tech(IUnknown* pDevice, API api, std::optional<LowLatencyMode> mode)
 {
-    // The game's XeFG runs on its own XeLL, nothing else may drive an output next to it (update() removes it)
+                                                                                                              
     if (InputXeLL::IsNative())
     {
         activeInput = LowLatencyInput::XeLL;
         return true;
     }
 
-    // An output asked for (OptiScaler's XeFG) starts without one
+                                                                 
     if (avaliableInputs.count() == 0 && !mode.has_value())
     {
         LOG_TRACE("No avaliable inputs");
 
-        // To reflect it in the menu in some way
-        // Config::Instance()->LowLatencyInput.set_volatile_value(LowLatencyInput::Auto);
+                                                
+                                                                                         
 
         return true;
     }
@@ -390,9 +390,9 @@ bool InputCommon::update_low_latency_tech(IUnknown* pDevice, API api, std::optio
 
     if (!pDevice)
     {
-        // Some outputs might call sleep with nullptr
+                                                     
         if (activeOutput != LowLatencyMode::None && !mode.has_value())
-            return true; // Allow it if we already have an output and not trying to set manually
+            return true;                                                                        
         else
             return false;
     }
@@ -402,20 +402,20 @@ bool InputCommon::update_low_latency_tech(IUnknown* pDevice, API api, std::optio
 
     if (desiredMode != LowLatencyMode::None && desiredMode == activeOutput && api == output_api)
     {
-        // No need to do anything
+                                 
         return true;
     }
 
-    // TODO: add option for totally disabling specific inputs on boot
+                                                                     
 
     if (auto forced = forced_input())
         desiredInput = *forced;
 
-    // None was the earlier name of the default
+                                               
     if (desiredInput == LowLatencyInput::None)
         desiredInput = LowLatencyInput::Auto;
 
-    // The selection stays, the input is used once the game starts using it
+                                                                           
     if (!avaliableInputs[desiredInput] && desiredInput != LowLatencyInput::Auto)
     {
         static std::atomic<LowLatencyInput> unavailable = LowLatencyInput::_;
@@ -429,47 +429,47 @@ bool InputCommon::update_low_latency_tech(IUnknown* pDevice, API api, std::optio
     if (desiredInput == LowLatencyInput::Auto)
         desiredInput = default_input();
 
-    // We can just change the activeInput because it only controls what calls get through
+                                                                                         
     if (activeInput != desiredInput)
     {
         activeInput = desiredInput;
         LOG_INFO("Low latency input: {}", magic_enum::enum_name(activeInput));
 
-        // The previous input's frame reports would stay in the overlay, its frame ids don't continue
+                                                                                                     
         std::memset(frame_reports, 0, sizeof(frame_reports));
 
         for (auto& id : last_marker_frame_ids)
             id = 0;
 
         if (auto current_tech = currently_active_tech.load())
-            apply_sleep_mode(current_tech.get()); // Restore any potential sleep mode
+            apply_sleep_mode(current_tech.get());                                    
     }
 
-    // The output runs on the active input's device, another API's device can't start it. OptiScaler's frame
-    // generation asks for its output with its own device.
+                                                                                                            
+                                                          
     if (auto inputApi = input_api[static_cast<size_t>(activeInput)].load();
         !mode.has_value() && inputApi != API::NotSelected && api != inputApi)
     {
         return true;
     }
 
-    // The frame generation output decides the low latency output it works with: the game's XeFG its own XeLL,
-    // OptiScaler's XeFG XeLL (also for Auto) or the GPU's Reflex or AntiLag 2
+                                                                                                              
+                                                                              
     auto forced = forced_output();
 
     if (!forced.has_value() && State::Instance().activeFgOutput == FGOutput::XeFG)
         forced = xefg_output(Config::Instance()->LowLatencyOutput.value_or_default());
 
-    // The frame generation that decides the output runs it on its own device, OptiScaler's XeFG its XeLL on D3D12
-    // also for D3D11 games through interop. Calls from an API without that output only drive it, the frame
-    // generation starts it (set_low_latency_tech). Reflex and AntiLag 2 run on the game's device.
+                                                                                                                  
+                                                                                                           
+                                                                                                  
     if (forced.has_value() && !mode.has_value() && for_api(*forced, api) != *forced)
         return true;
 
     if (desiredMode == LowLatencyMode::None)
         desiredMode = Config::Instance()->LowLatencyOutput.value_or_default();
 
-    // An output the GPU can't run is Auto
+                                          
     if (desiredMode == LowLatencyMode::Auto || desiredMode == LowLatencyMode::None ||
         output_unavailable(desiredMode, api) != nullptr)
     {
@@ -481,7 +481,7 @@ bool InputCommon::update_low_latency_tech(IUnknown* pDevice, API api, std::optio
 
     desiredMode = for_api(desiredMode, api);
 
-    // XeFG paces with the XeLL output's own context, which stays the output until XeFG lets go of it
+                                                                                                     
     if (xefg_uses_output_xell && activeOutput == LowLatencyMode::XeLL && desiredMode != LowLatencyMode::XeLL)
     {
         static std::atomic<LowLatencyMode> waiting = LowLatencyMode::None;
@@ -493,7 +493,7 @@ bool InputCommon::update_low_latency_tech(IUnknown* pDevice, API api, std::optio
         return true;
     }
 
-    // An output that couldn't start keeps its fallback instead of being retried every call
+                                                                                           
     if (desiredMode == failed_output && currently_active_tech.load() != nullptr &&
         std::chrono::steady_clock::now() - failed_time < std::chrono::seconds(10))
     {
@@ -506,16 +506,9 @@ bool InputCommon::update_low_latency_tech(IUnknown* pDevice, API api, std::optio
         return true;
     }
 
-    // Beyond this point activeOutput needs changing
+                                                    
 
     std::scoped_lock lock(create_tech_mutex);
-
-    // Another thread can have switched the output while this one waited
-    if (activeOutput == desiredMode && api == output_api && currently_active_tech.load() != nullptr)
-    {
-        delay_deinit = 0;
-        return true;
-    }
 
     if (init_tech(pDevice, api, desiredMode))
         return true;
@@ -531,7 +524,7 @@ bool InputCommon::update_low_latency_tech(IUnknown* pDevice, API api, std::optio
         return init_tech(pDevice, api, desiredMode);
     };
 
-    // WAR: FSR FG might still be using AntiLag 2, give Opti time to set AL2 context to null
+                                                                                            
     if (delay_deinit > 0)
     {
         if (--delay_deinit == 0)
@@ -610,7 +603,7 @@ void InputCommon::add_marker_to_report(const MarkerParams& marker_params)
     }
 }
 
-// public
+         
 InputResult InputCommon::set_low_latency_tech(IUnknown* pDevice, LowLatencyMode mode)
 {
     if (!update_low_latency_tech(pDevice, API::DX12, mode))
@@ -655,8 +648,8 @@ InputResult InputCommon::set_marker(const InputContext& inputContext, IUnknown* 
     if (!marker_supported(inputContext.markerMode, marker_params.marker_type))
         return InputResult::InputNotSupported;
 
-    // Some games send a frame's marker twice (The Witcher 3 ends its render submit again after present), the first
-    // one is the right one. Frame id 0 is what inputs without frame ids send.
+                                                                                                                   
+                                                                              
     if (auto type = (size_t) marker_params.marker_type;
         type < last_marker_frame_ids.size() && marker_params.frame_id != 0)
     {
@@ -669,7 +662,7 @@ InputResult InputCommon::set_marker(const InputContext& inputContext, IUnknown* 
     if (marker_params.marker_type == MarkerType::PRESENT_START)
         last_present_start_frame_id = marker_params.frame_id;
 
-    // Without frame ids there's nothing to report, the overlay's timings need them
+                                                                                   
     if (!inputContext.noFrameId)
     {
         if (marker_params.marker_type == MarkerType::SIMULATION_START)
@@ -681,14 +674,14 @@ InputResult InputCommon::set_marker(const InputContext& inputContext, IUnknown* 
     if (!toOutput)
         return InputResult::Ok;
 
-    // XeFG's own XeLL context follows the game's frames while a Reflex or AntiLag 2 output sleeps
+                                                                                                  
     if (marker_params.frame_id != 0)
     {
         if (auto own = xefg_xell.load())
             own->set_marker(pDevice, marker_params);
     }
 
-    // Markers without a frame id only let AntiLag 2 and LatencyFlex follow the sleep calls, Reflex and XeLL use ids
+                                                                                                                    
     if (marker_params.frame_id == 0 && (activeOutput == LowLatencyMode::Reflex || activeOutput == LowLatencyMode::XeLL))
     {
         return InputResult::Ok;
@@ -709,38 +702,38 @@ InputResult InputCommon::set_async_marker(const InputContext& inputContext, ID3D
 {
     auto fgOutput = State::Instance().activeFgOutput;
 
-    // Async markers only come with frame generation, the game's own when it's the game's input
+                                                                                               
     if (!inputContext.localContext)
         mark_frame_generation(inputContext.caller);
 
-    // The game's describe presents that don't happen. With the Reflex output OptiScaler's FSR-FG sends the async
-    // markers of its own presents (fg_output_present), its XeFG does for every output (also xefg_marker, XeFG itself
-    // for the XeLL output).
+                                                                                                                 
+                                                                                                                     
+                            
     if (fgOutput == FGOutput::XeFG || (activeOutput == LowLatencyMode::Reflex && fgOutput == FGOutput::FSRFG))
         return InputResult::UsingDifferentInput;
 
-    // The presents give AntiLag 2 the frame types of the game's DLSSG (dlssg_present)
+                                                                                      
     if (marker_params.marker_type == MarkerType::OUT_OF_BAND_PRESENT_START && !marker_params.interpolated.has_value() &&
         dlssg_types_presents())
     {
         return InputResult::Ok;
     }
 
-    // Always allow Opti's local contexts through, like XeLL, AL2 or the async markers of its DLSSG output's
-    // Streamline (with the Reflex output those go to the driver directly)
+                                                                                                            
+                                                                          
     if (inputContext.caller != activeInput && !inputContext.localContext)
         return InputResult::UsingDifferentInput;
 
-    // Can't init using ID3D12CommandQueue, can only check if available. Opti's own contexts mark frames whether or not
-    // the game runs a low latency tech, without an output their markers have nowhere to go.
+                                                                                                                       
+                                                                                            
     if (!currently_active_tech.load())
-        return inputContext.localContext ? InputResult::Ok : InputResult::NoReadyOutput;
+        return inputContext.localContext ? InputResult::Ok : InputResult::LowLatencyUpdateFail;
 
     if (!marker_supported(inputContext.markerMode, marker_params.marker_type))
         return InputResult::InputNotSupported;
 
-    // TODO: could consider adding async markers to the report but would require some rewriting
-    // add_marker_to_report(marker_params);
+                                                                                               
+                                           
 
     if (auto current_tech = currently_active_tech.load())
         current_tech->set_async_marker(pCommandQueue, marker_params);
@@ -754,8 +747,8 @@ InputResult InputCommon::set_async_marker(const InputContext& inputContext, ID3D
 
 InputResult InputCommon::set_sleep_mode(const InputContext& inputContext, IUnknown* pDevice, SleepMode* sleep_mode)
 {
-    // Ignore context that Opti creates. Its contexts (XeFG's XeLL) don't stand for the game's setting either, which
-    // is kept even without an output yet: AntiLag 2 and XeLL only send it when it changes.
+                                                                                                                    
+                                                                                           
     if (!inputContext.localContext)
         get_sleep_copy(inputContext.caller) = *sleep_mode;
 
@@ -779,9 +772,9 @@ InputResult InputCommon::get_sleep_status(const InputContext& inputContext, IUnk
     if (!update_low_latency_tech(pDevice, register_call(inputContext, pDevice)))
         return InputResult::LowLatencyUpdateFail;
 
-    // Get functions don't really need to worry about this check
-    // if (inputContext.caller != activeInput)
-    //     return InputResult::UsingDifferentInput;
+                                                                
+                                              
+                                                   
 
     if (auto current_tech = currently_active_tech.load())
         current_tech->get_sleep_status(sleep_params);
@@ -793,8 +786,8 @@ InputResult InputCommon::get_sleep_status(const InputContext& inputContext, IUnk
 
 InputResult InputCommon::get_latency(const InputContext& inputContext, IUnknown* pDev, void* latency_params)
 {
-    // if (inputContext.caller != activeInput)
-    //     return InputResult::UsingDifferentInput;
+                                              
+                                                   
 
     if (!update_low_latency_tech(pDev, register_call(inputContext, pDev)))
         return InputResult::LowLatencyUpdateFail;
@@ -802,7 +795,7 @@ InputResult InputCommon::get_latency(const InputContext& inputContext, IUnknown*
     if (!latency_params)
         return InputResult::InvalidParameter;
 
-    // OptiScaler's own Streamline uses Reflex too
+                                                  
     if (inputContext.caller == LowLatencyInput::Reflex || inputContext.caller == LowLatencyInput::OptiScaler)
     {
         if (activeOutput == LowLatencyMode::Reflex)
@@ -832,19 +825,22 @@ InputResult InputCommon::get_latency(const InputContext& inputContext, IUnknown*
     else if (inputContext.caller == LowLatencyInput::XeLL)
     {
         xell_frame_report_t* reports = (xell_frame_report_t*) latency_params;
-        constexpr size_t reportCount = 64; // 64 reports, if the app allocated less then it's on them
+        constexpr size_t reportCount = 64;                                                           
 
-        if (auto current_tech = currently_active_tech.load();
-            current_tech != nullptr && current_tech->get_mode() == LowLatencyMode::XeLL)
+        if (activeOutput == LowLatencyMode::XeLL)
         {
-            auto xell_tech = std::static_pointer_cast<XeLL>(current_tech);
+            if (auto current_tech = currently_active_tech.load())
+            {
+                auto xell_tech = std::static_pointer_cast<XeLL>(current_tech);
+                auto result = xell_tech->xellGetFramesReports(reports);
 
-            if (xell_tech->xellGetFramesReports(reports) == XELL_RESULT_SUCCESS)
-                return InputResult::Ok;
+                if (result == XELL_RESULT_SUCCESS)
+                    return InputResult::Ok;
+            }
         }
 
-        // Hopefully not too slow
-        // XeLL doesn't seem to make any guarantees about ordering so no sort needed
+                                 
+                                                                                    
         for (auto i = 0; i < reportCount; i++)
         {
             auto& reportOut = reports[i];
@@ -869,15 +865,15 @@ InputResult InputCommon::get_latency(const InputContext& inputContext, IUnknown*
 
 bool InputCommon::copy_frame_reports(FrameReport* reports)
 {
-    // Assume no frame reports collected yet, report all zeros
+                                                              
     if (frame_reports[FRAME_REPORTS_BUFFER_SIZE - 1].frameID == 0)
     {
         std::memset(reports, 0, NVAPI_BUFFER_SIZE * sizeof(FrameReport));
-        // spdlog::warn("GetLatency: Not enough data to report");
+                                                                 
         return false;
     }
 
-    // Sort frame reports, find the oldest
+                                          
     size_t minIdx = 0;
     uint64_t minID = frame_reports[0].frameID;
     for (size_t i = 1; i < FRAME_REPORTS_BUFFER_SIZE; i++)
@@ -889,11 +885,11 @@ bool InputCommon::copy_frame_reports(FrameReport* reports)
         }
     }
 
-    // Copy starting from older before wrapping around
+                                                      
     size_t firstChunk = std::min<uint64_t>(NVAPI_BUFFER_SIZE, FRAME_REPORTS_BUFFER_SIZE - minIdx);
     std::memcpy(reports, frame_reports + minIdx, firstChunk * sizeof(FrameReport));
 
-    // Copy the rest after wrapping around
+                                          
     if (firstChunk < NVAPI_BUFFER_SIZE)
         std::memcpy(reports + firstChunk, frame_reports, (NVAPI_BUFFER_SIZE - firstChunk) * sizeof(FrameReport));
 
@@ -929,81 +925,81 @@ bool InputCommon::get_timing_data(TimingData& timingDataOut)
 
     if (activeOutput == LowLatencyMode::Reflex)
     {
-        // TODO: allocate struct and get everything from reflex
+                                                               
         timingDataOut = {};
         return false;
     }
 
-    // auto processFrameReport = [&](const auto& frameReport) -> bool
-    //{
-    //     uint64_t start = UINT64_MAX;
-    //     uint64_t end = 0;
+                                                                     
+       
+                                       
+                            
 
-    //    // Please don't look, just thought it would be least work
-    //    auto pTimes = (const uint64_t*) &frameReport.simStartTime;
-    //    for (auto i = 0; i < 11; i++)
-    //    {
-    //        auto& time = pTimes[i];
-    //        if (time == 0)
-    //            continue;
+                                                                   
+                                                                    
+                                       
+           
+                                     
+                            
+                           
 
-    //        if (time < start)
-    //            start = time;
+                               
+                               
 
-    //        if (time > end)
-    //            end = time;
-    //    }
+                             
+                             
+           
 
-    //    if (end < start)
-    //        return false;
+                          
+                           
 
-    //    double rangeNs = static_cast<double>(end - start);
+                                                            
 
-    //    timingData[TimingType::TimeRange] = TimingEntry { .position = 0, .length = rangeNs };
-    //    UPDATE_TIMING_ENTRY(sim, Simulation)
-    //    UPDATE_TIMING_ENTRY(renderSubmit, RenderSubmit)
-    //    UPDATE_TIMING_ENTRY(present, Present)
-    //    UPDATE_TIMING_ENTRY(driver, Driver)
-    //    UPDATE_TIMING_ENTRY(osRenderQueue, OsRenderQueue)
-    //    UPDATE_TIMING_ENTRY(gpuRender, GpuRender)
+                                                                                               
+                                              
+                                                         
+                                               
+                                             
+                                                           
+                                                   
 
-    //    if (frameReport.frameID != 0)
-    //        State::Instance().reflexFrameId = frameReport.frameID;
+                                       
+                                                                    
 
-    //    return true;
-    //};
+                      
+        
 
-    // if (_lastSleepDev && o_NvAPI_D3D_GetLatency)
-    //{
-    //     // Not calling free on this but it's static so hopefully fine
-    //     static NV_LATENCY_RESULT_PARAMS* results = new NV_LATENCY_RESULT_PARAMS();
-    //     results->version = NV_LATENCY_RESULT_PARAMS_VER;
+                                                   
+       
+                                                                        
+                                                                                     
+                                                           
 
-    //    if (auto result = hkNvAPI_D3D_GetLatency(_lastSleepDev, results); result != NVAPI_OK)
-    //    {
-    //        LOG_WARN("NvAPI_D3D_GetLatency failed: {}", magic_enum::enum_name(result));
-    //        return false;
-    //    }
+                                                                                               
+           
+                                                                                         
+                           
+           
 
-    //    // 64th element has the latest data
-    //    return processFrameReport(results->frameReport[63]);
-    //}
+                                             
+                                                              
+       
 
-    // if (_lastVkSleepDev && o_NvAPI_Vulkan_GetLatency)
-    //{
-    //     // Not calling free on this but it's static so hopefully fine
-    //     static NV_VULKAN_LATENCY_RESULT_PARAMS* results = new NV_VULKAN_LATENCY_RESULT_PARAMS();
-    //     results->version = NV_VULKAN_LATENCY_RESULT_PARAMS_VER;
+                                                        
+       
+                                                                        
+                                                                                                   
+                                                                  
 
-    //    if (auto result = hkNvAPI_Vulkan_GetLatency(_lastVkSleepDev, results); result != NVAPI_OK)
-    //    {
-    //        LOG_WARN("NvAPI_Vulkan_GetLatency failed: {}", magic_enum::enum_name(result));
-    //        return false;
-    //    }
+                                                                                                    
+           
+                                                                                            
+                           
+           
 
-    //    // 64th element has the latest data
-    //    return processFrameReport(results->frameReport[63]);
-    //}
+                                             
+                                                              
+       
 
     {
         size_t maxIdx = 0;
@@ -1018,15 +1014,14 @@ bool InputCommon::get_timing_data(TimingData& timingDataOut)
         }
 
         auto highestValidId = (NVAPI_BUFFER_SIZE + maxIdx) % FRAME_REPORTS_BUFFER_SIZE;
-        auto& frameReport = frame_reports[highestValidId]; // grab last one
+        auto& frameReport = frame_reports[highestValidId];                 
 
         uint64_t start = UINT64_MAX;
         uint64_t end = 0;
 
-        // Please don't look, just thought it would be least work
+                                                                 
         auto pTimes = (const uint64_t*) &frameReport.simStartTime;
-        const auto timeCount = (const uint64_t*) &frameReport.gpuRenderEndTime - pTimes + 1;
-        for (auto i = 0; i < timeCount; i++)
+        for (auto i = 0; i < 11; i++)
         {
             auto& time = pTimes[i];
             if (time == 0)
@@ -1039,7 +1034,7 @@ bool InputCommon::get_timing_data(TimingData& timingDataOut)
                 end = time;
         }
 
-        // No reports (an input without frame ids, or one that just changed) or just one marker
+                                                                                               
         if (end <= start)
         {
             timingDataOut = {};
@@ -1062,8 +1057,8 @@ bool InputCommon::get_timing_data(TimingData& timingDataOut)
     return false;
 }
 
-// As DLSSG: async present markers on the game's queue around the game's present, with the frame multiplier for
-// Reflex Sync in between. Every marker uses the game's frame id.
+                                                                                                               
+                                                                 
 void InputCommon::fg_game_present(ID3D12CommandQueue* gameQueue, bool presented, uint32_t frameMultiplier)
 {
     auto reflex_tech = std::dynamic_pointer_cast<Reflex>(currently_active_tech.load());
@@ -1089,22 +1084,22 @@ bool InputCommon::output_reports_fg_multiplier()
     return reflex_tech != nullptr && reflex_tech->has_reflex_sync();
 }
 
-// XeFG presents each batch on its own thread, paced over the game's frame, while the game already submits the next
-// one. Each batch keeps the frame id XeFG marked it with and the number of frames XeFG sends for it.
+                                                                                                                   
+                                                                                                     
 namespace
 {
 struct XeFGBatch
 {
     uint64_t frame_id = 0;
-    uint32_t frames = 0; // The multiplier until XeFG reports its own count after the game's present
+    uint32_t frames = 0;                                                                            
     uint32_t presented = 0;
 };
 
 std::mutex xefg_batch_mutex;
-std::deque<XeFGBatch> xefg_batches; // Marked, not presented yet
-XeFGBatch xefg_batch;               // Presenting
+std::deque<XeFGBatch> xefg_batches;                             
+XeFGBatch xefg_batch;                            
 constexpr size_t xefg_max_batches = 8;
-uint32_t xefg_types_logged = 0; // AntiLag 2 frame types logged since FG started
+uint32_t xefg_types_logged = 0;                                                 
 constexpr uint32_t xefg_types_log_limit = 16;
 
 void reset_xefg_batches()
@@ -1114,20 +1109,20 @@ void reset_xefg_batches()
     xefg_batch = {};
     xefg_types_logged = 0;
 }
-} // namespace
+}             
 
-// As DLSSG on its present thread: out of band render submit markers around each batch of generated and real
-// frames, out of band present markers around each of their presents, all with the game's frame id
+                                                                                                            
+                                                                                                  
 void InputCommon::fg_output_present(ID3D12CommandQueue* presentQueue, bool presented, uint32_t frameMultiplier)
 {
-    // Only the FG presenter thread calls this
+                                              
     static uint64_t batchFrameId = 0;
     static uint32_t batchPresents = 0;
     static bool batchOpen = false;
 
-    // XeFG marks its batches itself (xefg_marker), each of its presents carries the frame id of its batch. The out of
-    // band presents also give AntiLag 2 the frame type, FSR-FG tells AntiLag 2 itself
-    // (InputAntiLag2::injectAl2Context).
+                                                                                                                      
+                                                                                      
+                                         
     if (State::Instance().activeFgOutput == FGOutput::XeFG)
     {
         if (presentQueue == nullptr)
@@ -1155,7 +1150,7 @@ void InputCommon::fg_output_present(ID3D12CommandQueue* presentQueue, bool prese
         {
             std::scoped_lock lock(xefg_batch_mutex);
 
-            // The next batch once this one has all its frames, without a next one it's still this one's
+                                                                                                        
             if (!presented && xefg_batch.presented >= xefg_batch.frames && !xefg_batches.empty())
             {
                 xefg_batch = xefg_batches.front();
@@ -1168,7 +1163,7 @@ void InputCommon::fg_output_present(ID3D12CommandQueue* presentQueue, bool prese
 
             frame_id = xefg_batch.frame_id;
 
-            // XeFG presents a batch's generated frames first and its real frame last
+                                                                                     
             if (!presented && frame_id != 0 && activeOutput == LowLatencyMode::AntiLag2)
             {
                 position = xefg_batch.presented;
@@ -1212,7 +1207,7 @@ void InputCommon::fg_output_present(ID3D12CommandQueue* presentQueue, bool prese
 
     if (!presented && fg_new_batch.exchange(false))
     {
-        // A batch cut short still gets its end
+                                               
         if (batchOpen)
             send(MarkerType::OUT_OF_BAND_RENDERSUBMIT_END);
 
@@ -1234,30 +1229,20 @@ void InputCommon::fg_output_present(ID3D12CommandQueue* presentQueue, bool prese
     }
 }
 
-// AntiLag 2 only knows the generated frames from the frame type set right before each present. DLSSG's out of band
-// present markers don't give a usable one with more than 1 generated frame, the presents themselves do: the first of
-// each batch as the real frame. OptiScaler's XeFG sets it in fg_output_present, its real frame is the last of a batch.
+                                                                                                                   
+                                                                                                                     
+                                                                                                                       
 bool InputCommon::dlssg_types_presents()
 {
     auto fgOutput = State::Instance().activeFgOutput;
 
     return activeOutput == LowLatencyMode::AntiLag2 && fgOutput != FGOutput::FSRFG && fgOutput != FGOutput::XeFG &&
-           fgOutput != FGOutput::FlipMeter && State::Instance().DlssgDetectedInterpolationCount() > 0;
-}
-
-// As FSR-FG's swapchain: the frame type right before each present of a game frame with generated frames
-void InputCommon::fg_frame_type(bool interpolated)
-{
-    if (activeOutput != LowLatencyMode::AntiLag2)
-        return;
-
-    if (auto tech = currently_active_tech.load())
-        tech->set_async_marker(nullptr, { 0, MarkerType::OUT_OF_BAND_PRESENT_START, interpolated });
+           State::Instance().dlssgDetectedInterpolationCount > 0;
 }
 
 void InputCommon::dlssg_present()
 {
-    // Only the present thread calls this
+                                         
     static uint32_t presents = 0;
 
     if (!dlssg_types_presents())
@@ -1271,7 +1256,7 @@ void InputCommon::dlssg_present()
     if (tech == nullptr)
         return;
 
-    auto frames = static_cast<uint32_t>(State::Instance().DlssgDetectedInterpolationCount()) + 1;
+    auto frames = static_cast<uint32_t>(State::Instance().dlssgDetectedInterpolationCount) + 1;
     bool interpolated = presents++ % frames != 0;
 
     tech->set_async_marker(nullptr, { 0, MarkerType::OUT_OF_BAND_PRESENT_START, interpolated });
@@ -1294,20 +1279,19 @@ void InputCommon::xefg_marker(void* xellContext, uint32_t frame_id, uint32_t mar
     }
 
     auto index = marker - 80860000;
-    xefg_marker_present = present_count + 1;
 
     if (!seen[index].exchange(true))
         LOG_INFO("XeFG sends XeLL marker {} ({}), frame id {}", marker, magic_enum::enum_name(type), frame_id);
 
     LOG_TRACE_LOWLATENCY("XeFG {}: {}", magic_enum::enum_name(type), frame_id);
 
-    // Only XeFG's own context next to a Reflex or AntiLag 2 output, the XeLL output's context has them already
+                                                                                                               
     auto own = xefg_xell.load();
 
     if (own == nullptr || own->get_tech_context() != xellContext)
         return;
 
-    // Without generated frames XeFG sends both right away, DLSSG doesn't send them
+                                                                                   
     auto fg = State::Instance().currentFG;
 
     if (fg == nullptr || !fg->IsActive() || fg->IsPaused())
@@ -1322,22 +1306,22 @@ void InputCommon::xefg_marker(void* xellContext, uint32_t frame_id, uint32_t mar
 
         std::scoped_lock lock(xefg_batch_mutex);
 
-        // Nothing takes them while XeFG's presents don't reach the wrapped swapchain, only the latest few are kept
+                                                                                                                   
         if (xefg_batches.size() >= xefg_max_batches)
             xefg_batches.pop_front();
 
         xefg_batches.push_back({ frame_id, fg->GetInterpolatedFrameCount() + 1 });
     }
 
-    // Known after XeFG's first present
+                                       
     auto queue = xefg_present_queue.load();
 
     if (auto tech = currently_active_tech.load(); tech != nullptr && queue != nullptr)
         tech->set_async_marker(queue, { frame_id, type });
 }
 
-// After the game's present: XeFG's own count for the batch it marked during it. The multiplier can be off, for a
-// frame it couldn't generate or a changed frame count.
+                                                                                                                 
+                                                       
 void InputCommon::xefg_present_status(uint64_t frameIdBefore, uint32_t framesPresented)
 {
     auto frame_id = xefg_frame_id.load();
@@ -1376,10 +1360,10 @@ void InputCommon::update()
     bool active = false;
     ++present_count;
 
-    // The FPS limit, or XeFG's Dynamic MFG target while it runs as a cap
+                                                                         
     auto fpsLimit = FrameLimit::targetFps();
 
-    // The game's XeFG with its own XeLL, only OptiScaler's FPS limit goes to it. XeLL knows the generated frames.
+                                                                                                                  
     if (InputXeLL::IsNative())
     {
         if (current_tech != nullptr)
@@ -1394,31 +1378,27 @@ void InputCommon::update()
         return;
     }
 
-    // Force State can change at any time, XeLL takes a changed state through its sleep mode
+                                                                                            
     if (current_tech != nullptr)
     {
         bool xefgPaced = xefg_paced();
 
-        // LatencyFlex and XeLL without XeFG fall apart with more than 1 generated DLSSG frame, AntiLag 2 only with
-        // Dynamic MFG (its frame types come from the presents, dlssg_present). Only when it starts, Force State can be
-        // changed back afterwards. The FPS Limiter doesn't care.
+                                                                                                                   
+                                                                                                                       
+                                                                 
         static bool lastMultiFrame = false;
         bool multiFrame = state.dlssgLastSetMode == sl::DLSSGMode::eDynamic ||
-                          (state.DlssgDetectedInterpolationCount() > 1 && activeOutput != LowLatencyMode::AntiLag2);
-
-        // Another XeFG behind DLSSG (DLSS Enabler's) knows its frames too, turning XeLL off under it hangs the GPU
-        auto lastMarker = xefg_marker_present.load();
-        bool otherXefg = lastMarker != 0 && present_count + 1 - lastMarker < 20;
+                          (state.dlssgDetectedInterpolationCount > 1 && activeOutput != LowLatencyMode::AntiLag2);
 
         if (!std::exchange(lastMultiFrame, multiFrame) && multiFrame && activeOutput != LowLatencyMode::Reflex &&
-            activeOutput != LowLatencyMode::FpsLimiter && !xefgPaced && !otherXefg &&
+            activeOutput != LowLatencyMode::FpsLimiter && !xefgPaced &&
             Config::Instance()->FN_ForceReflex.value_or_default() != ForceReflex::ForceEnable)
         {
             LOG_INFO("Multi frame generation, disabling {}", magic_enum::enum_name(activeOutput));
             Config::Instance()->FN_ForceReflex.set_volatile_value(ForceReflex::ForceDisable);
         }
 
-        // OptiScaler's XeFG can start and stop at any time
+                                                           
         static bool lastXefgPaced = false;
         static ForceReflex lastOverride = ForceReflex::InGame;
         auto lowLatencyOverride = Config::Instance()->FN_ForceReflex.value_or_default();
@@ -1434,16 +1414,16 @@ void InputCommon::update()
             apply_sleep_mode(current_tech.get());
     }
 
-    // The output only sleeps while the game's low latency calls drive it
+                                                                         
     if (current_tech != nullptr && !state.reflexLimitsFps && activeInput != LowLatencyInput::None &&
         ++presents_without_input <= 20)
     {
         auto mode = current_tech->get_mode();
 
-        // Their limiters only work with low latency enabled, for XeLL with XeFG it only skips the sleep calls.
-        // Vulkan's Reflex has no hooks to limit through, its sleep mode limits without low latency too. It needs the
-        // swapchain though, with FSR-FG's swapchain OptiScaler's own limiter takes over in present.
-        // The FPS Limiter is only a limiter, it ignores the game's state but can be force disabled.
+                                                                                                               
+                                                                                                                     
+                                                                                                    
+                                                                                                    
         if (mode == LowLatencyMode::AntiLag2 || mode == LowLatencyMode::XeLL || mode == LowLatencyMode::LatencyFlex ||
             mode == LowLatencyMode::AntiLagVk)
         {
@@ -1466,38 +1446,31 @@ void InputCommon::update()
     {
         interval = static_cast<uint32_t>(std::round(1'000'000 / fpsLimit));
 
-        // The limit is for the presented frames, the output limits the game's. XeFG paces through XeLL, which knows
-        // about its generated frames. The game's own DLSSG reports its count through the NGX evaluate.
+                                                                                                                    
+                                                                                                       
         auto fg = state.CurrentFG();
-        // Not while the output waits for frame data, like in menus
-        bool fgActive = fg != nullptr && fg->IsGenerating();
+        bool fgActive = fg != nullptr && fg->IsActive() && !fg->IsPaused();
 
-        // VK_NV_low_latency2 enforces the interval between all presents to the swapchain, DLSSG's generated ones too
+                                                                                                                     
         auto vkFg = state.currentVkFG;
         bool driverCountsFg = fgActive && activeOutput == LowLatencyMode::Reflex && output_api == API::Vulkan &&
                               vkFg != nullptr && vkFg->OwnsSwapchain(VulkanHooks::LowLatencySwapchain());
 
-        // The game's own DLSSG (NvngxFG input) presents its generated frames to the same swapchain, so the driver
-        // counts those too. Counted again here, a 72 FPS limit at 4x became 18 presents per second (Endfield).
-        bool driverCountsGameDlssg = !fgActive && state.DlssgDetectedInterpolationCount() > 0 &&
-                                     activeOutput == LowLatencyMode::Reflex && output_api == API::Vulkan &&
-                                     VulkanHooks::LowLatencySwapchain() != VK_NULL_HANDLE;
-
-        if (xefg_paced() || driverCountsFg || driverCountsGameDlssg)
+        if (xefg_paced() || driverCountsFg)
         {
-            // XeLL already counts XeFG's generated frames, the driver DLSSG's
+                                                                              
         }
         else if (fgActive)
         {
             interval *= fg->GetInterpolatedFrameCount() + 1;
         }
-        else if (state.DlssgDetectedInterpolationCount() > 0)
+        else if (state.dlssgDetectedInterpolationCount > 0)
         {
-            interval *= state.DlssgDetectedInterpolationCount() + 1;
+            interval *= state.dlssgDetectedInterpolationCount + 1;
         }
         else if (activeInput == LowLatencyInput::AntiLag2 && reports_frame_generation(LowLatencyInput::AntiLag2))
         {
-            // TODO: The game's FSR-FG as one generated frame, count AntiLag 2's interpolated presents for more
+                                                                                                               
             interval *= 2;
         }
     }
@@ -1516,12 +1489,10 @@ void InputCommon::update()
 InputResult InputCommon::mark_present_start(IUnknown* pDevice)
 {
     auto fg = State::Instance().CurrentFG();
-    // Outputs that give AntiLag 2 the frame types, it then also needs the end of the game's frame
-    auto fgOutput = State::Instance().activeFgOutput;
     bool fsrfgTypesFrames =
-        (fgOutput == FGOutput::FSRFG || fgOutput == FGOutput::FlipMeter) && fg != nullptr && fg->IsGenerating();
+        State::Instance().activeFgOutput == FGOutput::FSRFG && fg != nullptr && fg->IsActive() && !fg->IsPaused();
 
-    // UE only sends simulation markers
+                                       
     bool marksEnds =
         activeInput == LowLatencyInput::UeLowLatency || (activeInput == LowLatencyInput::AntiLag2 && fsrfgTypesFrames &&
                                                          !reports_frame_generation(LowLatencyInput::AntiLag2));
@@ -1529,17 +1500,17 @@ InputResult InputCommon::mark_present_start(IUnknown* pDevice)
     if (!marksEnds)
         return InputResult::InputNotSupported;
 
-    // TODO: this is missing the frame id required by other outputs
+                                                                   
     if (activeOutput != LowLatencyMode::AntiLag2)
         return InputResult::GenericError;
 
     if (auto current_tech = currently_active_tech.load())
     {
         MarkerParams marker_params {};
-        marker_params.frame_id = 0; // TODO: will be needed if used with non-AL2
+        marker_params.frame_id = 0;                                             
         marker_params.marker_type = MarkerType::PRESENT_START;
 
-        // AL2 doesn't actually use pDevice but whatever
+                                                        
         current_tech->set_marker(pDevice, marker_params);
     }
     else
@@ -1571,8 +1542,8 @@ xell_context_handle_t InputCommon::acquire_xefg_xell(IUnknown* pDevice)
 
     if (output == LowLatencyMode::XeLL)
     {
-        // XeFG reads the frames of the XeLL context the low latency input feeds, the output keeps it in low latency
-        // mode while XeFG runs
+                                                                                                                    
+                               
         if (set_low_latency_tech(pDevice, LowLatencyMode::XeLL) != InputResult::Ok)
             return nullptr;
 
@@ -1585,8 +1556,8 @@ xell_context_handle_t InputCommon::acquire_xefg_xell(IUnknown* pDevice)
         return context;
     }
 
-    // A Reflex or AntiLag 2 output sleeps, XeFG gets an XeLL context of its own that follows the game's markers.
-    // XeFG needs it in low latency mode.
+                                                                                                                 
+                                         
     std::scoped_lock lock(create_tech_mutex);
     xefg_uses_output_xell = false;
 
@@ -1620,34 +1591,6 @@ xell_context_handle_t InputCommon::acquire_xefg_xell(IUnknown* pDevice)
     return (xell_context_handle_t) own->get_tech_context();
 }
 
-void InputCommon::vk_device_destroyed(void* device)
-{
-    if (device == nullptr || output_api != API::Vulkan)
-        return;
-
-    auto usesDevice = [device]()
-    {
-        auto tech = currently_active_tech.load();
-
-        return tech != nullptr && tech->get_tech_context() == device &&
-               (tech->get_mode() == LowLatencyMode::Reflex || tech->get_mode() == LowLatencyMode::AntiLagVk);
-    };
-
-    // Checked before the lock too, AntiLag 2 on dxvk can destroy a device while an output switch holds it
-    if (!usesDevice())
-        return;
-
-    std::scoped_lock lock(create_tech_mutex);
-
-    if (!usesDevice())
-        return;
-
-    LOG_INFO("Low latency output's Vulkan device is destroyed, the output restarts on the next device");
-
-    deinit_current_tech();
-    activeOutput = LowLatencyMode::None;
-}
-
 void InputCommon::release_xefg_xell()
 {
     xefg_uses_output_xell = false;
@@ -1655,7 +1598,7 @@ void InputCommon::release_xefg_xell()
 
     std::scoped_lock lock(create_tech_mutex);
 
-    // The markers may still be on their way to it
+                                                  
     if (auto own = xefg_xell.exchange(nullptr))
     {
         while (own.use_count() > 1)
@@ -1673,8 +1616,8 @@ void InputCommon::release_xefg_xell()
 
 bool InputCommon::xefg_output_change_pending()
 {
-    // XeFG keeps the XeLL context it got when it started, switching between the XeLL output's and its own needs a
-    // restart
+                                                                                                                  
+              
     auto started = xefg_started_output.load();
 
     return started != LowLatencyMode::None &&

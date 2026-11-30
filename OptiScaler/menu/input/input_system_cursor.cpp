@@ -185,7 +185,7 @@ DWORD PackCursorMessagePos(const POINT& point)
 {
     return static_cast<DWORD>(MAKELONG(static_cast<SHORT>(point.x), static_cast<SHORT>(point.y)));
 }
-} // namespace
+}             
 
 BOOL WINAPI hkGetCursorPos(LPPOINT point)
 {
@@ -326,4 +326,4 @@ BOOL WINAPI hkGetClipCursor(LPRECT rect)
     return o_GetClipCursor(rect);
 }
 
-} // namespace OptiInput
+}                       
