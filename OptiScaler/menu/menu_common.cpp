@@ -1213,7 +1213,11 @@ void MenuCommon::RenderUpscalerCombo(const API api, Upscaler currentUpscaler, co
     // Stable sort keeps native ahead of w/Dx12
     auto group = [&primaryGpu](Upscaler upscaler)
     {
-        int family = IsFsr(upscaler) ? 1 : (upscaler == Upscaler::DLSS || upscaler == Upscaler::DLSS_on12) ? 2 : 0;
+        // Mobile upscalers (Arm ASR, Snapdragon GSR) get their own group at the end
+        int family = IsFsr(upscaler)                                                                   ? 1
+                     : (upscaler == Upscaler::DLSS || upscaler == Upscaler::DLSS_on12)                 ? 2
+                     : (upscaler == Upscaler::ASR || upscaler == Upscaler::SGSR1 || upscaler == Upscaler::SGSR2) ? 3
+                                                                                                       : 0;
 
         const int vendorFamily = primaryGpu.vendorId == VendorId::AMD      ? 1
                                  : primaryGpu.vendorId == VendorId::Nvidia ? 2
@@ -1301,7 +1305,8 @@ void MenuCommon::AddDx11Backends(Upscaler upscaler)
 void MenuCommon::AddDx12Backends(Upscaler upscaler)
 {
     RenderUpscalerCombo(API::DX12, upscaler,
-                        { Upscaler::XeSS, Upscaler::FSR21, Upscaler::FSR22, Upscaler::FFX, Upscaler::DLSS });
+                        { Upscaler::XeSS, Upscaler::FSR21, Upscaler::FSR22, Upscaler::FFX, Upscaler::DLSS,
+                          Upscaler::ASR, Upscaler::SGSR1, Upscaler::SGSR2 });
 }
 
 void MenuCommon::AddVulkanBackends(Upscaler upscaler)
@@ -4002,6 +4007,61 @@ void MenuCommon::RenderActiveUpscalerSettings(RenderMenuContext& ctx)
             }
 
             ImGui::PopItemWidth();
+
+            ImGui::Spacing();
+            ImGui::Spacing();
+        }
+    }
+
+    // Arm ASR -----------------------------
+    if (currentBackend == Upscaler::ASR && !usesDlssd)
+    {
+        ImGui::Spacing();
+        if (auto ch = ScopedCollapsingHeader("Arm ASR Settings"); ch.IsHeaderOpen())
+        {
+            ScopedIndent indent {};
+            ImGui::Spacing();
+
+            const char* presets[] = { "Quality", "Balanced", "Performance", "Ultra Performance" };
+            const int preset = std::clamp(config->AsrShaderQuality.value_or_default(), 1, 4) - 1;
+
+            if (ImGui::BeginCombo("Shader Quality", presets[preset]))
+            {
+                for (int n = 0; n < 4; n++)
+                {
+                    if (ImGui::Selectable(presets[n], preset == n))
+                    {
+                        config->AsrShaderQuality = n + 1;
+                        state.newBackend = SameBackend(currentBackend);
+                        MARK_ALL_BACKENDS_CHANGED();
+                    }
+                }
+
+                ImGui::EndCombo();
+            }
+            ShowTooltip("Arm ASR shader preset, the lower ones are cheaper and softer.\n"
+                        "Camera values are shared with FSR (FSR Common Settings).");
+
+            ImGui::Spacing();
+            ImGui::Spacing();
+        }
+    }
+
+    // Snapdragon GSR 1 -----------------------------
+    if (currentBackend == Upscaler::SGSR1 && !usesDlssd)
+    {
+        ImGui::Spacing();
+        if (auto ch = ScopedCollapsingHeader("Snapdragon GSR 1 Settings"); ch.IsHeaderOpen())
+        {
+            ScopedIndent indent {};
+            ImGui::Spacing();
+
+            if (bool edgeDirection = config->Sgsr1EdgeDirection.value_or_default();
+                ImGui::Checkbox("Edge Direction", &edgeDirection))
+            {
+                config->Sgsr1EdgeDirection = edgeDirection;
+            }
+            ShowTooltip("Uses the edge direction for a better quality at a small cost");
 
             ImGui::Spacing();
             ImGui::Spacing();
@@ -7002,7 +7062,8 @@ void MenuCommon::RenderFsrCommonSettings(RenderMenuContext& ctx)
     {
         // FSR Common -----------------
         if (currentFeature != nullptr && !currentFeature->IsFrozen() &&
-            (state.activeFgOutput == FGOutput::FSRFG || IsFsr(currentBackend)))
+            (state.activeFgOutput == FGOutput::FSRFG || IsFsr(currentBackend) || currentBackend == Upscaler::ASR ||
+             currentBackend == Upscaler::SGSR2))
         {
             SeparatorWithHelpMarker("FSR Common Settings", "Affects both FSR-FG & Upscalers");
 

@@ -607,6 +607,12 @@ class Config
     CustomOptional<float> FsrCameraFar { 100000.0f };
     CustomOptional<bool, SoftDefault> FsrUseFsrInputValues { true };
 
+    // Arm ASR
+    CustomOptional<int32_t> AsrShaderQuality { 1 }; // 1 Quality, 2 Balanced, 3 Performance, 4 Ultra Performance
+
+    // Snapdragon GSR
+    CustomOptional<bool> Sgsr1EdgeDirection { true };
+
     // dx11wdx12
     CustomOptional<bool> Dx11DelayedInit { false };
     CustomOptional<bool, SoftDefault> DontUseNTShared { true };

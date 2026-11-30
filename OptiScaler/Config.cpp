@@ -297,6 +297,12 @@ bool Config::Reload(std::filesystem::path iniPath)
             FsrUseFsrInputValues.set_from_config(readBool("FSR", "UseFsrInputValues"));
         }
 
+        // Arm ASR & Snapdragon GSR
+        {
+            AsrShaderQuality.set_from_config(readInt("ASR", "ShaderQuality"));
+            Sgsr1EdgeDirection.set_from_config(readBool("SGSR", "EdgeDirection"));
+        }
+
         // FSR
         {
             FsrVelocity.set_from_config(readFloat("FSR", "VelocityFactor"));
@@ -1629,6 +1635,13 @@ bool Config::SaveIni()
         ini.SetValue("FSR", "CameraFar", GetFloatValue(Instance()->FsrCameraFar.value_for_config()).c_str());
         ini.SetValue("FSR", "UseFsrInputValues",
                      GetBoolValue(Instance()->FsrUseFsrInputValues.value_for_config()).c_str());
+    }
+
+    // Arm ASR & Snapdragon GSR
+    {
+        ini.SetValue("ASR", "ShaderQuality", GetIntValue(Instance()->AsrShaderQuality.value_for_config()).c_str());
+        ini.SetValue("SGSR", "EdgeDirection",
+                     GetBoolValue(Instance()->Sgsr1EdgeDirection.value_for_config()).c_str());
     }
 
     // FSR

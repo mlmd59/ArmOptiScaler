@@ -27,6 +27,12 @@
     <Filter Include="Util">
       <UniqueIdentifier>{8cf642d0-7481-41f8-b96f-f3ecfdd50752}</UniqueIdentifier>
     </Filter>
+    <Filter Include="Arm ASR">
+      <UniqueIdentifier>{6f1d3c2a-4b8e-4f61-9d2a-1a5e7c3b9a01}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Snapdragon GSR">
+      <UniqueIdentifier>{0b7e2d4c-91a3-4c5e-8f6d-2c4b8e1a7d02}</UniqueIdentifier>
+    </Filter>
     <Filter Include="Other">
       <UniqueIdentifier>{3ee7ea7b-4d96-4a1f-aa88-8dd4c5d506ee}</UniqueIdentifier>
     </Filter>
@@ -1280,6 +1286,48 @@
     <ClCompile Include="upscalers\fsr2\FSR2Feature_Dx11On12.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
+    <ClCompile Include="..\external\arm_asr\src\components\fsr2\ffxm_fsr2.cpp">
+      <Filter>Arm ASR</Filter>
+    </ClCompile>
+    <ClCompile Include="..\external\arm_asr\src\shared\ffxm_assert.cpp">
+      <Filter>Arm ASR</Filter>
+    </ClCompile>
+    <ClCompile Include="..\external\arm_asr\src\shared\ffxm_object_management.cpp">
+      <Filter>Arm ASR</Filter>
+    </ClCompile>
+    <ClCompile Include="upscalers\asr\ffxm_dx12\ffxm_dx12.cpp">
+      <Filter>Arm ASR</Filter>
+    </ClCompile>
+    <ClCompile Include="upscalers\asr\ffxm_dx12\ffxm_shader_blobs_dx12.cpp">
+      <Filter>Arm ASR</Filter>
+    </ClCompile>
+    <ClCompile Include="upscalers\asr\ASRFeature_Dx12.cpp">
+      <Filter>Arm ASR</Filter>
+    </ClCompile>
+    <ClCompile Include="upscalers\sgsr\SGSRCompute_Dx12.cpp">
+      <Filter>Snapdragon GSR</Filter>
+    </ClCompile>
+    <ClCompile Include="upscalers\sgsr\SGSRFeature_Dx12.cpp">
+      <Filter>Snapdragon GSR</Filter>
+    </ClCompile>
+    <ClInclude Include="upscalers\asr\ASRFeature_Dx12.h">
+      <Filter>Arm ASR</Filter>
+    </ClInclude>
+    <ClInclude Include="upscalers\asr\ffxm_dx12\ffxm_dx12.h">
+      <Filter>Arm ASR</Filter>
+    </ClInclude>
+    <ClInclude Include="upscalers\asr\ffxm_dx12\ffxm_shader_blobs_dx12.h">
+      <Filter>Arm ASR</Filter>
+    </ClInclude>
+    <ClInclude Include="upscalers\sgsr\SGSRCompute_Dx12.h">
+      <Filter>Snapdragon GSR</Filter>
+    </ClInclude>
+    <ClInclude Include="upscalers\sgsr\SGSRFeature_Dx12.h">
+      <Filter>Snapdragon GSR</Filter>
+    </ClInclude>
+    <ClInclude Include="upscalers\sgsr\SGSR_Shaders.h">
+      <Filter>Snapdragon GSR</Filter>
+    </ClInclude>
     <ClCompile Include="upscalers\fsr2\FSR2Feature_Dx12.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>

@@ -12,6 +12,8 @@
 #include "upscalers/fsr2_212/FSR2Feature_Dx12_212.h"
 #include "upscalers/ffx/FFXFeature_Dx12.h"
 #include "upscalers/xess/XeSSFeature_Dx12.h"
+#include "upscalers/asr/ASRFeature_Dx12.h"
+#include "upscalers/sgsr/SGSRFeature_Dx12.h"
 #include "FeatureProvider_Dx11.h"
 #include <misc/IdentifyGpu.h>
 #include <misc/CustomProviders.h>
@@ -43,6 +45,18 @@ bool FeatureProvider_Dx12::GetFeature(Upscaler upscaler, UINT handleId, NVSDK_NG
 
     case Upscaler::FFX:
         *feature = std::make_unique<FFXFeatureDx12>(handleId, parameters, custom);
+        break;
+
+    case Upscaler::ASR:
+        *feature = std::make_unique<ASRFeatureDx12>(handleId, parameters);
+        break;
+
+    case Upscaler::SGSR1:
+        *feature = std::make_unique<SGSR1FeatureDx12>(handleId, parameters);
+        break;
+
+    case Upscaler::SGSR2:
+        *feature = std::make_unique<SGSR2FeatureDx12>(handleId, parameters);
         break;
 
     case Upscaler::DLSS:

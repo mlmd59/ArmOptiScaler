@@ -70,6 +70,13 @@ enum class Upscaler
     DLSS_on12, // DX12 dlss using interops
 
     DLSSD, // "dlssd", used for the DLSS-D/Ray Reconstruction upscaler+denoiser backend
+
+    ASR, // "asr", Arm Accuracy Super Resolution, DX12 only
+
+    SGSR1, // "sgsr1", Snapdragon Game Super Resolution 1 (spatial), DX12 only
+
+    SGSR2, // "sgsr2", Snapdragon Game Super Resolution 2 (temporal), DX12 only
+
     Reset
 };
 
@@ -85,6 +92,8 @@ template <> struct EnumConfig<Upscaler>
         { Upscaler::FSR22, "fsr22" },       { Upscaler::FSR22_on12, "fsr22_12" },
         { Upscaler::FFX, "ffx" },           { Upscaler::FFX_on12, "ffx_12" },
         { Upscaler::DLSS, "dlss" },         { Upscaler::DLSS_on12, "dlss_12" },
+        { Upscaler::ASR, "asr" },           { Upscaler::SGSR1, "sgsr1" },
+        { Upscaler::SGSR2, "sgsr2" },
         { Upscaler::FSR31, "fsr31" },       // DX11 only, CodeToUpscalerFfx reads it as FFX on DX12 and Vulkan
         { Upscaler::DLSS, "dlssd" },        // Ray reconstruction is picked by RRUpscaler
         { Upscaler::FFX_on12, "fsr31_12" }, // From before FSR 3.1 got renamed to FFX

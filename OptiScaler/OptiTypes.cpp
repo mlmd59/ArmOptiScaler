@@ -84,6 +84,15 @@ std::string UpscalerDisplayName(Upscaler upscaler, API api)
 
     case Upscaler::DLSSD:
         return "DLSSD";
+
+    case Upscaler::ASR:
+        return "Arm ASR";
+
+    case Upscaler::SGSR1:
+        return "Snapdragon GSR 1";
+
+    case Upscaler::SGSR2:
+        return "Snapdragon GSR 2";
     }
 
     return "????";
@@ -123,6 +132,13 @@ std::string UpscalerShortName(Upscaler upscaler)
 
     case Upscaler::DLSSD:
         return "DLSSD";
+
+    case Upscaler::ASR:
+        return "ASR";
+
+    case Upscaler::SGSR1:
+    case Upscaler::SGSR2:
+        return "SGSR";
     }
 
     return "????";
