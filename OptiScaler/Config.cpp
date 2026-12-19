@@ -262,6 +262,12 @@ bool Config::Reload(std::filesystem::path iniPath)
             FGDLSSGFramerateTargetDMFG.set_from_config(readFloat("DLSSG", "FramerateTargetDMFG"));
             FGDLSSGOverrideForceDMFG.set_from_config(readBool("DLSSG", "OverrideForceDMFG"));
             FGDLSSGForceDMFG.set_from_config(readBool("DLSSG", "ForceDMFG"));
+
+            FGDLSSGAllowRTX2030.set_from_config(readBool("DLSSG", "AllowRTX2030"));
+            FGDLSSGModelPreset.set_from_config(readUInt("DLSSG", "ModelPreset"));
+            if (FGDLSSGModelPreset.has_value() && FGDLSSGModelPreset.value() > 3)
+                FGDLSSGModelPreset.reset();
+            FGDLSSGEnableMFG6x.set_from_config(readBool("DLSSG", "EnableMFG6x"));
         }
 
         {
@@ -1516,6 +1522,12 @@ bool Config::SaveIni()
         ini.SetValue("DLSSG", "OverrideForceDMFG",
                      GetBoolValue(Instance()->FGDLSSGOverrideForceDMFG.value_for_config()).c_str());
         ini.SetValue("DLSSG", "ForceDMFG", GetBoolValue(Instance()->FGDLSSGForceDMFG.value_for_config()).c_str());
+        ini.SetValue("DLSSG", "AllowRTX2030",
+                     GetBoolValue(Instance()->FGDLSSGAllowRTX2030.value_for_config()).c_str());
+        ini.SetValue("DLSSG", "ModelPreset",
+                     GetIntValue(Instance()->FGDLSSGModelPreset.value_for_config()).c_str());
+        ini.SetValue("DLSSG", "EnableMFG6x",
+                     GetBoolValue(Instance()->FGDLSSGEnableMFG6x.value_for_config()).c_str());
     }
 
     // Reprojection

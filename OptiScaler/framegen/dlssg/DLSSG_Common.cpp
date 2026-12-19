@@ -76,11 +76,20 @@ void DLSSG_Common::QueryState()
     sl::DLSSGOptions dlssgOptions {};
     if (StreamlineProxy::DLSSGGetState()(_viewport, dlssgState, &dlssgOptions) == sl::Result::eOk)
     {
+        auto config = Config::Instance();
         _streamlineMaxInterpolationCount = dlssgState.numFramesToGenerateMax;
         _maxInterpolationCount = Nvngx_FG::limitToProvider(dlssgState.numFramesToGenerateMax);
+
+        if (config->FGDLSSGAllowRTX2030.value_or_default() && _maxInterpolationCount < 1)
+            _maxInterpolationCount = 1;
+
+        if (config->FGDLSSGEnableMFG6x.value_or_default())
+            _maxInterpolationCount = std::max(_maxInterpolationCount, 5);
+
         State::Instance().dlssgMfgMax = _maxInterpolationCount;
-        LOG_INFO("Max supported interpolations: {} (Streamline's: {})", _maxInterpolationCount,
-                 dlssgState.numFramesToGenerateMax);
+        LOG_INFO("Max supported interpolations: {} (Streamline's: {}, RTX20/30: {}, MFG6x: {})",
+                 _maxInterpolationCount, dlssgState.numFramesToGenerateMax,
+                 config->FGDLSSGAllowRTX2030.value_or_default(), config->FGDLSSGEnableMFG6x.value_or_default());
 
         _supportsDMFG = dlssgState.bIsDynamicMFGSupported == sl::Boolean::eTrue;
     }

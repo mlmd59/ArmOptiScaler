@@ -29,11 +29,30 @@ void Nvngx_DllProxy::QueryReportedParameters()
 
 void Nvngx_DllProxy::SetDispatchFlags(NVSDK_NGX_Parameter* InParameters)
 {
-    bool showDebug = Config::Instance()->NvngxFGShowDebug.value_or_default();
-    uint32_t flags = Config::Instance()->NvngxFGDispatchFlags.value_or_default();
+    auto config = Config::Instance();
+    bool showDebug = config->NvngxFGShowDebug.value_or_default();
+    uint32_t flags = config->NvngxFGDispatchFlags.value_or_default();
 
     InParameters->Set("DLSSG.ShowDebug", showDebug);
     InParameters->Set("DLSSG.DispatchFlags", flags);
+
+    if (config->FGDLSSGAllowRTX2030.value_or_default())
+    {
+        InParameters->Set("FrameGeneration.Available", 1);
+    }
+
+    if (config->FGDLSSGEnableMFG6x.value_or_default())
+    {
+        InParameters->Set("DLSSG.MultiFrameCountMax", 5);
+    }
+
+    const uint32_t modelPreset = config->FGDLSSGModelPreset.value_or_default();
+    if (modelPreset >= 1 && modelPreset <= 3)
+    {
+        // 1 = Model A, 2 = Model B, 3 = Model C
+        InParameters->Set("DLSSG.Hint.Render.Preset", modelPreset);
+        InParameters->Set("DLSSG.ModelPreset", modelPreset);
+    }
 }
 
 NVSDK_NGX_Result Nvngx_DllProxy::D3D12_Init(unsigned long long InApplicationId, const wchar_t* InApplicationDataPath,

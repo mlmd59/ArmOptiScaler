@@ -761,6 +761,9 @@ class Config
     CustomOptional<bool> FGDLSSGOverrideForceDMFG { false };   // Overrides game's DLSSG mode to Dynamic
     CustomOptional<bool> FGDLSSGForceDMFG { false };           // Overrides Opti's DLSSG mode to Dynamic
     CustomOptional<float> FGDLSSGFramerateTargetDMFG { 0.0f }; // 0.0 means auto-detects the display refresh rate
+    CustomOptional<bool> FGDLSSGAllowRTX2030 { true };         // Enable DLSS-FG unlock/compatibility path for RTX 20/30
+    CustomOptional<uint32_t> FGDLSSGModelPreset { 3 };         // 0 = Default, 1 = Model A, 2 = Model B, 3 = Model C
+    CustomOptional<bool> FGDLSSGEnableMFG6x { true };          // Enable Multi-Frame Generation up to 6x (5 generated frames)
 
     // Flip Meter
     CustomOptional<int> FGFlipMeterInterpolationCount { 1 };

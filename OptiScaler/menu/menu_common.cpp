@@ -6058,6 +6058,30 @@ void MenuCommon::RenderFrameGenerationRuntimeSettings(RenderMenuContext& ctx)
             LOG_DEBUG("Changed set FGDLSSGUseGamesReflexMarkers: {}", useGamesMarkers);
         }
         ImGui::EndDisabled();
+
+        if (bool allowRtx2030 = config->FGDLSSGAllowRTX2030.value_or_default();
+            ImGui::Checkbox("Enable DLSS-FG for RTX 20/30", &allowRtx2030))
+        {
+            config->FGDLSSGAllowRTX2030 = allowRtx2030;
+            state.fgChanged = true;
+            LOG_DEBUG("Changed set FGDLSSGAllowRTX2030: {}", allowRtx2030);
+        }
+
+        if (bool enableMfg6x = config->FGDLSSGEnableMFG6x.value_or_default();
+            ImGui::Checkbox("Enable MFG 6x (5 generated frames)", &enableMfg6x))
+        {
+            config->FGDLSSGEnableMFG6x = enableMfg6x;
+            state.fgChanged = true;
+            LOG_DEBUG("Changed set FGDLSSGEnableMFG6x: {}", enableMfg6x);
+        }
+
+        const char* dlssgModels[] = { "Default", "Model A", "Model B", "Model C" };
+        int currentModel = std::clamp((int) config->FGDLSSGModelPreset.value_or_default(), 0, 3);
+        if (ImGui::Combo("DLSSG Model", &currentModel, dlssgModels, IM_ARRAYSIZE(dlssgModels)))
+        {
+            config->FGDLSSGModelPreset = (uint32_t) currentModel;
+            LOG_DEBUG("Changed set FGDLSSGModelPreset: {}", currentModel);
+        }
     }
 
     // Flip meter controls, the generated frames come from the Nvngx replacement
